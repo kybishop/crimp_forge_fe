@@ -1,0 +1,292 @@
+import { FINGER_META, SITE_CONFIG } from '../config.js';
+
+/**
+ * Pure client-side spec exporters:
+ * - Human-readable text (for hangboard/custom edge order forms)
+ * - Structured JSON (for CAD/scripts)
+ * - OpenSCAD parametric 3D-printable custom test edge (.scad)
+ * - Shareable high-DPI PNG Spec Card rendered locally on Canvas
+ */
+
+export function formatVal(mm, unit = 'mm', signed = false) {
+  const val = unit === 'in' ? mm / 25.4 : mm;
+  const dec = unit === 'in' ? 2 : 1;
+  const suffix = unit === 'in' ? ' in' : ' mm';
+  if (Math.abs(val) < 0.05) return `0.${'0'.repeat(dec)}${suffix}`;
+  return `${signed && val > 0 ? '+' : ''}${val.toFixed(dec)}${suffix}`;
+}
+
+export function formatSpecText(metrics, hand = 'right', unit = 'mm') {
+  const off = metrics.offsetsFromMiddleMm;
+  const w = metrics.widthsMm;
+  const sp = metrics.centerSpacingMm;
+
+  return [
+    `${SITE_CONFIG.APP_NAME} — Finger Spec Sheet (${hand === 'left' ? 'Left' : 'Right'} Hand)`,
+    `--------------------------------------------------`,
+    `Vertical Offsets (relative to Middle = 0.0):`,
+    `  Index:   ${formatVal(off.index, unit, true)}`,
+    `  Middle:  ${formatVal(off.middle, unit, true)}`,
+    `  Ring:    ${formatVal(off.ring, unit, true)}`,
+    `  Pinky:   ${formatVal(off.pinky, unit, true)}`,
+    ``,
+    `Finger Widths:`,
+    `  Index:   ${formatVal(w.index, unit)}`,
+    `  Middle:  ${formatVal(w.middle, unit)}`,
+    `  Ring:    ${formatVal(w.ring, unit)}`,
+    `  Pinky:   ${formatVal(w.pinky, unit)}`,
+    `  Total 4-Finger Span: ${formatVal(metrics.totalSpanMm, unit)}`,
+    ``,
+    `Center-to-Center Spacing:`,
+    `  Index–Middle: ${formatVal(sp.indexToMiddle, unit)}`,
+    `  Middle–Ring:  ${formatVal(sp.middleToRing, unit)}`,
+    `  Ring–Pinky:   ${formatVal(sp.ringToPinky, unit)}`,
+    ``,
+    `Calibration: Est. camera height ${Math.round(metrics.cameraHeightMm / 10)} cm · Parallax Z = ${metrics.fingerHeightMm} mm (${metrics.parallaxPct.toFixed(1)}%)`,
+  ].join('\n');
+}
+
+export function formatSpecJson(metrics, hand = 'right') {
+  const r = (n) => Number(n.toFixed(2));
+  const payload = {
+    generator: SITE_CONFIG.APP_NAME,
+    version: SITE_CONFIG.APP_VERSION,
+    hand,
+    units: 'mm',
+    offsetsFromMiddleMm: {
+      index: r(metrics.offsetsFromMiddleMm.index),
+      middle: r(metrics.offsetsFromMiddleMm.middle),
+      ring: r(metrics.offsetsFromMiddleMm.ring),
+      pinky: r(metrics.offsetsFromMiddleMm.pinky),
+    },
+    widthsMm: {
+      index: r(metrics.widthsMm.index),
+      middle: r(metrics.widthsMm.middle),
+      ring: r(metrics.widthsMm.ring),
+      pinky: r(metrics.widthsMm.pinky),
+    },
+    centerSpacingMm: {
+      indexToMiddle: r(metrics.centerSpacingMm.indexToMiddle),
+      middleToRing: r(metrics.centerSpacingMm.middleToRing),
+      ringToPinky: r(metrics.centerSpacingMm.ringToPinky),
+    },
+    totalSpanMm: r(metrics.totalSpanMm),
+    parallaxCalibration: {
+      estimatedCameraHeightMm: Math.round(metrics.cameraHeightMm),
+      fingerHeightMm: metrics.fingerHeightMm,
+    },
+  };
+  return JSON.stringify(payload, null, 2);
+}
+
+export function formatOpenScad(metrics, hand = 'right') {
+  const order = hand === 'left' ? ['pinky', 'ring', 'middle', 'index'] : ['index', 'middle', 'ring', 'pinky'];
+  const widths = order.map((id) => Number(metrics.widthsMm[id].toFixed(1)));
+  const drops = order.map((id) => Number(Math.max(0, -metrics.offsetsFromMiddleMm[id]).toFixed(1)));
+
+  return `// ${SITE_CONFIG.APP_NAME} — Custom Ergonomic Climbing Edge (${hand} hand)
+// Units: millimeters. Print in PETG/PLA+ with >= 5 perimeters & 40% gyroid infill.
+
+edge_depth = 20.0;       // Crimp pad depth (mm)
+base_height = 24.0;      // Structural body below lowest finger step (mm)
+lip_radius = 4.0;        // Comfortable front-edge fillet (mm)
+margin_x = 12.0;         // Extra wood/plastic margin on left & right (mm)
+
+// Order (${hand === 'left' ? 'Pinky -> Index' : 'Index -> Pinky'}):
+finger_widths = [${widths.join(', ')}];
+finger_drops  = [${drops.join(', ')}]; // mm stepped down from longest finger
+
+max_drop = max(finger_drops);
+total_finger_w = finger_widths[0] + finger_widths[1] + finger_widths[2] + finger_widths[3];
+block_w = total_finger_w + margin_x * 2;
+block_h = base_height + max_drop + 10;
+
+module rounded_edge_segment(w, h, d, r) {
+  hull() {
+    cube([w, d, h - r]);
+    translate([0, r, h - r])
+      rotate([0, 90, 0])
+        cylinder(h = w, r = r, $fn = 32);
+    translate([0, d - r, h - r])
+      rotate([0, 90, 0])
+        cylinder(h = w, r = r, $fn = 32);
+  }
+}
+
+union() {
+  // Base mounting block
+  cube([block_w, edge_depth, base_height]);
+
+  // Stepped finger pads
+  for (i = [0 : 3]) {
+    x_off = margin_x + (i == 0 ? 0 : (i == 1 ? finger_widths[0] : (i == 2 ? finger_widths[0] + finger_widths[1] : finger_widths[0] + finger_widths[1] + finger_widths[2])));
+    pad_h = block_h - finger_drops[i];
+    translate([x_off, 0, 0])
+      rounded_edge_segment(finger_widths[i] + 0.1, pad_h, edge_depth, lip_radius);
+  }
+}
+`;
+}
+
+export function downloadTextFile(filename, content, mime = 'text/plain;charset=utf-8') {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function downloadSpecCardPng(metrics, hand = 'right', unit = 'mm') {
+  const W = 1000;
+  const H = 620;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+
+  // Background
+  ctx.fillStyle = '#0f1318';
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle top accent bar
+  const grad = ctx.createLinearGradient(0, 0, W, 0);
+  grad.addColorStop(0, '#38bdf8');
+  grad.addColorStop(0.5, '#22c55e');
+  grad.addColorStop(1, '#f59e0b');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, 6);
+
+  // Header
+  ctx.fillStyle = '#f4f2ee';
+  ctx.font = '700 32px system-ui, -apple-system, sans-serif';
+  ctx.fillText('MeasureMyCrimp', 48, 66);
+
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '500 18px ui-monospace, SFMono-Regular, monospace';
+  ctx.fillText(
+    `${hand === 'left' ? 'LEFT' : 'RIGHT'} HAND SPEC SHEET · 100% ON-DEVICE CALIBRATION`,
+    48,
+    98,
+  );
+
+  // 4 finger stat cards
+  const order = hand === 'left' ? ['pinky', 'ring', 'middle', 'index'] : ['index', 'middle', 'ring', 'pinky'];
+  const cardW = 212;
+  const cardGap = 18;
+  const startX = 48;
+  const cardY = 134;
+  const cardH = 176;
+
+  order.forEach((id, i) => {
+    const meta = FINGER_META[id];
+    const x = startX + i * (cardW + cardGap);
+
+    ctx.fillStyle = '#171d25';
+    ctx.strokeStyle = '#2b3544';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(x, cardY, cardW, cardH, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    // Top color bar
+    ctx.fillStyle = meta.color;
+    ctx.beginPath();
+    ctx.roundRect(x, cardY, cardW, 5, [12, 12, 0, 0]);
+    ctx.fill();
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '700 18px system-ui, -apple-system, sans-serif';
+    ctx.fillText(meta.label.toUpperCase(), x + 20, cardY + 38);
+
+    ctx.fillStyle = meta.color;
+    ctx.font = '700 34px ui-monospace, SFMono-Regular, monospace';
+    ctx.fillText(formatVal(metrics.offsetsFromMiddleMm[id], unit, true), x + 20, cardY + 90);
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '500 14px system-ui, -apple-system, sans-serif';
+    ctx.fillText('Offset vs. Middle', x + 20, cardY + 114);
+
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '600 16px ui-monospace, SFMono-Regular, monospace';
+    ctx.fillText(`Width: ${formatVal(metrics.widthsMm[id], unit)}`, x + 20, cardY + 150);
+  });
+
+  // Stepped edge schematic in lower half
+  const diagX = 48;
+  const diagY = 342;
+  const diagW = W - 96;
+  const diagH = 204;
+
+  ctx.fillStyle = '#151b22';
+  ctx.strokeStyle = '#252f3d';
+  ctx.beginPath();
+  ctx.roundRect(diagX, diagY, diagW, diagH, 12);
+  ctx.fill();
+  ctx.stroke();
+
+  const totalMm = order.reduce((s, id) => s + Math.max(10, metrics.widthsMm[id]), 0);
+  const pxPerMm = Math.min(6.2, (diagW - 140) / totalMm);
+  const baseLineY = diagY + 46;
+  const botY = diagY + diagH - 26;
+  let cx = diagX + (diagW - totalMm * pxPerMm) * 0.5;
+
+  // Baseline dashed line
+  ctx.save();
+  ctx.setLineDash([6, 5]);
+  ctx.strokeStyle = 'rgba(34,197,94,0.6)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(diagX + 24, baseLineY);
+  ctx.lineTo(diagX + diagW - 24, baseLineY);
+  ctx.stroke();
+  ctx.restore();
+
+  order.forEach((id) => {
+    const meta = FINGER_META[id];
+    const bw = Math.max(10, metrics.widthsMm[id]) * pxPerMm;
+    const drop = Math.max(0, -metrics.offsetsFromMiddleMm[id]) * Math.min(3.5, pxPerMm * 0.65);
+    const ty = baseLineY + drop;
+
+    ctx.fillStyle = `${meta.color}26`;
+    ctx.fillRect(cx, ty, bw, botY - ty);
+    ctx.strokeStyle = meta.color;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(cx, ty);
+    ctx.lineTo(cx + bw, ty);
+    ctx.stroke();
+
+    ctx.fillStyle = '#f4f2ee';
+    ctx.font = '700 15px ui-monospace, SFMono-Regular, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(meta.short, cx + bw * 0.5, botY - 12);
+    cx += bw;
+  });
+
+  // Footer
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '500 15px ui-monospace, SFMono-Regular, monospace';
+  ctx.fillText(
+    `Total 4-Finger Span: ${formatVal(metrics.totalSpanMm, unit)}   ·   I–M: ${formatVal(metrics.centerSpacingMm.indexToMiddle, unit)}   ·   M–R: ${formatVal(metrics.centerSpacingMm.middleToRing, unit)}   ·   R–P: ${formatVal(metrics.centerSpacingMm.ringToPinky, unit)}`,
+    48,
+    588,
+  );
+
+  canvas.toBlob((blob) => {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `measuremycrimp-${hand}-spec.png`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }, 'image/png');
+}

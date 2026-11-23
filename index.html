@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MeasureMyCrimp — Automatic Climbing Finger Offset &amp; Edge Sizing Tool</title>
+    <meta
+      name="description"
+      content="Automatically measure your climbing finger offsets, widths, and spacing for custom ergonomic edges and hangboards using any standard card or ruler. 100% private — runs locally in your browser with zero uploads."
+    />
+    <meta name="theme-color" content="#0f1318" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="MeasureMyCrimp — Free On-Device Finger Offset Measurement" />
+    <meta
+      property="og:description"
+      content="Snap a photo next to any gift card, ID, or ruler to measure exact millimeter finger offsets for custom climbing edges. 100% client-side, never uploaded."
+    />
+
+    <!-- Minimal inline favicon SVG -->
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f1318'/%3E%3Crect x='4' y='13' width='5.2' height='15' rx='1.5' fill='%2338bdf8'/%3E%3Crect x='10.4' y='7' width='5.2' height='21' rx='1.5' fill='%2322c55e'/%3E%3Crect x='16.8' y='10' width='5.2' height='18' rx='1.5' fill='%23f59e0b'/%3E%3Crect x='23.2' y='17' width='4.8' height='11' rx='1.5' fill='%23f43f5e'/%3E%3C/svg%3E"
+    />
+
+    <link rel="stylesheet" href="./styles.css" />
+
+    <!-- Structured Data for Search Engines -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "MeasureMyCrimp",
+        "applicationCategory": "SportsApplication",
+        "operatingSystem": "Any",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "description": "Privacy-first browser tool that measures rock climbing finger offsets and widths from a single photo calibrated against a standard ID-1 card or ruler."
+      }
+    </script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a href="./" class="brand" aria-label="MeasureMyCrimp Home">
+          <svg class="brand__icon" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+            <rect width="32" height="32" rx="7" fill="#171d25" stroke="#2c3747" />
+            <rect x="4.5" y="13" width="5" height="14" rx="1.4" fill="#38bdf8" />
+            <rect x="10.8" y="7" width="5" height="20" rx="1.4" fill="#22c55e" />
+            <rect x="17.1" y="10.5" width="5" height="16.5" rx="1.4" fill="#f59e0b" />
+            <rect x="23.4" y="17" width="4.4" height="10" rx="1.4" fill="#f43f5e" />
+          </svg>
+          <div>
+            <span class="brand__name">MeasureMyCrimp</span>
+            <span class="brand__tag">100% On-Device · No Uploads</span>
+          </div>
+        </a>
+
+        <div class="header-controls">
+          <div class="seg-group" role="group" aria-label="Display units">
+            <button type="button" class="seg-btn seg-btn--active" data-unit="mm">mm</button>
+            <button type="button" class="seg-btn" data-unit="in">in</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="container main-content">
+      <!-- Hero & Capture Section -->
+      <section id="capture-section" class="hero-panel">
+        <div class="hero-copy">
+          <div class="privacy-pill">
+            <span class="privacy-pill__dot"></span>
+            Private by design — runs locally in your browser (works offline)
+          </div>
+          <h1>Measure your finger offsets for custom climbing edges in seconds.</h1>
+          <p class="hero-lead">
+            Place any standard card (gift card, library card, transit card, or flipped-over ID) above your curled
+            fingers and snap a top-down photo. We automatically un-warp perspective and calculate exact millimeter
+            offsets &amp; widths.
+          </p>
+        </div>
+
+        <!-- Calibration Mode Switch -->
+        <div class="mode-bar">
+          <span class="mode-bar__label">Calibration reference:</span>
+          <div class="seg-group" role="group" aria-label="Calibration reference mode">
+            <button type="button" class="seg-btn seg-btn--active" data-mode="auto">
+              Auto-Detect (Card or Ruler)
+            </button>
+            <button type="button" class="seg-btn" data-mode="card">Card / ID</button>
+            <button type="button" class="seg-btn" data-mode="ruler">Ruler</button>
+          </div>
+        </div>
+
+        <!-- Upload / Camera Drop Zone -->
+        <div id="drop-zone" class="drop-zone">
+          <input id="file-input" type="file" accept="image/*" hidden />
+          <div class="drop-zone__actions">
+            <button id="camera-btn" type="button" class="btn btn--primary">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                <circle cx="12" cy="13" r="4" />
+              </svg>
+              Open Guided Camera
+            </button>
+            <button id="upload-btn" type="button" class="btn btn--secondary">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+              Upload Photo
+            </button>
+            <button id="demo-btn" type="button" class="btn btn--ghost">Try Sample Demo</button>
+          </div>
+          <p class="drop-zone__hint">Or drag &amp; drop a photo here · JPG, PNG, WebP</p>
+        </div>
+
+        <!-- 3-Tip Accuracy Strip -->
+        <div class="tips-grid">
+          <div class="tip-card">
+            <span class="tip-card__num">1</span>
+            <div>
+              <strong>Use contrast (and a non-sensitive card)</strong>
+              <p>Place a contrasting gift card, library/transit card, or ruler on a plain table or white paper (cover sensitive numbers if sharing screenshots).</p>
+            </div>
+          </div>
+          <div class="tip-card">
+            <span class="tip-card__num">2</span>
+            <div>
+              <strong>Leave a ~1 cm gap below the edge</strong>
+              <p>Rest your 4 fingers in your natural half-crimp ~1 cm below the card or ruler's bottom edge for the cleanest auto-detection.</p>
+            </div>
+          </div>
+          <div class="tip-card">
+            <span class="tip-card__num">3</span>
+            <div>
+              <strong>Shoot flat &amp; ~45 cm up</strong>
+              <p>Hold your phone parallel to the table at arm's length (or use 2× zoom) to keep parallax error under ±1 mm.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Reserved Ad Slot (Hidden until SITE_CONFIG.ADS_ENABLED = true) -->
+      <aside class="ad-slot ad-slot--banner" aria-hidden="true" data-ad-slot="top-banner">
+        <span>Advertisement</span>
+      </aside>
+
+      <!-- Interactive Measurement Workspace -->
+      <section id="workspace-section" class="panel workspace-panel" hidden>
+        <div class="panel-header">
+          <div>
+            <h2>1. Verify Calibration &amp; Finger Markers</h2>
+            <p class="panel-sub">Drag any blue calibration corner or colored finger marker — a 3× magnifier pops up automatically.</p>
+          </div>
+          <button id="new-photo-btn" type="button" class="btn btn--ghost btn--sm">Load Another Photo</button>
+        </div>
+
+        <div id="status-banner" class="status-banner">
+          <span id="status-text">Ready.</span>
+          <span id="status-meta" class="status-meta"></span>
+        </div>
+
+        <!-- Workspace Toolbar -->
+        <div class="toolbar">
+          <div class="toolbar__group">
+            <div class="seg-group" role="group" aria-label="Canvas view">
+              <button type="button" class="seg-btn seg-btn--active" data-view="original">Original Photo</button>
+              <button type="button" class="seg-btn" data-view="rectified">Rectified Flat Grid</button>
+            </div>
+
+            <div class="seg-group" role="group" aria-label="Hand side">
+              <button type="button" class="seg-btn seg-btn--active" data-hand="right">Right Hand</button>
+              <button type="button" class="seg-btn" data-hand="left">Left Hand</button>
+            </div>
+          </div>
+
+          <div class="toolbar__group">
+            <div id="ruler-controls" class="ruler-input-wrap" hidden>
+              <label for="ruler-dist-input">Distance A–B:</label>
+              <input id="ruler-dist-input" type="number" step="0.5" min="1" value="100" />
+              <span id="ruler-unit-label">mm</span>
+            </div>
+
+            <button id="redetect-card-btn" type="button" class="btn btn--secondary btn--sm">Auto-Detect Card</button>
+            <button id="redetect-fingers-btn" type="button" class="btn btn--secondary btn--sm">Re-detect Fingers</button>
+          </div>
+        </div>
+
+        <!-- Interactive Canvas Stage -->
+        <div class="canvas-stage">
+          <canvas id="editor-canvas"></canvas>
+        </div>
+
+        <!-- Inline Hand Baseline Angle Trim -->
+        <div class="baseline-bar">
+          <label for="baseline-slider" class="baseline-bar__label">
+            <span>Hand Baseline Angle Trim:</span>
+            <strong id="baseline-val">0.0°</strong>
+          </label>
+          <input id="baseline-slider" type="range" min="-15" max="15" step="0.5" value="0" />
+          <button id="baseline-reset-btn" type="button" class="btn btn--ghost btn--sm">Reset 0°</button>
+          <span class="baseline-bar__hint">Use if your hand wasn't square to the card/ruler</span>
+        </div>
+
+        <!-- Collapsible Parallax / Accuracy Controls -->
+        <details class="parallax-drawer">
+          <summary>
+            <span>Parallax &amp; Depth Compensation</span>
+            <span id="parallax-readout" class="parallax-readout">Est. camera height: -- cm</span>
+          </summary>
+          <div class="parallax-body">
+            <p>
+              Because curled knuckles sit ~15–20 mm closer to the camera than a flat card on the table, perspective
+              slightly magnifies finger dimensions. We estimate camera distance from your card size &amp; lens EXIF to
+              correct this automatically.
+            </p>
+            <div class="parallax-controls">
+              <label class="field">
+                <span>Hand Pose Preset</span>
+                <select id="pose-select">
+                  <option value="half-crimp" selected>Half-Crimp (~16 mm above table)</option>
+                  <option value="full-crimp">Full-Crimp (~20 mm above table)</option>
+                  <option value="open-hand">Open / Drag (~10 mm above table)</option>
+                  <option value="flat">Flat Hand (0 mm — disable correction)</option>
+                </select>
+              </label>
+
+              <label class="field field--slider">
+                <span>Finger Top Height (Δz): <strong id="parallax-val">16 mm</strong></span>
+                <input id="parallax-slider" type="range" min="0" max="30" step="1" value="16" />
+              </label>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <!-- Results & Spec Sheet Section -->
+      <section id="results-section" class="panel results-panel" hidden>
+        <div class="panel-header">
+          <div>
+            <h2>2. Your Crimp Spec Sheet</h2>
+            <p class="panel-sub">Offsets are measured relative to your middle finger (0.0 baseline) — ready for custom edge orders or 3D printing.</p>
+          </div>
+          <div id="quality-badge" class="quality-badge quality-badge--great">
+            <span class="quality-badge__dot"></span>
+            <span id="quality-badge-text">Est. ±1.0 mm · Great</span>
+          </div>
+        </div>
+
+        <!-- Expandable Photo Quality & Error Diagnostics -->
+        <details id="quality-drawer" class="quality-drawer">
+          <summary>
+            <span id="quality-tip" class="quality-tip">Photo diagnostics ready.</span>
+            <span class="quality-drawer__toggle">Details ▾</span>
+          </summary>
+          <div id="quality-checks-grid" class="quality-checks-grid"></div>
+        </details>
+
+        <div id="spec-cards-grid" class="spec-cards-grid"></div>
+        <div id="spacing-summary" class="spacing-summary"></div>
+
+        <!-- Live Scaled Ergonomic Edge Profile SVG -->
+        <div class="edge-preview-card">
+          <div class="edge-preview-card__head">
+            <h3>Custom Ergonomic Edge Profile (1:1 Relative Scale)</h3>
+            <span class="edge-preview-card__note">Updates live as you drag markers</span>
+          </div>
+          <div id="edge-preview-container" class="edge-preview-container"></div>
+        </div>
+
+        <!-- Export Buttons -->
+        <div class="export-bar">
+          <button id="copy-text-btn" type="button" class="btn btn--primary">Copy Specs (Text)</button>
+          <button id="copy-json-btn" type="button" class="btn btn--secondary">Copy JSON</button>
+          <button id="download-png-btn" type="button" class="btn btn--secondary">Download PNG Spec Card</button>
+          <button id="download-scad-btn" type="button" class="btn btn--ghost">Download OpenSCAD (.scad)</button>
+        </div>
+      </section>
+
+      <!-- Reserved Ad Slot (Hidden until SITE_CONFIG.ADS_ENABLED = true) -->
+      <aside class="ad-slot ad-slot--banner" aria-hidden="true" data-ad-slot="bottom-banner">
+        <span>Advertisement</span>
+      </aside>
+
+      <!-- SEO & Climbing Explainer FAQ -->
+      <section class="faq-section">
+        <h2>How MeasureMyCrimp Works</h2>
+        <div class="faq-grid">
+          <article class="faq-item">
+            <h3>Why a credit/gift card instead of just a ruler?</h3>
+            <p>
+              Every standard ID-1 card (credit, debit, gift, transit, or driver's license) is machined to
+              <strong>85.60 × 53.98 mm</strong>. Because it's a known 2D rectangle, detecting its 4 straight edges
+              lets us compute a full perspective homography—fixing camera tilt in both X and Y axes. You can also flip
+              the card face-down or use a library/gift card.
+            </p>
+          </article>
+          <article class="faq-item">
+            <h3>Does my photo get uploaded anywhere?</h3>
+            <p>
+              <strong>Never.</strong> MeasureMyCrimp is a static client-side web app. Card detection, perspective
+              un-warping, hand segmentation, and PNG export all execute locally inside your browser using JavaScript
+              TypedArrays and HTML5 Canvas.
+            </p>
+          </article>
+          <article class="faq-item">
+            <h3>How accurate are the measurements?</h3>
+            <p>
+              With a flat overhead photo taken ~40–50 cm above the table and quick visual verification of the handles,
+              measurements are typically within <strong>±1–2 mm</strong>—well within skin-pad compliance for ergonomic
+              hangboards, custom wooden blocks, and 3D-printed crimp edges.
+            </p>
+          </article>
+          <article class="faq-item">
+            <h3>What are "vertical finger offsets"?</h3>
+            <p>
+              Ergonomic stepped climbing edges (like the Unlevel Edge and custom offset blocks) step the index, ring,
+              and pinky pads downward relative to your longest finger (usually the middle finger = 0.0 mm) so all four
+              fingers load evenly in a half-crimp without stressing your ring/pinky pulleys.
+            </p>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <span>MeasureMyCrimp · Built for climbers · 100% client-side processing</span>
+        <span>Target tolerance: ±1–2 mm · ISO/IEC 7810 ID-1 calibration</span>
+      </div>
+    </footer>
+
+    <!-- Guided Live Camera Modal -->
+    <div id="camera-modal" class="camera-modal" hidden>
+      <div class="camera-dialog">
+        <div class="camera-dialog__head">
+          <strong>Guided Overhead Capture</strong>
+          <div id="level-pill" class="level-pill" hidden>
+            <div class="level-ring"><div id="level-dot" class="level-dot"></div></div>
+            <span id="level-text">Level</span>
+          </div>
+          <button id="camera-close-btn" type="button" class="btn btn--ghost btn--sm">Close</button>
+        </div>
+
+        <div class="camera-viewport">
+          <video id="camera-video" playsinline autoplay muted></video>
+          <div class="camera-guides" aria-hidden="true">
+            <div id="guide-card" class="guide-card-box">
+              <span>Place Card Here (85.6 × 54 mm)</span>
+            </div>
+            <div id="guide-ruler" class="guide-ruler-line" hidden>
+              <span>Align Ruler Edge Along Line</span>
+            </div>
+            <div class="guide-hand-zone">
+              <span>Curl 4 fingers directly below edge</span>
+            </div>
+          </div>
+          <div id="camera-hud-badges" class="camera-hud-badges" aria-live="polite"></div>
+        </div>
+
+        <div class="camera-dialog__foot">
+          <span id="camera-status" class="camera-status">Starting camera…</span>
+          <button id="camera-snap-btn" type="button" class="btn btn--primary">Capture Photo</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

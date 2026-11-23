@@ -1,0 +1,378 @@
+import { CARD } from '../src/config.js';
+import { parseJpegExif } from '../src/cv/exif.js';
+import {
+  applyParallaxCorrection,
+  buildCardCalibration,
+  buildRulerCalibration,
+  computeHomography,
+  dist,
+  invert3x3,
+  orderQuadCorners,
+  projectPoint,
+} from '../src/cv/homography.js';
+import { detectCardQuad } from '../src/cv/cardDetector.js';
+import { detectCalibrationAuto } from '../src/cv/autoDetector.js';
+import { detectFingers } from '../src/cv/fingerDetector.js';
+import { evaluateLiveCameraFrame, evaluatePhotoQuality } from '../src/cv/qualityScore.js';
+import { formatOpenScad, formatSpecJson, formatSpecText } from '../src/ui/exporter.js';
+
+let passed = 0;
+let failed = 0;
+
+function assert(cond, msg) {
+  if (cond) {
+    passed++;
+  } else {
+    failed++;
+    print(`FAIL: ${msg}`);
+  }
+}
+
+function assertClose(actual, expected, tol, label) {
+  const err = Math.abs(actual - expected);
+  assert(err <= tol, `${label}: expected ${expected.toFixed(3)} ± ${tol}, got ${actual.toFixed(3)} (err=${err.toFixed(3)})`);
+}
+
+// ---------------------------------------------------------------------------
+// 1. Homography, ordering, ruler & parallax math tests
+// ---------------------------------------------------------------------------
+{
+  const src = [
+    { x: 210, y: 120 },
+    { x: 790, y: 145 },
+    { x: 775, y: 505 },
+    { x: 185, y: 470 },
+  ];
+  // Shuffled input order should still sort cleanly to [TL, TR, BR, BL]
+  const ordered = orderQuadCorners([src[2], src[0], src[3], src[1]]);
+  for (let i = 0; i < 4; i++) {
+    assertClose(ordered[i].x, src[i].x, 1e-6, `orderQuadCorners[${i}].x`);
+    assertClose(ordered[i].y, src[i].y, 1e-6, `orderQuadCorners[${i}].y`);
+  }
+
+  const dst = [
+    { x: 0, y: 0 },
+    { x: CARD.WIDTH_MM, y: 0 },
+    { x: CARD.WIDTH_MM, y: CARD.HEIGHT_MM },
+    { x: 0, y: CARD.HEIGHT_MM },
+  ];
+  const H = computeHomography(src, dst);
+  const Hinv = invert3x3(H);
+  assert(H !== null && Hinv !== null, 'Homography and inverse computed');
+
+  for (let i = 0; i < 4; i++) {
+    const p = projectPoint(H, src[i].x, src[i].y);
+    assertClose(p.x, dst[i].x, 1e-4, `H corner ${i} x`);
+    assertClose(p.y, dst[i].y, 1e-4, `H corner ${i} y`);
+    const back = projectPoint(Hinv, p.x, p.y);
+    assertClose(back.x, src[i].x, 1e-4, `Hinv corner ${i} x`);
+    assertClose(back.y, src[i].y, 1e-4, `Hinv corner ${i} y`);
+  }
+
+  // Ruler calibration rotated by ~4 degrees
+  const rCalib = buildRulerCalibration({ x: 200, y: 300 }, { x: 700, y: 335 }, 100, 1200, 900, 26);
+  const pA = projectPoint(rCalib.H, 200, 300);
+  const pB = projectPoint(rCalib.H, 700, 335);
+  assertClose(pA.x, 0, 1e-4, 'Ruler A x');
+  assertClose(pB.x, 100, 1e-4, 'Ruler B x');
+  assertClose(pA.y, CARD.HEIGHT_MM, 1e-4, 'Ruler A y');
+  assertClose(pB.y, CARD.HEIGHT_MM, 1e-4, 'Ruler B y');
+
+  // Pinhole parallax compensation exactness: h = 300 mm, dz = 20 mm => factor = 280/300
+  const corr = applyParallaxCorrection({ x: 100, y: 120 }, { x: 40, y: 60 }, 300, 20);
+  assertClose(corr.x, 40 + 60 * (280 / 300), 1e-6, 'Parallax X');
+  assertClose(corr.y, 60 + 60 * (280 / 300), 1e-6, 'Parallax Y');
+}
+
+// ---------------------------------------------------------------------------
+// 2. EXIF Parser tests
+// ---------------------------------------------------------------------------
+{
+  // Non-JPEG gracefully returns defaults
+  const nonJpeg = parseJpegExif(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0, 0, 0, 0, 0]).buffer);
+  assert(nonJpeg.orientation === 1 && nonJpeg.focalLengthIn35mm === null, 'EXIF handles PNG gracefully');
+
+  // Build minimal valid JPEG with APP1 little-endian TIFF containing Orientation=6 & FocalLengthIn35mm=26
+  const buf = new ArrayBuffer(128);
+  const v = new DataView(buf);
+  let o = 0;
+  v.setUint16(o, 0xffd8, false); o += 2; // SOI
+  v.setUint16(o, 0xffe1, false); o += 2; // APP1
+  v.setUint16(o, 80, false); o += 2; // length
+  v.setUint32(o, 0x45786966, false); o += 4; // "Exif"
+  v.setUint16(o, 0x0000, false); o += 2;
+  const tiffStart = o;
+  v.setUint16(o, 0x4949, false); o += 2; // "II" little-endian
+  v.setUint16(o, 0x002a, true); o += 2;
+  v.setUint32(o, 8, true); o += 4; // IFD0 offset = 8
+  // IFD0: 2 entries (Orientation=6, ExifIFD pointer=38)
+  v.setUint16(o, 2, true); o += 2;
+  // Entry 1: Orientation (0x0112, SHORT=3, count=1, val=6)
+  v.setUint16(o, 0x0112, true); v.setUint16(o + 2, 3, true); v.setUint32(o + 4, 1, true); v.setUint16(o + 8, 6, true);
+  o += 12;
+  // Entry 2: ExifIFD (0x8769, LONG=4, count=1, offset=38)
+  v.setUint16(o, 0x8769, true); v.setUint16(o + 2, 4, true); v.setUint32(o + 4, 1, true); v.setUint32(o + 8, 38, true);
+  o += 12;
+  v.setUint32(o, 0, true); o += 4; // next IFD
+  // ExifIFD at tiffStart + 38
+  o = tiffStart + 38;
+  v.setUint16(o, 1, true); o += 2;
+  // FocalLengthIn35mmFilm (0xA405, SHORT=3, count=1, val=26)
+  v.setUint16(o, 0xa405, true); v.setUint16(o + 2, 3, true); v.setUint32(o + 4, 1, true); v.setUint16(o + 8, 26, true);
+
+  const parsed = parseJpegExif(buf);
+  assert(parsed.orientation === 6, `EXIF orientation expected 6, got ${parsed.orientation}`);
+  assert(parsed.focalLengthIn35mm === 26, `EXIF focalLengthIn35mm expected 26, got ${parsed.focalLengthIn35mm}`);
+}
+
+// ---------------------------------------------------------------------------
+// 3. End-to-End Synthetic Image Test (Perspective Card + Curled Hand on Wood)
+// ---------------------------------------------------------------------------
+{
+  const W = 900;
+  const Himg = 720;
+  const rgba = new Uint8ClampedArray(W * Himg * 4);
+
+  const trueCorners = [
+    { x: 230, y: 82 },
+    { x: 656, y: 96 },
+    { x: 648, y: 368 },
+    { x: 210, y: 352 },
+  ];
+  const cardMm = [
+    { x: 0, y: 0 },
+    { x: CARD.WIDTH_MM, y: 0 },
+    { x: CARD.WIDTH_MM, y: CARD.HEIGHT_MM },
+    { x: 0, y: CARD.HEIGHT_MM },
+  ];
+  const Htrue = computeHomography(trueCorners, cardMm);
+
+  const trueOffsets = { index: -7.0, middle: 0.0, ring: -4.5, pinky: -21.0 };
+  const trueWidths = { index: 18.5, middle: 19.5, ring: 18.0, pinky: 15.5 };
+  const startX = 7.0;
+  const midTopY = CARD.HEIGHT_MM + 3.0;
+  const fSpecs = [
+    { x0: startX, w: trueWidths.index, topY: midTopY - trueOffsets.index },
+    { x0: startX + trueWidths.index, w: trueWidths.middle, topY: midTopY - trueOffsets.middle },
+    { x0: startX + trueWidths.index + trueWidths.middle, w: trueWidths.ring, topY: midTopY - trueOffsets.ring },
+    {
+      x0: startX + trueWidths.index + trueWidths.middle + trueWidths.ring,
+      w: trueWidths.pinky,
+      topY: midTopY - trueOffsets.pinky,
+    },
+  ];
+  const lastF = fSpecs[3];
+  const rCorner = CARD.CORNER_RADIUS_MM;
+
+  // Rasterize wood table + rounded card + realistic shaded curled right hand + thumb
+  for (let y = 0; y < Himg; y++) {
+    const wave = Math.sin(y * 0.05) * 6 + Math.sin(y * 0.14) * 3;
+    for (let x = 0; x < W; x++) {
+      const mm = projectPoint(Htrue, x, y);
+      let r = 60 + wave;
+      let g = 41 + wave * 0.65;
+      let b = 29 + wave * 0.45;
+
+      // Inside ISO ID-1 rounded card?
+      if (mm.x >= 0 && mm.x <= CARD.WIDTH_MM && mm.y >= 0 && mm.y <= CARD.HEIGHT_MM) {
+        let inside = true;
+        const dxL = rCorner - mm.x;
+        const dxR = mm.x - (CARD.WIDTH_MM - rCorner);
+        const dyT = rCorner - mm.y;
+        const dyB = mm.y - (CARD.HEIGHT_MM - rCorner);
+        if (dxL > 0 && dyT > 0 && dxL * dxL + dyT * dyT > rCorner * rCorner) inside = false;
+        if (dxR > 0 && dyT > 0 && dxR * dxR + dyT * dyT > rCorner * rCorner) inside = false;
+        if (dxL > 0 && dyB > 0 && dxL * dxL + dyB * dyB > rCorner * rCorner) inside = false;
+        if (dxR > 0 && dyB > 0 && dxR * dxR + dyB * dyB > rCorner * rCorner) inside = false;
+
+        if (inside) {
+          r = 216 - mm.y * 0.35;
+          g = 226 - mm.y * 0.3;
+          b = 238 - mm.y * 0.2;
+          // Add dark card band to simulate printed graphics
+          if (mm.y > 36 && mm.y < 44) {
+            r = 38;
+            g = 56;
+            b = 80;
+          }
+        }
+      }
+
+      // Inside hand?
+      let inHand = false;
+      let shade = 1.0;
+
+      // Check 4 finger arches
+      for (let fi = 0; fi < 4; fi++) {
+        const f = fSpecs[fi];
+        if (mm.x >= f.x0 && mm.x <= f.x0 + f.w) {
+          const halfW = f.w * 0.5;
+          const cx = f.x0 + halfW;
+          const nx = (mm.x - cx) / halfW;
+          const archR = Math.min(halfW * 0.9, 8.0);
+          const archY = f.topY + archR - archR * Math.sqrt(Math.max(0, 1 - nx * nx));
+          if (mm.y >= archY && mm.y <= 185) {
+            inHand = true;
+            // Cylindrical finger shading + dark inter-finger creases
+            shade = 1.0 - 0.14 * nx * nx;
+            if (fi < 3 && mm.x > f.x0 + f.w - 1.4 && mm.y > f.topY + 4 && mm.y < f.topY + 32) {
+              shade *= 0.62;
+            }
+            if (fi > 0 && mm.x < f.x0 + 1.4 && mm.y > f.topY + 4 && mm.y < f.topY + 32) {
+              shade *= 0.62;
+            }
+          }
+        }
+      }
+
+      // Palm below fingers
+      if (!inHand && mm.x >= startX - 2 && mm.x <= lastF.x0 + lastF.w + 3 && mm.y >= midTopY + 34 && mm.y <= 185) {
+        inHand = true;
+        shade = 0.96;
+      }
+
+      // Thumb peeking out lower-left (42 mm below middle finger)
+      if (!inHand && mm.x >= startX - 18 && mm.x <= startX && mm.y >= midTopY + 44 && mm.y <= midTopY + 64) {
+        inHand = true;
+        shade = 0.92;
+      }
+
+      if (inHand) {
+        r = 224 * shade;
+        g = 178 * shade;
+        b = 148 * shade;
+      }
+
+      const idx = (y * W + x) * 4;
+      rgba[idx] = Math.max(0, Math.min(255, r));
+      rgba[idx + 1] = Math.max(0, Math.min(255, g));
+      rgba[idx + 2] = Math.max(0, Math.min(255, b));
+      rgba[idx + 3] = 255;
+    }
+  }
+
+  // Run automatic Card-vs-Ruler classifier & verify it chooses 'card'
+  const autoRes = detectCalibrationAuto(rgba, W, Himg, 100);
+  assert(autoRes.mode === 'card' && autoRes.autoSelected, `Auto classifier picks 'card' on card photo (got ${autoRes.mode})`);
+
+  // Run automatic card detector
+  const cardRes = autoRes.card;
+  assert(cardRes.detected, `Card detected (conf=${cardRes.confidence.toFixed(2)}, method=${cardRes.method})`);
+  let maxCornerErr = 0;
+  for (let i = 0; i < 4; i++) {
+    const err = dist(cardRes.corners[i], trueCorners[i]);
+    if (err > maxCornerErr) maxCornerErr = err;
+  }
+  assert(maxCornerErr <= 2.5, `Card sub-pixel corner max error <= 2.5 px (got ${maxCornerErr.toFixed(2)} px)`);
+
+  // Build calibration & run finger detector (Z=0 for planar synthetic hand)
+  const calib = buildCardCalibration(cardRes.corners, W, Himg, 26);
+  const fRes = detectFingers(rgba, W, Himg, calib, { handPreference: 'auto', fingerHeightMm: 0 });
+  assert(fRes.detected, 'Fingers detected automatically');
+  assert(fRes.hand === 'right', `Auto-detected right hand (got ${fRes.hand})`);
+
+  const off = fRes.metrics.offsetsFromMiddleMm;
+  const wid = fRes.metrics.widthsMm;
+  print(
+    `Synthetic offsets (mm): I=${off.index.toFixed(1)} (true -7.0), M=${off.middle.toFixed(1)} (0.0), R=${off.ring.toFixed(1)} (-4.5), P=${off.pinky.toFixed(1)} (-21.0)`,
+  );
+  print(
+    `Synthetic widths  (mm): I=${wid.index.toFixed(1)} (18.5), M=${wid.middle.toFixed(1)} (19.5), R=${wid.ring.toFixed(1)} (18.0), P=${wid.pinky.toFixed(1)} (15.5)`,
+  );
+
+  assertClose(off.index, trueOffsets.index, 1.5, 'Index offset mm');
+  assertClose(off.middle, trueOffsets.middle, 0.2, 'Middle offset mm');
+  assertClose(off.ring, trueOffsets.ring, 1.5, 'Ring offset mm');
+  assertClose(off.pinky, trueOffsets.pinky, 1.5, 'Pinky offset mm');
+
+  assertClose(wid.index, trueWidths.index, 2.0, 'Index width mm');
+  assertClose(wid.middle, trueWidths.middle, 2.0, 'Middle width mm');
+  assertClose(wid.ring, trueWidths.ring, 2.0, 'Ring width mm');
+  assertClose(wid.pinky, trueWidths.pinky, 2.0, 'Pinky width mm');
+
+  // Verify exporters
+  const textOut = formatSpecText(fRes.metrics, fRes.hand, 'mm');
+  const jsonOut = JSON.parse(formatSpecJson(fRes.metrics, fRes.hand));
+  const scadOut = formatOpenScad(fRes.metrics, fRes.hand);
+  assert(textOut.includes('MeasureMyCrimp'), 'Spec text contains brand');
+  assert(jsonOut.hand === 'right' && typeof jsonOut.totalSpanMm === 'number', 'Spec JSON valid');
+  assert(scadOut.includes('finger_widths') && scadOut.includes('finger_drops'), 'OpenSCAD export valid');
+
+  // Verify photo quality diagnostics on synthetic card photo
+  const qGood = evaluatePhotoQuality({
+    calibration: calib,
+    metrics: fRes.metrics,
+    cardInfo: cardRes,
+    fingerInfo: fRes,
+    manuallyAdjusted: false,
+    hasExifFocal: true,
+    baselineAngleDeg: 0,
+  });
+  assert(qGood && qGood.estimatedErrorMm <= 1.5 && (qGood.grade === 'great' || qGood.grade === 'good'), `Synthetic card quality great/good (got ±${qGood?.estimatedErrorMm}mm ${qGood?.grade})`);
+
+  // Verify live camera frame analyzer distinguishes dark/blurry vs sharp/well-lit frame
+  const darkBuf = new Uint8ClampedArray(160 * 120 * 4).fill(20);
+  const liveDark = evaluateLiveCameraFrame(darkBuf, 160, 120, 'card', 14);
+  assert(liveDark.status === 'poor', `Live camera flags dark+tilted+blurry frame as poor (got ${liveDark.status})`);
+}
+
+// ---------------------------------------------------------------------------
+// 4. Cutting-Board Stress Test (Bamboo Grain + Juice Groove + Glared Metallic Card)
+// ---------------------------------------------------------------------------
+{
+  const W = 800;
+  const Himg = 640;
+  const rgba = new Uint8ClampedArray(W * Himg * 4);
+  const trueCard = [
+    { x: 270, y: 210 },
+    { x: 524, y: 212 },
+    { x: 524, y: 372 },
+    { x: 270, y: 370 },
+  ];
+
+  for (let y = 0; y < Himg; y++) {
+    // Pale bamboo horizontal grain lines
+    const grain = Math.sin(y * 0.9) * 14 + Math.sin(y * 0.25) * 10;
+    for (let x = 0; x < W; x++) {
+      let r = 212 + grain;
+      let g = 188 + grain * 0.9;
+      let b = 152 + grain * 0.7;
+
+      // Dark counter above cutting board (y < 60) + horizontal juice groove (y = 115..123)
+      if (y < 60) {
+        r = 120; g = 104; b = 92;
+      } else if (y >= 115 && y <= 123) {
+        r -= 48; g -= 44; b -= 38;
+      }
+
+      // Dark metallic card with strong specular glare washing out the right 30% of the card!
+      if (x >= 270 && x <= 524 && y >= 211 && y <= 371) {
+        const t = (x - 270) / (524 - 270);
+        const glare = Math.pow(Math.max(0, t - 0.35) / 0.65, 1.5) * 145;
+        r = Math.min(240, 52 + glare);
+        g = Math.min(238, 56 + glare * 0.98);
+        b = Math.min(235, 62 + glare * 0.95);
+      }
+
+      const i = (y * W + x) * 4;
+      rgba[i] = Math.max(0, Math.min(255, r));
+      rgba[i + 1] = Math.max(0, Math.min(255, g));
+      rgba[i + 2] = Math.max(0, Math.min(255, b));
+      rgba[i + 3] = 255;
+    }
+  }
+
+  const autoRes = detectCalibrationAuto(rgba, W, Himg, 100);
+  assert(autoRes.mode === 'card', `Cutting board groove must NOT hijack Auto-Detect as ruler (got ${autoRes.mode})`);
+  assert(autoRes.card.detected, `Glared metallic card detected on bamboo cutting board (conf=${autoRes.card.confidence.toFixed(2)})`);
+  let maxErr = 0;
+  for (let i = 0; i < 4; i++) {
+    maxErr = Math.max(maxErr, dist(autoRes.card.corners[i], trueCard[i]));
+  }
+  assert(maxErr <= 3.5, `Glared card corners accurate <= 3.5 px (got ${maxErr.toFixed(2)} px)`);
+}
+
+print(`\nSummary: ${passed} passed, ${failed} failed.`);
+if (failed > 0) {
+  throw new Error(`${failed} CV test assertions failed`);
+}

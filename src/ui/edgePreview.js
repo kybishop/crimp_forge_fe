@@ -1,0 +1,180 @@
+import { FINGER_META } from '../config.js';
+
+/**
+ * Renders a crisp, live-scaled inline SVG preview of a custom ergonomic climbing edge
+ * stepped to the user's exact measured finger offsets and widths.
+ */
+
+export function renderEdgePreviewSvg(container, metrics, hand = 'right', unit = 'mm') {
+  if (!container || !metrics) return;
+
+  const order = hand === 'left' ? ['pinky', 'ring', 'middle', 'index'] : ['index', 'middle', 'ring', 'pinky'];
+  const offsets = metrics.offsetsFromMiddleMm;
+  const widths = metrics.widthsMm;
+
+  const totalW = order.reduce((s, id) => s + Math.max(10, widths[id]), 0);
+  const maxStepDown = Math.max(
+    12,
+    ...order.map((id) => Math.max(0, -offsets[id])),
+  );
+
+  // SVG coordinate system in mm with clean padding
+  const padX = 14;
+  const padTop = 26;
+  const padBot = 30;
+  const blockDepth = 20; // Standard 20 mm edge depth
+  const svgW = totalW + padX * 2;
+  const svgH = padTop + maxStepDown + blockDepth + padBot;
+
+  const fmt = (mm, signed = false) => {
+    const val = unit === 'in' ? mm / 25.4 : mm;
+    const dec = unit === 'in' ? 2 : 1;
+    const suf = unit === 'in' ? '"' : 'mm';
+    if (Math.abs(val) < 0.05) return `0.${'0'.repeat(dec)}${suf}`;
+    return `${signed && val > 0 ? '+' : ''}${val.toFixed(dec)}${suf}`;
+  };
+
+  let curX = padX;
+  const segments = order.map((id) => {
+    const w = Math.max(10, widths[id]);
+    const off = offsets[id]; // negative = stepped downward from middle
+    const topY = padTop - off; // middle (0) sits at padTop; pinky (-21) sits at padTop + 21
+    const seg = { id, x: curX, w, topY, off, meta: FINGER_META[id] };
+    curX += w;
+    return seg;
+  });
+
+  // Build stepped outer wood-block path (rounded ergonomic edge contour)
+  const blockBotY = padTop + maxStepDown + blockDepth;
+  let blockPath = `M ${padX - 3} ${blockBotY} L ${padX - 3} ${segments[0].topY + 2}`;
+  segments.forEach((s, i) => {
+    const x0 = i === 0 ? s.x - 3 : s.x;
+    const x1 = i === segments.length - 1 ? s.x + s.w + 3 : s.x + s.w;
+    blockPath += ` L ${x0} ${s.topY} L ${x1} ${s.topY}`;
+  });
+  blockPath += ` L ${padX + totalW + 3} ${blockBotY} Z`;
+
+  const fingerElements = segments
+    .map((s) => {
+      const cx = s.x + s.w * 0.5;
+      return `
+        <g>
+          <rect
+            x="${s.x.toFixed(2)}"
+            y="${s.topY.toFixed(2)}"
+            width="${s.w.toFixed(2)}"
+            height="${(blockBotY - s.topY).toFixed(2)}"
+            fill="${s.meta.color}"
+            fill-opacity="0.16"
+            stroke="${s.meta.color}"
+            stroke-width="0.65"
+          />
+          <line
+            x1="${s.x.toFixed(2)}"
+            y1="${s.topY.toFixed(2)}"
+            x2="${(s.x + s.w).toFixed(2)}"
+            y2="${s.topY.toFixed(2)}"
+            stroke="${s.meta.color}"
+            stroke-width="1.8"
+          />
+          <line
+            x1="${cx.toFixed(2)}"
+            y1="${padTop.toFixed(2)}"
+            x2="${cx.toFixed(2)}"
+            y2="${s.topY.toFixed(2)}"
+            stroke="${s.meta.color}"
+            stroke-width="0.6"
+            stroke-dasharray="1.4 1.2"
+          />
+          <text
+            x="${cx.toFixed(2)}"
+            y="${(s.topY - 3.2).toFixed(2)}"
+            text-anchor="middle"
+            fill="${s.meta.color}"
+            font-size="4.4"
+            font-weight="700"
+            font-family="ui-monospace, SFMono-Regular, monospace"
+          >${fmt(s.off, true)}</text>
+          <text
+            x="${cx.toFixed(2)}"
+            y="${(blockBotY - 5.5).toFixed(2)}"
+            text-anchor="middle"
+            fill="#f4f2ee"
+            font-size="4.4"
+            font-weight="700"
+            font-family="system-ui, -apple-system, sans-serif"
+          >${s.meta.label}</text>
+          <text
+            x="${cx.toFixed(2)}"
+            y="${(blockBotY + 6.5).toFixed(2)}"
+            text-anchor="middle"
+            fill="#94a3b8"
+            font-size="3.9"
+            font-family="ui-monospace, SFMono-Regular, monospace"
+          >${fmt(s.w)}</text>
+        </g>
+      `;
+    })
+    .join('');
+
+  container.innerHTML = `
+    <svg
+      viewBox="0 0 ${svgW.toFixed(1)} ${svgH.toFixed(1)}"
+      class="edge-preview-svg"
+      role="img"
+      aria-label="Scaled ergonomic climbing edge profile matching measured finger offsets"
+    >
+      <defs>
+        <linearGradient id="edgeWoodGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#28313d" />
+          <stop offset="100%" stop-color="#171d25" />
+        </linearGradient>
+      </defs>
+
+      <!-- Middle-finger 0.0 baseline -->
+      <line
+        x1="${(padX - 6).toFixed(1)}"
+        y1="${padTop.toFixed(1)}"
+        x2="${(padX + totalW + 6).toFixed(1)}"
+        y2="${padTop.toFixed(1)}"
+        stroke="#22c55e"
+        stroke-opacity="0.55"
+        stroke-width="0.6"
+        stroke-dasharray="2.2 1.8"
+      />
+      <text
+        x="${(padX - 5).toFixed(1)}"
+        y="${(padTop - 2.5).toFixed(1)}"
+        fill="#22c55e"
+        font-size="3.4"
+        font-family="ui-monospace, SFMono-Regular, monospace"
+      >0.0 BASELINE</text>
+
+      <!-- Ergonomic block body -->
+      <path d="${blockPath}" fill="url(#edgeWoodGrad)" stroke="#475569" stroke-width="0.7" />
+
+      ${fingerElements}
+
+      <!-- Total span dimension line -->
+      <line
+        x1="${padX.toFixed(1)}"
+        y1="${(blockBotY + 14).toFixed(1)}"
+        x2="${(padX + totalW).toFixed(1)}"
+        y2="${(blockBotY + 14).toFixed(1)}"
+        stroke="#94a3b8"
+        stroke-width="0.6"
+      />
+      <line x1="${padX.toFixed(1)}" y1="${(blockBotY + 11.5).toFixed(1)}" x2="${padX.toFixed(1)}" y2="${(blockBotY + 16.5).toFixed(1)}" stroke="#94a3b8" stroke-width="0.6" />
+      <line x1="${(padX + totalW).toFixed(1)}" y1="${(blockBotY + 11.5).toFixed(1)}" x2="${(padX + totalW).toFixed(1)}" y2="${(blockBotY + 16.5).toFixed(1)}" stroke="#94a3b8" stroke-width="0.6" />
+      <text
+        x="${(padX + totalW * 0.5).toFixed(1)}"
+        y="${(blockBotY + 21).toFixed(1)}"
+        text-anchor="middle"
+        fill="#e2e8f0"
+        font-size="4.3"
+        font-weight="600"
+        font-family="ui-monospace, SFMono-Regular, monospace"
+      >Total 4-Finger Span: ${fmt(metrics.totalSpanMm)} (${hand === 'left' ? 'Left' : 'Right'} Hand)</text>
+    </svg>
+  `;
+}
