@@ -1265,6 +1265,138 @@ function assertClose(actual, expected, tol, label) {
     assertClose(rFingers.metrics.offsetsFromMiddleMm.pinky, trueOff.pinky, 1.8, `${rulerMm} mm ruler pinky offset`);
   }
 
+  // 12a-iii. White-paper edge-to-edge wide rulers (200/300/400 mm, hand at 0 mm & far right end)
+  // and tightly-framed card (85% of image width) on white paper (padded outer margins out of bounds!)
+  for (const cfg of [
+    { label: '200 mm edge-to-edge white paper (hand x=0)', rulerMm: 200, startX0: 0.0 },
+    { label: '300 mm edge-to-edge white paper (hand x=220)', rulerMm: 300, startX0: 220.0 },
+    { label: '400 mm edge-to-edge white paper (hand x=0)', rulerMm: 400, startX0: 0.0 },
+  ]) {
+    const rw = 1200;
+    const rh = 720;
+    const wRgba = new Uint8ClampedArray(rw * rh * 4);
+    const wCalib = buildRulerCalibration({ x: 15, y: 200 }, { x: 1185, y: 200 }, cfg.rulerMm, rw, rh, 26);
+    const specs = [
+      { x0: cfg.startX0, w: trueWid.index, topY: midTopY - trueOff.index },
+      { x0: cfg.startX0 + trueWid.index, w: trueWid.middle, topY: midTopY - trueOff.middle },
+      { x0: cfg.startX0 + trueWid.index + trueWid.middle, w: trueWid.ring, topY: midTopY - trueOff.ring },
+      { x0: cfg.startX0 + trueWid.index + trueWid.middle + trueWid.ring, w: trueWid.pinky, topY: midTopY - trueOff.pinky },
+    ];
+    const lastS = specs[3];
+    for (let y = 0; y < rh; y++) {
+      for (let x = 0; x < rw; x++) {
+        const mm = projectPoint(wCalib.H, x, y);
+        let r = 242, g = 240, b = 236; // Crisp white paper background
+        if (x >= 15 && x <= 1185 && y >= 135 && y <= 200) {
+          r = 42; g = 46; b = 52; // Dark anodized ruler
+        }
+        let inHand = false;
+        let shade = 1.0;
+        for (let fi = 0; fi < 4; fi++) {
+          const f = specs[fi];
+          if (mm.x >= f.x0 && mm.x <= f.x0 + f.w) {
+            const halfW = f.w * 0.5;
+            const nx = (mm.x - (f.x0 + halfW)) / halfW;
+            const archR = Math.min(halfW * 0.9, 8.0);
+            const archY = f.topY + archR - archR * Math.sqrt(Math.max(0, 1 - nx * nx));
+            if (mm.y >= archY && mm.y <= 185) {
+              inHand = true;
+              shade = 1.0 - 0.14 * nx * nx;
+              if (fi < 3 && mm.x > f.x0 + f.w - 1.4 && mm.y > f.topY + 4 && mm.y < f.topY + 32) shade *= 0.62;
+              if (fi > 0 && mm.x < f.x0 + 1.4 && mm.y > f.topY + 4 && mm.y < f.topY + 32) shade *= 0.62;
+            }
+          }
+        }
+        if (!inHand && mm.x >= cfg.startX0 - 2 && mm.x <= lastS.x0 + lastS.w + 2 && mm.y >= midTopY + 34 && mm.y <= 185) {
+          inHand = true;
+          shade = 0.96;
+        }
+        if (inHand) {
+          r = 212 * shade; g = 160 * shade; b = 128 * shade;
+        }
+        const idx = (y * rw + x) * 4;
+        wRgba[idx] = r; wRgba[idx + 1] = g; wRgba[idx + 2] = b; wRgba[idx + 3] = 255;
+      }
+    }
+    const wf = detectFingers(wRgba, rw, rh, wCalib, { handPreference: 'auto', fingerHeightMm: 0 });
+    assert(
+      wf.detected && wf.hand === 'right' && wf.labContrast > 18,
+      `${cfg.label} detected cleanly on white paper (detected=${wf.detected}, contrast=${wf.labContrast?.toFixed(1)})`,
+    );
+    assertClose(wf.metrics.offsetsFromMiddleMm.pinky, trueOff.pinky, 1.8, `${cfg.label} pinky offset`);
+  }
+
+  // Tightly-framed ID-1 card (86% of photo width) on white paper
+  {
+    const tw = 900;
+    const th = 900;
+    const tRgba = new Uint8ClampedArray(tw * th * 4);
+    const cardWpx = tw * 0.86;
+    const cardHpx = cardWpx / CARD.ASPECT_RATIO;
+    const cx0 = (tw - cardWpx) * 0.5;
+    const cy0 = 40;
+    const tCalib = buildCardCalibration(
+      [
+        { x: cx0, y: cy0 },
+        { x: cx0 + cardWpx, y: cy0 },
+        { x: cx0 + cardWpx, y: cy0 + cardHpx },
+        { x: cx0, y: cy0 + cardHpx },
+      ],
+      tw,
+      th,
+      26,
+    );
+    const startX0 = 7.0;
+    const specs = [
+      { x0: startX0, w: trueWid.index, topY: midTopY - trueOff.index },
+      { x0: startX0 + trueWid.index, w: trueWid.middle, topY: midTopY - trueOff.middle },
+      { x0: startX0 + trueWid.index + trueWid.middle, w: trueWid.ring, topY: midTopY - trueOff.ring },
+      { x0: startX0 + trueWid.index + trueWid.middle + trueWid.ring, w: trueWid.pinky, topY: midTopY - trueOff.pinky },
+    ];
+    const lastS = specs[3];
+    for (let y = 0; y < th; y++) {
+      for (let x = 0; x < tw; x++) {
+        const mm = projectPoint(tCalib.H, x, y);
+        let r = 242, g = 240, b = 236;
+        if (mm.x >= 0 && mm.x <= CARD.WIDTH_MM && mm.y >= 0 && mm.y <= CARD.HEIGHT_MM) {
+          r = 40; g = 55; b = 78;
+        }
+        let inHand = false;
+        let shade = 1.0;
+        for (let fi = 0; fi < 4; fi++) {
+          const f = specs[fi];
+          if (mm.x >= f.x0 && mm.x <= f.x0 + f.w) {
+            const halfW = f.w * 0.5;
+            const nx = (mm.x - (f.x0 + halfW)) / halfW;
+            const archR = Math.min(halfW * 0.9, 8.0);
+            const archY = f.topY + archR - archR * Math.sqrt(Math.max(0, 1 - nx * nx));
+            if (mm.y >= archY && mm.y <= 185) {
+              inHand = true;
+              shade = 1.0 - 0.14 * nx * nx;
+              if (fi < 3 && mm.x > f.x0 + f.w - 1.4 && mm.y > f.topY + 4 && mm.y < f.topY + 32) shade *= 0.62;
+              if (fi > 0 && mm.x < f.x0 + 1.4 && mm.y > f.topY + 4 && mm.y < f.topY + 32) shade *= 0.62;
+            }
+          }
+        }
+        if (!inHand && mm.x >= startX0 - 2 && mm.x <= lastS.x0 + lastS.w + 2 && mm.y >= midTopY + 34 && mm.y <= 185) {
+          inHand = true;
+          shade = 0.96;
+        }
+        if (inHand) {
+          r = 212 * shade; g = 160 * shade; b = 128 * shade;
+        }
+        const idx = (y * tw + x) * 4;
+        tRgba[idx] = r; tRgba[idx + 1] = g; tRgba[idx + 2] = b; tRgba[idx + 3] = 255;
+      }
+    }
+    const tf = detectFingers(tRgba, tw, th, tCalib, { handPreference: 'auto', fingerHeightMm: 0 });
+    assert(
+      tf.detected && tf.hand === 'right' && tf.labContrast > 18,
+      `Tightly-framed 86%-width card on white paper detects hand cleanly (detected=${tf.detected}, contrast=${tf.labContrast?.toFixed(1)})`,
+    );
+    assertClose(tf.metrics.offsetsFromMiddleMm.pinky, trueOff.pinky, 1.8, 'Tightly-framed white-paper card pinky offset');
+  }
+
   // 12b. Ruler-mode evaluatePhotoQuality diagnostics
   const qRulerGood = evaluatePhotoQuality({
     calibration: calib,
