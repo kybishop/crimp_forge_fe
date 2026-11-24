@@ -595,8 +595,30 @@ function assertClose(actual, expected, tol, label) {
   const biJson = JSON.parse(formatSpecJson(cBi, 'right'));
   const biScad = formatOpenScad(cBi, 'right');
   assert(biText.includes('Left & Right Average'), 'Bilateral spec text labels Left & Right Average');
-  assert(biJson.hand === 'both' && biJson.multiShot.isBilateral === true, 'Bilateral spec JSON sets hand="both" and isBilateral=true');
-  assert(biScad.includes('Left & Right average'), 'Bilateral OpenSCAD comment notes Left & Right average');
+  assert(
+    biText.includes('Left Hand Only (1 photo):') &&
+      biText.includes('Right Hand Only (2 photos):') &&
+      biText.includes('-19.7 mm') &&
+      biText.includes('-20.9 mm'),
+    'Bilateral spec text includes separate Left Hand Only & Right Hand Only summaries',
+  );
+  assert(
+    biJson.hand === 'both' &&
+      biJson.multiShot.isBilateral === true &&
+      biJson.byHand?.left?.shotCount === 1 &&
+      biJson.byHand?.right?.shotCount === 2,
+    'Bilateral spec JSON includes hand="both" and byHand.left / byHand.right blocks',
+  );
+  assertClose(biJson.byHand.left.offsetsFromMiddleMm.pinky, -19.7, 1e-2, 'Bilateral JSON byHand.left pinky');
+  assertClose(biJson.byHand.right.offsetsFromMiddleMm.pinky, -20.9, 1e-2, 'Bilateral JSON byHand.right pinky');
+  assertClose(biJson.offsetsFromMiddleMm.pinky, (-21.0 - 20.8 - 19.7) / 3, 1e-2, 'Bilateral JSON top-level combined pinky');
+  assert(
+    biScad.includes('Left & Right average') &&
+      biScad.includes('edge_profile = "combined";') &&
+      biScad.includes('right_finger_drops  = [9.1, 0, 6.1, 20.9];') &&
+      biScad.includes('left_finger_drops   = [19.7, 5.3, 0, 8.3];'),
+    'Bilateral OpenSCAD includes combined + right + left profiles with edge_profile selector',
+  );
 
   // 6f. Exporters include multi-shot consensus metadata
   const msText = formatSpecText(c3, 'right');

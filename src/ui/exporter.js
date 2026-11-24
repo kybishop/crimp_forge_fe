@@ -43,9 +43,27 @@ export function formatSpecText(metrics, hand = 'right') {
     `  Index–Middle: ${formatVal(sp.indexToMiddle)}`,
     `  Middle–Ring:  ${formatVal(sp.middleToRing)}`,
     `  Ring–Pinky:   ${formatVal(sp.ringToPinky)}`,
+  ];
+
+  if (ms?.isBilateral && ms.perHand) {
+    const appendHandSummary = (label, h) => {
+      const n = h.shotCount;
+      lines.push(
+        ``,
+        `${label} Only (${n} photo${n === 1 ? '' : 's'}):`,
+        `  Offsets: Index ${formatVal(h.offsetsFromMiddleMm.index, true)} · Middle ${formatVal(h.offsetsFromMiddleMm.middle, true)} · Ring ${formatVal(h.offsetsFromMiddleMm.ring, true)} · Pinky ${formatVal(h.offsetsFromMiddleMm.pinky, true)}`,
+        `  Widths:  Index ${formatVal(h.widthsMm.index)} · Middle ${formatVal(h.widthsMm.middle)} · Ring ${formatVal(h.widthsMm.ring)} · Pinky ${formatVal(h.widthsMm.pinky)} · Span ${formatVal(h.totalSpanMm)}`,
+        `  Spacing: Index–Middle ${formatVal(h.centerSpacingMm.indexToMiddle)} · Middle–Ring ${formatVal(h.centerSpacingMm.middleToRing)} · Ring–Pinky ${formatVal(h.centerSpacingMm.ringToPinky)}`,
+      );
+    };
+    appendHandSummary('Left Hand', ms.perHand.left);
+    appendHandSummary('Right Hand', ms.perHand.right);
+  }
+
+  lines.push(
     ``,
     `Calibration: Est. camera height ${Math.round(metrics.cameraHeightMm / 10)} cm · Parallax Z=${metrics.fingerHeightMm} mm (${metrics.parallaxPct.toFixed(1)}%)`,
-  ];
+  );
 
   if (ms && ms.shotCount > 1) {
     const repStr =
@@ -61,34 +79,50 @@ export function formatSpecText(metrics, hand = 'right') {
 export function formatSpecJson(metrics, hand = 'right') {
   const r = (n) => Number(n.toFixed(2));
   const ms = metrics.multiShot;
+  const formatHandMetrics = (m) => ({
+    offsetsFromMiddleMm: {
+      index: r(m.offsetsFromMiddleMm.index),
+      middle: r(m.offsetsFromMiddleMm.middle),
+      ring: r(m.offsetsFromMiddleMm.ring),
+      pinky: r(m.offsetsFromMiddleMm.pinky),
+    },
+    widthsMm: {
+      index: r(m.widthsMm.index),
+      middle: r(m.widthsMm.middle),
+      ring: r(m.widthsMm.ring),
+      pinky: r(m.widthsMm.pinky),
+    },
+    centerSpacingMm: {
+      indexToMiddle: r(m.centerSpacingMm.indexToMiddle),
+      middleToRing: r(m.centerSpacingMm.middleToRing),
+      ringToPinky: r(m.centerSpacingMm.ringToPinky),
+    },
+    totalSpanMm: r(m.totalSpanMm),
+  });
+
   const payload = {
     generator: SITE_CONFIG.APP_NAME,
     version: SITE_CONFIG.APP_VERSION,
     hand: ms?.isBilateral ? 'both' : hand,
     units: 'mm',
-    offsetsFromMiddleMm: {
-      index: r(metrics.offsetsFromMiddleMm.index),
-      middle: r(metrics.offsetsFromMiddleMm.middle),
-      ring: r(metrics.offsetsFromMiddleMm.ring),
-      pinky: r(metrics.offsetsFromMiddleMm.pinky),
-    },
-    widthsMm: {
-      index: r(metrics.widthsMm.index),
-      middle: r(metrics.widthsMm.middle),
-      ring: r(metrics.widthsMm.ring),
-      pinky: r(metrics.widthsMm.pinky),
-    },
-    centerSpacingMm: {
-      indexToMiddle: r(metrics.centerSpacingMm.indexToMiddle),
-      middleToRing: r(metrics.centerSpacingMm.middleToRing),
-      ringToPinky: r(metrics.centerSpacingMm.ringToPinky),
-    },
-    totalSpanMm: r(metrics.totalSpanMm),
+    ...formatHandMetrics(metrics),
     parallaxCalibration: {
       estimatedCameraHeightMm: Math.round(metrics.cameraHeightMm),
       fingerHeightMm: metrics.fingerHeightMm,
     },
   };
+  if (ms?.isBilateral && ms.perHand) {
+    payload.byHand = {
+      left: {
+        shotCount: ms.perHand.left.shotCount,
+        ...formatHandMetrics(ms.perHand.left),
+      },
+      right: {
+        shotCount: ms.perHand.right.shotCount,
+        ...formatHandMetrics(ms.perHand.right),
+      },
+    };
+  }
   if (ms && ms.shotCount > 1) {
     payload.multiShot = {
       shotCount: ms.shotCount,
@@ -104,14 +138,21 @@ export function formatSpecJson(metrics, hand = 'right') {
   return JSON.stringify(payload, null, 2);
 }
 
-export function formatOpenScad(metrics, hand = 'right') {
-  const order = hand === 'left' ? ['pinky', 'ring', 'middle', 'index'] : ['index', 'middle', 'ring', 'pinky'];
-  const widths = order.map((id) => Number(metrics.widthsMm[id].toFixed(1)));
-  const maxOff = Math.max(...order.map((id) => metrics.offsetsFromMiddleMm[id]));
+function extractScadArrays(m, order) {
+  const widths = order.map((id) => Number(m.widthsMm[id].toFixed(1)));
+  const maxOff = Math.max(...order.map((id) => m.offsetsFromMiddleMm[id]));
   const baseOff =
-    metrics.offsetsFromLongestMm ||
-    Object.fromEntries(order.map((id) => [id, metrics.offsetsFromMiddleMm[id] - maxOff]));
+    m.offsetsFromLongestMm ||
+    Object.fromEntries(order.map((id) => [id, m.offsetsFromMiddleMm[id] - maxOff]));
   const drops = order.map((id) => Number(Math.max(0, -baseOff[id]).toFixed(1)));
+  return { widths, drops };
+}
+
+export function formatOpenScad(metrics, hand = 'right') {
+  const rightOrder = ['index', 'middle', 'ring', 'pinky'];
+  const leftOrder = ['pinky', 'ring', 'middle', 'index'];
+  const order = hand === 'left' ? leftOrder : rightOrder;
+  const { widths, drops } = extractScadArrays(metrics, order);
   const ms = metrics.multiShot;
   const multiNote =
     ms && ms.shotCount > 1
@@ -121,6 +162,35 @@ export function formatOpenScad(metrics, hand = 'right') {
       : '';
 
   const scadHandDesc = ms?.isBilateral ? `Left & Right average, ${hand} hand layout` : `${hand} hand`;
+  const hasPerHand = Boolean(ms?.isBilateral && ms.perHand);
+
+  let profileSection;
+  let wVar = 'finger_widths';
+  let dVar = 'finger_drops';
+  if (hasPerHand) {
+    const rightArr = extractScadArrays(ms.perHand.right, rightOrder);
+    const leftArr = extractScadArrays(ms.perHand.left, leftOrder);
+    wVar = 'active_widths';
+    dVar = 'active_drops';
+    profileSection = `edge_profile = "combined"; // "combined" | "right" | "left"
+
+// Combined Left & Right average (${hand === 'left' ? 'Pinky -> Index' : 'Index -> Pinky'}):
+finger_widths = [${widths.join(', ')}];
+finger_drops  = [${drops.join(', ')}]; // mm stepped down from longest finger
+
+// Hand-specific profiles (Right: Index -> Pinky, Left: Pinky -> Index):
+right_finger_widths = [${rightArr.widths.join(', ')}];
+right_finger_drops  = [${rightArr.drops.join(', ')}];
+left_finger_widths  = [${leftArr.widths.join(', ')}];
+left_finger_drops   = [${leftArr.drops.join(', ')}];
+
+active_widths = edge_profile == "right" ? right_finger_widths : (edge_profile == "left" ? left_finger_widths : finger_widths);
+active_drops  = edge_profile == "right" ? right_finger_drops  : (edge_profile == "left" ? left_finger_drops  : finger_drops);`;
+  } else {
+    profileSection = `// Order (${hand === 'left' ? 'Pinky -> Index' : 'Index -> Pinky'}):
+finger_widths = [${widths.join(', ')}];
+finger_drops  = [${drops.join(', ')}]; // mm stepped down from longest finger`;
+  }
 
   return `// ${SITE_CONFIG.APP_NAME} - Custom Ergonomic Climbing Edge (${scadHandDesc})${multiNote}
 // Units: millimeters. Print in PETG/PLA+ with >= 5 perimeters & 40% gyroid infill.
@@ -130,12 +200,10 @@ base_height = 24.0;      // Structural body below lowest finger step (mm)
 lip_radius = 4.0;        // Comfortable front-edge fillet (mm)
 margin_x = 12.0;         // Extra wood/plastic margin on left & right (mm)
 
-// Order (${hand === 'left' ? 'Pinky -> Index' : 'Index -> Pinky'}):
-finger_widths = [${widths.join(', ')}];
-finger_drops  = [${drops.join(', ')}]; // mm stepped down from longest finger
+${profileSection}
 
-max_drop = max(finger_drops);
-total_finger_w = finger_widths[0] + finger_widths[1] + finger_widths[2] + finger_widths[3];
+max_drop = max(${dVar});
+total_finger_w = ${wVar}[0] + ${wVar}[1] + ${wVar}[2] + ${wVar}[3];
 block_w = total_finger_w + margin_x * 2;
 block_h = base_height + max_drop + 10;
 
@@ -157,10 +225,10 @@ union() {
 
   // Stepped finger pads
   for (i = [0 : 3]) {
-    x_off = margin_x + (i == 0 ? 0 : (i == 1 ? finger_widths[0] : (i == 2 ? finger_widths[0] + finger_widths[1] : finger_widths[0] + finger_widths[1] + finger_widths[2])));
-    pad_h = block_h - finger_drops[i];
+    x_off = margin_x + (i == 0 ? 0 : (i == 1 ? ${wVar}[0] : (i == 2 ? ${wVar}[0] + ${wVar}[1] : ${wVar}[0] + ${wVar}[1] + ${wVar}[2])));
+    pad_h = block_h - ${dVar}[i];
     translate([x_off, 0, 0])
-      rounded_edge_segment(finger_widths[i] + 0.1, pad_h, edge_depth, lip_radius);
+      rounded_edge_segment(${wVar}[i] + 0.1, pad_h, edge_depth, lip_radius);
   }
 }
 `;
@@ -179,8 +247,10 @@ export function downloadTextFile(filename, content, mime = 'text/plain;charset=u
 }
 
 export function downloadSpecCardPng(metrics, hand = 'right') {
+  const ms = metrics.multiShot;
+  const hasPerHand = Boolean(ms?.isBilateral && ms.perHand);
   const W = 1000;
-  const H = 620;
+  const H = hasPerHand ? 684 : 620;
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -205,7 +275,6 @@ export function downloadSpecCardPng(metrics, hand = 'right') {
 
   ctx.fillStyle = '#94a3b8';
   ctx.font = '500 18px ui-monospace, SFMono-Regular, monospace';
-  const ms = metrics.multiShot;
   const subTag =
     ms && ms.shotCount > 1
       ? ms.usedCount > 1 && Number.isFinite(ms.repeatabilityMm)
@@ -329,6 +398,23 @@ export function downloadSpecCardPng(metrics, hand = 'right') {
     48,
     588,
   );
+
+  if (hasPerHand) {
+    ctx.strokeStyle = '#252f3d';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(48, 608);
+    ctx.lineTo(W - 48, 608);
+    ctx.stroke();
+
+    const fmtHandRow = (label, h) =>
+      `${label} (${h.shotCount}): I ${formatVal(h.offsetsFromMiddleMm.index, true)} · M ${formatVal(h.offsetsFromMiddleMm.middle, true)} · R ${formatVal(h.offsetsFromMiddleMm.ring, true)} · P ${formatVal(h.offsetsFromMiddleMm.pinky, true)}   ·   Span ${formatVal(h.totalSpanMm)}`;
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '500 14px ui-monospace, SFMono-Regular, monospace';
+    ctx.fillText(fmtHandRow('Left Only ', ms.perHand.left), 48, 636);
+    ctx.fillText(fmtHandRow('Right Only', ms.perHand.right), 48, 662);
+  }
 
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {

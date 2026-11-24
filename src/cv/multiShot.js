@@ -32,6 +32,51 @@ function gradeFromError(errMm) {
   return { grade: 'poor', gradeLabel: 'Retake or Verify' };
 }
 
+function aggregateWeightedGroup(group) {
+  const wSum = group.reduce((s, st) => s + st.weight, 0) || 1;
+  const wMean = (getter) => group.reduce((acc, st) => acc + (st.weight / wSum) * getter(st.shot.metrics), 0);
+
+  const offsetsFromMiddleMm = {
+    index: wMean((m) => m.offsetsFromMiddleMm.index),
+    middle: 0,
+    ring: wMean((m) => m.offsetsFromMiddleMm.ring),
+    pinky: wMean((m) => m.offsetsFromMiddleMm.pinky),
+  };
+
+  const maxOffset = Math.max(
+    offsetsFromMiddleMm.index,
+    offsetsFromMiddleMm.middle,
+    offsetsFromMiddleMm.ring,
+    offsetsFromMiddleMm.pinky,
+  );
+  const offsetsFromLongestMm = {};
+  for (const id of FINGER_IDS) {
+    offsetsFromLongestMm[id] = offsetsFromMiddleMm[id] - maxOffset;
+  }
+
+  const widthsMm = {};
+  for (const id of FINGER_IDS) {
+    widthsMm[id] = wMean((m) => m.widthsMm[id]);
+  }
+
+  const centerSpacingMm = {
+    indexToMiddle: wMean((m) => m.centerSpacingMm.indexToMiddle),
+    middleToRing: wMean((m) => m.centerSpacingMm.middleToRing),
+    ringToPinky: wMean((m) => m.centerSpacingMm.ringToPinky),
+  };
+
+  const totalSpanMm = wMean((m) => m.totalSpanMm);
+
+  return {
+    shotCount: group.length,
+    offsetsFromMiddleMm,
+    offsetsFromLongestMm,
+    widthsMm,
+    centerSpacingMm,
+    totalSpanMm,
+  };
+}
+
 /**
  * Combines metrics from 1..N captured shots into a consensus spec sheet + repeatability report.
  * Each shot item should provide: { id, hand, metrics, qualityReport }.
@@ -70,6 +115,7 @@ export function combineShotMetrics(shots, preferredHand = null) {
         isBilateral: false,
         leftCount: isUnreliable ? 0 : consensusHand === 'left' ? 1 : 0,
         rightCount: isUnreliable ? 0 : consensusHand === 'right' ? 1 : 0,
+        perHand: null,
         repeatabilityMm: null,
         perFingerSpreadMm: null,
         spanSpreadMm: null,
@@ -154,6 +200,7 @@ export function combineShotMetrics(shots, preferredHand = null) {
         isBilateral: false,
         leftCount: 0,
         rightCount: 0,
+        perHand: null,
         repeatabilityMm: null,
         perFingerSpreadMm: null,
         spanSpreadMm: null,
@@ -199,6 +246,7 @@ export function combineShotMetrics(shots, preferredHand = null) {
         isBilateral: false,
         leftCount: (only.shot.hand || consensusHand) === 'left' ? 1 : 0,
         rightCount: (only.shot.hand || consensusHand) === 'right' ? 1 : 0,
+        perHand: null,
         repeatabilityMm: null,
         perFingerSpreadMm: null,
         spanSpreadMm: null,
@@ -247,9 +295,12 @@ export function combineShotMetrics(shots, preferredHand = null) {
     });
   };
 
+  const rightMatched = matched.filter((st) => (st.shot.hand || 'right') === 'right');
+  const leftMatched = matched.filter((st) => st.shot.hand === 'left');
+
   if (isBilateral) {
-    applyGroupOutliers(matched.filter((st) => (st.shot.hand || 'right') === 'right'));
-    applyGroupOutliers(matched.filter((st) => st.shot.hand === 'left'));
+    applyGroupOutliers(rightMatched);
+    applyGroupOutliers(leftMatched);
   } else {
     applyGroupOutliers(matched);
   }
@@ -263,38 +314,16 @@ export function combineShotMetrics(shots, preferredHand = null) {
   }
   const nEff = Math.max(1, 1 / Math.max(1e-6, wSqSum));
 
+  const combined = aggregateWeightedGroup(matched);
+  const { offsetsFromMiddleMm, offsetsFromLongestMm, widthsMm, centerSpacingMm, totalSpanMm } = combined;
+  const perHand = isBilateral
+    ? {
+        left: aggregateWeightedGroup(leftMatched),
+        right: aggregateWeightedGroup(rightMatched),
+      }
+    : null;
+
   const wMean = (getter) => matched.reduce((acc, st) => acc + st.weight * getter(st.shot.metrics), 0);
-
-  const offsetsFromMiddleMm = {
-    index: wMean((m) => m.offsetsFromMiddleMm.index),
-    middle: 0,
-    ring: wMean((m) => m.offsetsFromMiddleMm.ring),
-    pinky: wMean((m) => m.offsetsFromMiddleMm.pinky),
-  };
-
-  const maxOffset = Math.max(
-    offsetsFromMiddleMm.index,
-    offsetsFromMiddleMm.middle,
-    offsetsFromMiddleMm.ring,
-    offsetsFromMiddleMm.pinky,
-  );
-  const offsetsFromLongestMm = {};
-  for (const id of FINGER_IDS) {
-    offsetsFromLongestMm[id] = offsetsFromMiddleMm[id] - maxOffset;
-  }
-
-  const widthsMm = {};
-  for (const id of FINGER_IDS) {
-    widthsMm[id] = wMean((m) => m.widthsMm[id]);
-  }
-
-  const centerSpacingMm = {
-    indexToMiddle: wMean((m) => m.centerSpacingMm.indexToMiddle),
-    middleToRing: wMean((m) => m.centerSpacingMm.middleToRing),
-    ringToPinky: wMean((m) => m.centerSpacingMm.ringToPinky),
-  };
-
-  const totalSpanMm = wMean((m) => m.totalSpanMm);
   const cameraHeightMm = wMean((m) => m.cameraHeightMm);
   const fingerHeightMm = Math.round(wMean((m) => m.fingerHeightMm));
   const parallaxPct = wMean((m) => m.parallaxPct);
@@ -363,6 +392,7 @@ export function combineShotMetrics(shots, preferredHand = null) {
       isBilateral,
       leftCount: lCnt,
       rightCount: rCnt,
+      perHand,
       repeatabilityMm: Number(repeatabilityMm.toFixed(2)),
       perFingerSpreadMm: {
         index: Number(perFingerSpreadMm.index.toFixed(2)),
