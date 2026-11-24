@@ -507,38 +507,44 @@ function estimateBackgroundClusters(L, a, b, valid, w, h, refLineYmm, originY, p
   // Fallback when photo crops tightly around card or edge-to-edge wide ruler (padded outer margins out of bounds)
   let usedInnerFallback = false;
   if (samples.length < 10) {
-    let minValidU = w;
-    let maxValidU = -1;
+    const gapEndV = Math.min(h - 1, Math.round((refLineYmm + 4.5 - originY) * pxPerMm));
     for (let v = startV; v < endV; v += 3) {
       const row = v * w;
+      let rowMinU = w;
+      let rowMaxU = -1;
       for (let u = 0; u < w; u += 2) {
         if (valid[row + u]) {
-          if (u < minValidU) minValidU = u;
-          if (u > maxValidU) maxValidU = u;
+          if (u < rowMinU) rowMinU = u;
+          if (u > rowMaxU) rowMaxU = u;
         }
+      }
+      const rowSpan = rowMaxU - rowMinU;
+      if (rowSpan <= 16) continue;
+
+      usedInnerFallback = true;
+      const innerMargin = Math.min(Math.round(rowSpan * 0.08), Math.round(7 * pxPerMm));
+      for (let u = rowMinU + 2; u < rowMinU + innerMargin; u += 3) {
+        if (valid[row + u]) samples.push([L[row + u], a[row + u], b[row + u]]);
+      }
+      for (let u = rowMaxU - innerMargin; u < rowMaxU - 2; u += 3) {
+        if (valid[row + u]) samples.push([L[row + u], a[row + u], b[row + u]]);
       }
     }
-
-    if (maxValidU > minValidU + 16) {
-      usedInnerFallback = true;
-      const validSpan = maxValidU - minValidU;
-      const innerMargin = Math.min(Math.round(validSpan * 0.1), Math.round(10 * pxPerMm));
-      for (let v = startV; v < endV; v += 3) {
-        const row = v * w;
-        for (let u = minValidU + 2; u < minValidU + innerMargin; u += 3) {
-          if (valid[row + u]) samples.push([L[row + u], a[row + u], b[row + u]]);
-        }
-        for (let u = maxValidU - innerMargin; u < maxValidU - 2; u += 3) {
-          if (valid[row + u]) samples.push([L[row + u], a[row + u], b[row + u]]);
+    // Also sample the narrow gap strip right below the card/ruler edge across each row's valid span
+    for (let v = startV; v <= gapEndV; v += 2) {
+      const row = v * w;
+      let rowMinU = w;
+      let rowMaxU = -1;
+      for (let u = 0; u < w; u += 2) {
+        if (valid[row + u]) {
+          if (u < rowMinU) rowMinU = u;
+          if (u > rowMaxU) rowMaxU = u;
         }
       }
-      // Also sample the narrow gap strip right below the card/ruler edge across the full valid span
-      const gapEndV = Math.min(h - 1, Math.round((refLineYmm + 5.0 - originY) * pxPerMm));
-      for (let v = startV; v <= gapEndV; v += 2) {
-        const row = v * w;
-        for (let u = minValidU + 2; u < maxValidU - 2; u += 3) {
-          if (valid[row + u]) samples.push([L[row + u], a[row + u], b[row + u]]);
-        }
+      if (rowMaxU <= rowMinU + 8) continue;
+      usedInnerFallback = true;
+      for (let u = rowMinU + 2; u < rowMaxU - 2; u += 3) {
+        if (valid[row + u]) samples.push([L[row + u], a[row + u], b[row + u]]);
       }
     }
   }
@@ -552,13 +558,15 @@ function estimateBackgroundClusters(L, a, b, valid, w, h, refLineYmm, originY, p
 
   // Initialize 2 clusters at 25th and 75th luminance percentiles
   samples.sort((p, q) => p[0] - q[0]);
-  // In inner-fallback mode, trim extreme 15% luminance tails so any fingertip touching an inner margin cannot steal a bg cluster
+  // In inner-fallback mode, trim extreme 25% luminance tails so low-gap fingertips/thumbs cannot steal a bg cluster
   const clusterSamples =
-    usedInnerFallback && samples.length >= 30
-      ? samples.slice(Math.floor(samples.length * 0.15), Math.ceil(samples.length * 0.85))
+    usedInnerFallback && samples.length >= 40
+      ? samples.slice(Math.floor(samples.length * 0.25), Math.ceil(samples.length * 0.75))
       : samples;
   let c0 = clusterSamples[Math.floor(clusterSamples.length * 0.25)].slice();
   let c1 = clusterSamples[Math.floor(clusterSamples.length * 0.75)].slice();
+  let lastN0 = 0;
+  let lastN1 = 0;
 
   for (let iter = 0; iter < 8; iter++) {
     let s0 = [0, 0, 0, 0];
@@ -572,8 +580,19 @@ function estimateBackgroundClusters(L, a, b, valid, w, h, refLineYmm, originY, p
         s1[0] += s[0]; s1[1] += s[1]; s1[2] += s[2]; s1[3]++;
       }
     }
-    if (s0[3] > 0) c0 = [s0[0] / s0[3], s0[1] / s0[3], s0[2] / s0[3]];
-    if (s1[3] > 0) c1 = [s1[0] / s1[3], s1[1] / s1[3], s1[2] / s1[3]];
+    lastN0 = s0[3];
+    lastN1 = s1[3];
+    if (lastN0 > 0) c0 = [s0[0] / lastN0, s0[1] / lastN0, s0[2] / lastN0];
+    if (lastN1 > 0) c1 = [s1[0] / lastN1, s1[1] / lastN1, s1[2] / lastN1];
+  }
+
+  // Guard uniform/low-variance surfaces against a tiny minority outlier (e.g. a thumb clipping an outer margin)
+  // hijacking one of the 2 background clusters into skin color
+  const minShare = clusterSamples.length * 0.2;
+  if (lastN0 < minShare && lastN1 > 0) {
+    c0 = c1.slice();
+  } else if (lastN1 < minShare && lastN0 > 0) {
+    c1 = c0.slice();
   }
 
   return [c0, c1];

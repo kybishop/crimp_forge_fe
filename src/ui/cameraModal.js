@@ -231,13 +231,20 @@ export class CameraModal {
     this.orientationHandler = (ev) => {
       if (ev.beta === null || ev.gamma === null) return;
       if (this.el.levelPill.hidden) this.el.levelPill.hidden = false;
-      const beta = Math.min(Math.abs(ev.beta), Math.abs(180 - Math.abs(ev.beta)));
+      // Fold signed beta relative to nearest horizontal plane (0 deg face-up or +/-180 deg face-down overhead)
+      const signedBeta =
+        Math.abs(ev.beta) > 90
+          ? ev.beta > 0
+            ? ev.beta - 180
+            : ev.beta + 180
+          : ev.beta;
+      const beta = Math.abs(signedBeta);
       const gamma = Math.abs(ev.gamma);
       const tilt = Math.hypot(beta, gamma);
       this.currentTiltDeg = tilt;
 
       const dx = Math.max(-4.5, Math.min(4.5, (ev.gamma / 25) * 4.5));
-      const dy = Math.max(-4.5, Math.min(4.5, (ev.beta / 25) * 4.5));
+      const dy = Math.max(-4.5, Math.min(4.5, (signedBeta / 25) * 4.5));
       this.el.levelDot.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
 
       const level = tilt <= 4.5;
