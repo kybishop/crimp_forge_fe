@@ -493,20 +493,30 @@ function estimateBackgroundClusters(L, a, b, valid, w, h, refLineYmm, originY, p
   const leftMargin = Math.min(Math.round(w * 0.14), Math.round(24 * pxPerMm));
   const rightMargin = Math.max(Math.round(w * 0.86), w - Math.round(24 * pxPerMm));
 
+  let leftCount = 0;
+  let rightCount = 0;
   for (let v = startV; v < endV; v += 3) {
     for (let u = 4; u < leftMargin; u += 3) {
       const idx = v * w + u;
-      if (valid[idx]) samples.push([L[idx], a[idx], b[idx]]);
+      if (valid[idx]) {
+        samples.push([L[idx], a[idx], b[idx]]);
+        leftCount++;
+      }
     }
     for (let u = rightMargin; u < w - 4; u += 3) {
       const idx = v * w + u;
-      if (valid[idx]) samples.push([L[idx], a[idx], b[idx]]);
+      if (valid[idx]) {
+        samples.push([L[idx], a[idx], b[idx]]);
+        rightCount++;
+      }
     }
   }
 
-  // Fallback when photo crops tightly around card or edge-to-edge wide ruler (padded outer margins out of bounds)
+  // Fallback whenever either outer margin is starved (tightly-framed/tilted/off-center cards or wide rulers)
+  // so a one-sided outer sliver overlapping a thumb cannot hijack the background clusters
   let usedInnerFallback = false;
-  if (samples.length < 10) {
+  if (leftCount < 20 || rightCount < 20) {
+    samples.length = 0;
     const gapEndV = Math.min(h - 1, Math.round((refLineYmm + 4.5 - originY) * pxPerMm));
     for (let v = startV; v < endV; v += 3) {
       const row = v * w;

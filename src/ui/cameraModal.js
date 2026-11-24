@@ -19,6 +19,7 @@ export class CameraModal {
     this._sessionId = 0;
     this._keyHandler = null;
     this._lastFocused = null;
+    this._lastHudHtml = '';
 
     // Tiny reusable offscreen canvas for <6 ms live frame evaluation
     this.probeCanvas = document.createElement('canvas');
@@ -44,6 +45,7 @@ export class CameraModal {
     this.el.statusText.textContent = 'Starting camera…';
     this.el.snapBtn.disabled = true;
     this.el.snapBtn.classList.remove('btn--ready');
+    this._lastHudHtml = '';
     if (this.el.hudBadges) this.el.hudBadges.innerHTML = '';
 
     this._keyHandler = (e) => {
@@ -143,6 +145,7 @@ export class CameraModal {
     this.el.levelPill.hidden = true;
     this.el.snapBtn.disabled = true;
     this.el.snapBtn.classList.remove('btn--ready');
+    this._lastHudHtml = '';
     this.el.modal.hidden = true;
     if (this._lastFocused && this._lastFocused.isConnected) {
       this._lastFocused.focus();
@@ -198,12 +201,16 @@ export class CameraModal {
     this.el.snapBtn.classList.toggle('btn--ready', report.status === 'ready');
 
     if (this.el.hudBadges) {
-      this.el.hudBadges.innerHTML = report.badges
+      const html = report.badges
         .map(
           (b) =>
             `<span class="hud-chip hud-chip--${b.status}">${b.label}</span>`,
         )
         .join('');
+      if (html !== this._lastHudHtml) {
+        this._lastHudHtml = html;
+        this.el.hudBadges.innerHTML = html;
+      }
     }
   }
 
@@ -238,9 +245,10 @@ export class CameraModal {
             ? ev.beta - 180
             : ev.beta + 180
           : ev.beta;
-      const beta = Math.abs(signedBeta);
-      const gamma = Math.abs(ev.gamma);
-      const tilt = Math.hypot(beta, gamma);
+      // True 3D angle between screen normal and vertical: always in [0, 90] deg and immune to +/-90 deg gimbal-lock jitter
+      const bRad = (ev.beta * Math.PI) / 180;
+      const gRad = (ev.gamma * Math.PI) / 180;
+      const tilt = (Math.acos(Math.min(1, Math.abs(Math.cos(bRad) * Math.cos(gRad)))) * 180) / Math.PI;
       this.currentTiltDeg = tilt;
 
       const dx = Math.max(-4.5, Math.min(4.5, (ev.gamma / 25) * 4.5));
