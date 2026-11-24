@@ -1133,9 +1133,9 @@ function findThreeFingerValleys(yTop, L, w, h, leftU, rightU, pxPerMm) {
     valleyScore[u] = 0.52 * (silArr[u] / maxSil) + 0.48 * (creaseArr[u] / maxCrease);
   }
 
-  // Constrained search over (v1, v2, v3) on a <=0.4 mm grid for speed & optimality
+  // Constrained search over (v1, v2, v3) on a 0.4 mm grid (2 px at 5 px/mm) for speed & optimality
   // Allow up to 36 mm apparent width before parallax correction for broad knuckles shot close up
-  const step = pxPerMm < 4 ? 1 : 2;
+  const step = 2;
   const minW = Math.max(Math.round(spanPx * 0.14), Math.round(10 * pxPerMm));
   const maxW = Math.min(Math.round(spanPx * 0.38), Math.round(36 * pxPerMm));
   const idealW = spanPx * 0.25;
