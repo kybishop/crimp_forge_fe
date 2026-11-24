@@ -1009,11 +1009,15 @@ function scoreQuadCandidate(quad, rgba, gx, gy, mag, w, h) {
     if (minEdgeSupport < 0.30 || minEdgeContrast < 0.18) return -1;
   }
 
+  // Reject vertical/portrait rectangles (e.g. window panes, doors, or hand outlines rotated ~90 deg).
+  // Cards are placed roughly horizontally above the fingers (allow up to ~37 deg hand-held rotation).
+  const longDx = Math.abs(quad[1].x - quad[0].x);
+  const longDy = Math.abs(quad[1].y - quad[0].y);
+  if (longDy > longDx * 0.75) return -1;
+
   // Slight preference for cards in the upper 70% of the image and in horizontal (landscape) orientation
   const cy = (quad[0].y + quad[1].y + quad[2].y + quad[3].y) * 0.25;
   const posBonus = cy < h * 0.65 ? 0.04 : 0;
-  const longDx = Math.abs(quad[1].x - quad[0].x);
-  const longDy = Math.abs(quad[1].y - quad[0].y);
   const landscapeBonus = longDx > longDy * 1.4 ? 0.07 : 0;
 
   return (

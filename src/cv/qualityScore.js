@@ -18,6 +18,7 @@ export function evaluatePhotoQuality({
   }
 
   const checks = [];
+  const unreliableReasons = [];
   const pxPerMm = calibration.pxPerMmApprox || 4;
   const camMm = calibration.cameraHeightMm || 350;
   const dz = metrics.fingerHeightMm || 0;
@@ -37,10 +38,11 @@ export function evaluatePhotoQuality({
     const conf = cardInfo?.confidence || 0;
     const aspectErr = cardInfo?.aspectErrorPct || 0;
     if (!cardInfo?.detected || conf < 0.4) {
-      lockErrMm = 2.2;
+      lockErrMm = 3.5;
       lockStatus = 'bad';
-      lockValue = 'Low card contrast';
+      lockValue = 'Card not found';
       lockTip = 'Drag the 4 blue corners onto your card edges, or use a card that contrasts with the table.';
+      unreliableReasons.push('Could not lock onto a card or ruler in this photo.');
     } else if (aspectErr > 12 || pxPerMm < 3.2) {
       lockErrMm = 0.9;
       lockStatus = 'warn';
@@ -57,10 +59,11 @@ export function evaluatePhotoQuality({
     const lockRate = rulerInfo?.tickLockRate || 0;
     const scaleOk = Boolean(rulerInfo?.scaleDetected);
     if (!rulerInfo?.edgeDetected) {
-      lockErrMm = 2.4;
+      lockErrMm = 3.5;
       lockStatus = 'bad';
       lockValue = 'Edge not found';
       lockTip = 'Align A & B manually along the ruler edge on two known tick marks.';
+      unreliableReasons.push('Could not detect a ruler edge in this photo.');
     } else if (!scaleOk || lockRate < 0.65) {
       lockErrMm = 1.4;
       lockStatus = 'warn';
@@ -170,7 +173,13 @@ export function evaluatePhotoQuality({
   let contrastValue = 'Crisp edges';
   let contrastTip = 'Clean separation between fingers, reference, and background.';
 
-  if (labContrast > 0 && labContrast < 16) {
+  if (!fingerInfo?.detected && !manuallyAdjusted) {
+    contrastErrMm = 4.2;
+    contrastStatus = 'bad';
+    contrastValue = 'Fingers not found';
+    contrastTip = 'Could not detect 4 fingers below the card or ruler. Retake on a plain surface or drag the 4 colored markers manually.';
+    unreliableReasons.push('Could not detect your 4 fingers below the card or ruler.');
+  } else if (labContrast > 0 && labContrast < 16) {
     contrastErrMm = 1.2;
     contrastStatus = 'warn';
     contrastValue = 'Low hand contrast';
@@ -180,11 +189,6 @@ export function evaluatePhotoQuality({
     contrastStatus = 'warn';
     contrastValue = 'Slightly soft focus';
     contrastTip = 'Edges look a bit soft: tap to focus on your fingers and hold steady.';
-  } else if (!fingerInfo?.detected && !manuallyAdjusted) {
-    contrastErrMm = 1.5;
-    contrastStatus = 'warn';
-    contrastValue = 'Check finger markers';
-    contrastTip = 'Verify the 4 colored markers sit right on the top edge of each finger.';
   }
 
   checks.push({
@@ -197,6 +201,8 @@ export function evaluatePhotoQuality({
 
   // 5. Anatomy & Hand Alignment Sanity
   const spanMm = metrics.totalSpanMm || 0;
+  const off = metrics.offsetsFromMiddleMm || { index: 0, middle: 0, ring: 0, pinky: 0 };
+  const wid = metrics.widthsMm || { index: 18, middle: 20, ring: 18, pinky: 15 };
   const creaseDeg = fingerInfo?.handCreaseAngleDeg || 0;
   const residualHandTilt = Math.abs(creaseDeg - baselineAngleDeg);
   let sanityErrMm = 0;
@@ -204,7 +210,24 @@ export function evaluatePhotoQuality({
   let sanityValue = 'Looks natural ✓';
   let sanityTip = 'Span and finger proportions match typical adult hands.';
 
-  if (spanMm < 46 || spanMm > 116) {
+  const maxAbsOff = Math.max(Math.abs(off.index), Math.abs(off.ring), Math.abs(off.pinky));
+  const minW = Math.min(wid.index, wid.middle, wid.ring, wid.pinky);
+  const maxW = Math.max(wid.index, wid.middle, wid.ring, wid.pinky);
+  const degenerateShape =
+    maxAbsOff < 1.0 ||
+    off.pinky > 4.0 ||
+    off.pinky < -45.0 ||
+    off.index > 15.0 ||
+    off.ring > 15.0 ||
+    minW < 6.0 ||
+    maxW > 36.0;
+
+  if (!fingerInfo?.detected && !manuallyAdjusted) {
+    sanityErrMm = 3.5;
+    sanityStatus = 'bad';
+    sanityValue = 'Not verified';
+    sanityTip = 'Showing placeholder handles because 4 fingers were not detected.';
+  } else if (spanMm < 46 || spanMm > 116) {
     sanityErrMm = 3.5;
     sanityStatus = 'bad';
     sanityValue = `Span ${spanMm.toFixed(0)} mm?`;
@@ -212,6 +235,13 @@ export function evaluatePhotoQuality({
       calibration.mode === 'ruler'
         ? 'Total 4-finger span looks unusual: verify A–B distance and mm vs. inches!'
         : 'Total 4-finger span looks unusual: verify the blue corners match a standard ID-1 card.';
+    unreliableReasons.push(`Measured 4-finger span (${spanMm.toFixed(0)} mm) is outside normal human range.`);
+  } else if (degenerateShape && !manuallyAdjusted) {
+    sanityErrMm = 3.2;
+    sanityStatus = 'bad';
+    sanityValue = 'Unusual proportions';
+    sanityTip = 'Detected finger positions do not look like a normal 4-finger hand. Verify markers or retake.';
+    unreliableReasons.push('Detected finger positions do not match a normal 4-finger hand.');
   } else if (residualHandTilt >= 4.5 && Math.abs(creaseDeg) <= 15) {
     sanityErrMm = Math.min(1.4, Math.sin((residualHandTilt * Math.PI) / 180) * 24);
     sanityStatus = 'warn';
@@ -229,16 +259,20 @@ export function evaluatePhotoQuality({
 
   // Combine physical error terms in quadrature
   const combinedMm = Math.hypot(resErrMm, lockErrMm, tiltErrMm, parallaxErrMm, contrastErrMm, sanityErrMm);
-  const estimatedErrorMm = Math.max(0.4, Math.min(8.0, Math.round(combinedMm * 10) / 10));
+  const unreliable = unreliableReasons.length > 0;
+  const estimatedErrorMm = Math.max(
+    unreliable ? 4.5 : 0.4,
+    Math.min(8.0, Math.round(combinedMm * 10) / 10),
+  );
 
   const badCount = checks.filter((c) => c.status === 'bad').length;
   const warnCount = checks.filter((c) => c.status === 'warn').length;
 
   let grade = 'great';
   let gradeLabel = 'Great';
-  if (badCount > 0 || estimatedErrorMm > 3.0) {
+  if (unreliable || badCount > 0 || estimatedErrorMm > 3.0) {
     grade = 'poor';
-    gradeLabel = 'Retake or Verify';
+    gradeLabel = unreliable ? 'Low Confidence' : 'Retake or Verify';
   } else if (estimatedErrorMm > 1.8 || warnCount >= 2) {
     grade = 'fair';
     gradeLabel = 'Fair';
@@ -258,6 +292,8 @@ export function evaluatePhotoQuality({
     estimatedErrorMm,
     grade,
     gradeLabel,
+    unreliable,
+    unreliableReasons,
     topTip,
     checks,
   };

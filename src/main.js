@@ -92,6 +92,8 @@ const dom = {
   qualityDrawer: document.getElementById('quality-drawer'),
   qualityTip: document.getElementById('quality-tip'),
   qualityChecksGrid: document.getElementById('quality-checks-grid'),
+  unreliableBanner: document.getElementById('unreliable-banner'),
+  unreliableBannerText: document.getElementById('unreliable-banner-text'),
 
   copyTextBtn: document.getElementById('copy-text-btn'),
   copyJsonBtn: document.getElementById('copy-json-btn'),
@@ -758,12 +760,16 @@ function swapFingerLabels(shot) {
 }
 
 function updateStatusBanner(shot) {
-  dom.statusBanner.classList.remove('status-banner--ok', 'status-banner--warn');
+  dom.statusBanner.classList.remove('status-banner--ok', 'status-banner--warn', 'status-banner--bad');
 
   const shotIdx = state.shots.findIndex((s) => s.id === shot.id) + 1;
   const shotTag = state.shots.length > 1 ? `Shot ${shotIdx}/${state.shots.length} · ` : '';
 
-  if (shot.mode === 'ruler') {
+  if (shot.qualityReport?.unreliable) {
+    dom.statusBanner.classList.add('status-banner--bad');
+    const reason = shot.qualityReport.unreliableReasons?.[0] || 'Could not reliably detect a card/ruler and 4 fingers.';
+    dom.statusText.textContent = `${shotTag}Low confidence: ${reason} Retake a clearer photo or drag the handles manually.`;
+  } else if (shot.mode === 'ruler') {
     if (shot.rulerEdgeDetected && shot.rulerScaleDetected && shot.fingerInfo?.detected) {
       dom.statusBanner.classList.add('status-banner--ok');
       dom.statusText.textContent = `${shotTag}Ruler edge, metric tick scale & fingers detected! Verify A–B matches the distance shown and nudge any handle if needed.`;
@@ -808,7 +814,10 @@ function renderShotTray() {
 
       let badgeHtml = '';
       let warnCls = '';
-      if (st?.handMismatch) {
+      if (st?.unreliable) {
+        warnCls = 'shot-card--bad';
+        badgeHtml = `<span class="shot-card__badge shot-card__badge--bad">${state.shots.length > 1 ? 'Low conf. (excluded)' : 'Low confidence'}</span>`;
+      } else if (st?.handMismatch) {
         warnCls = 'shot-card--warn';
         badgeHtml = `<span class="shot-card__badge">${shot.hand === 'left' ? 'Left' : 'Right'} hand?</span>`;
       } else if (st?.isOutlier) {
@@ -878,9 +887,13 @@ function renderShotTray() {
   let nudgeMsg;
   if (isDemoOnly) {
     nudgeMsg = 'Upload 1–3 real photos of your hand to measure your exact offsets.';
+  } else if (ms?.unreliable) {
+    nudgeMsg = 'Could not reliably detect a card/ruler and 4 fingers. Retake following Steps 1–3, or drag the handles manually.';
   } else if (count === 1) {
     nudgeMsg =
       'Instant result ready! For ~40% tighter accuracy, lift your hand, relax, and add 2 more photos (3 total) to average out pose variation.';
+  } else if (ms?.hasUnreliableShots) {
+    nudgeMsg = `${ms.usedCount} of ${count} photos used (low-confidence shot excluded). Remove the flagged photo or drag its handles manually.`;
   } else if (count === 2) {
     nudgeMsg =
       '2-photo average active. Lift & re-set your hand for 1 more shot (3 total) so we can verify repeatability and catch any outlier.';
@@ -908,8 +921,11 @@ function renderResults() {
   const corrStr = shot.metrics.fingerHeightMm > 0 ? `${shot.metrics.parallaxPct.toFixed(1)}%` : 'off (0 mm)';
   dom.parallaxReadout.textContent = `Est. height: ~${camCm} cm · Correction: ${corrStr}`;
 
-  // Results subtitle reflects single vs multi-shot consensus
-  if (ms && ms.shotCount > 1) {
+  // Results subtitle reflects single vs multi-shot consensus (or unreliable warning)
+  if (ms?.unreliable) {
+    dom.resultsSubtitle.textContent =
+      'Detection confidence is too low to trust these numbers. Verify handles above or retake the photo.';
+  } else if (ms && ms.usedCount > 1) {
     dom.resultsSubtitle.textContent = `Averaged across ${ms.usedCount} photos (relative to middle = 0.0 baseline), ready for custom edge orders or 3D printing.`;
   } else {
     dom.resultsSubtitle.textContent =
@@ -979,28 +995,45 @@ function renderQualityReport(shot, ms) {
   if (!report && !ms) return;
 
   const isMulti = Boolean(ms && ms.shotCount > 1);
+  const isUnreliable = Boolean(ms ? ms.unreliable : report?.unreliable);
   const errMm = isMulti ? ms.combinedErrorMm : report.estimatedErrorMm;
   const grade = isMulti ? ms.grade : report.grade;
   const gradeLabel = isMulti ? ms.gradeLabel : report.gradeLabel;
   const topTip = isMulti ? ms.topTip : report.topTip;
 
+  // Toggle big red low-confidence banner + dim unreliable spec sheet
+  if (dom.unreliableBanner) {
+    dom.unreliableBanner.hidden = !isUnreliable;
+    if (isUnreliable && dom.unreliableBannerText) {
+      const reasons = (ms?.unreliableReasons?.length ? ms.unreliableReasons : report?.unreliableReasons) || [];
+      const why = reasons.length ? `${reasons.join(' ')} ` : '';
+      dom.unreliableBannerText.textContent = `${why}Retake a clear overhead photo following Steps 1–3 above, or drag the blue calibration corners and colored finger handles manually to verify.`;
+    }
+  }
+  dom.resultsSection.classList.toggle('results-panel--unreliable', isUnreliable);
+
   const errStr =
     state.unit === 'in' ? `±${(errMm / 25.4).toFixed(2)} in` : `±${errMm.toFixed(1)} mm`;
 
   dom.qualityBadge.className = `quality-badge quality-badge--${grade}`;
-  dom.qualityBadgeText.textContent = isMulti
-    ? `${ms.usedCount} shots · Est. ${errStr} · ${gradeLabel}`
-    : `Est. ${errStr} · ${gradeLabel}`;
+  if (isUnreliable) {
+    dom.qualityBadgeText.textContent = 'Low Confidence · Verify or Retake';
+  } else {
+    dom.qualityBadgeText.textContent =
+      isMulti && ms.usedCount > 1
+        ? `${ms.usedCount} shots · Est. ${errStr} · ${gradeLabel}`
+        : `Est. ${errStr} · ${gradeLabel}`;
+  }
   dom.qualityTip.textContent = topTip;
 
-  if (grade === 'poor' || ms?.hasOutliers || ms?.hasHandMismatch) {
+  if (grade === 'poor' || ms?.hasOutliers || ms?.hasHandMismatch || ms?.hasUnreliableShots) {
     dom.qualityDrawer.open = true;
   }
 
   const checks = [];
-  if (isMulti) {
+  if (isMulti && ms.repeatabilityMm !== null) {
     const repStatus =
-      ms.hasHandMismatch || ms.hasOutliers || ms.repeatabilityMm > 1.5
+      ms.hasHandMismatch || ms.hasOutliers || ms.hasUnreliableShots || ms.repeatabilityMm > 1.5
         ? 'warn'
         : 'ok';
     const repStr =
@@ -1011,11 +1044,13 @@ function renderQualityReport(shot, ms) {
       label: 'Multi-Shot Spread',
       status: repStatus,
       value: `${repStr} (${ms.usedCount}/${ms.shotCount})`,
-      tip: ms.hasOutliers
-        ? 'One shot differed significantly and was automatically downweighted.'
-        : ms.hasHandMismatch
-          ? 'Opposite-hand shot excluded from average.'
-          : 'Measured cross-photo RMS spread across Index, Ring, and Pinky offsets.',
+      tip: ms.hasUnreliableShots
+        ? 'A low-confidence shot was excluded from the average.'
+        : ms.hasOutliers
+          ? 'One shot differed significantly and was automatically downweighted.'
+          : ms.hasHandMismatch
+            ? 'Opposite-hand shot excluded from average.'
+            : 'Measured cross-photo RMS spread across Index, Ring, and Pinky offsets.',
     });
   }
 

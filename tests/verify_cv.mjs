@@ -524,6 +524,70 @@ function assertClose(actual, expected, tol, label) {
   assert(msText.includes('Multi-Shot Consensus: 3/3 photos'), 'Spec text includes multi-shot consensus line');
   assert(msJson.multiShot?.shotCount === 3 && msJson.multiShot?.usedCount === 3, 'Spec JSON includes multiShot block');
   assert(msScad.includes('Multi-shot consensus: 3/3 photos'), 'OpenSCAD includes multi-shot comment');
+
+  // 6g. Unreliable shot (e.g. non-hand photo) is excluded from multi-shot consensus and flags single-shot sessions
+  const badShot = {
+    ...mkShot('dog', -6.7, -4.8, -20.1, 68.2, 5.0),
+    qualityReport: {
+      estimatedErrorMm: 5.0,
+      grade: 'poor',
+      gradeLabel: 'Low Confidence',
+      unreliable: true,
+      unreliableReasons: ['Could not detect your 4 fingers below the card or ruler.'],
+    },
+  };
+  const cBadOnly = combineShotMetrics([badShot]);
+  assert(cBadOnly.multiShot.unreliable && cBadOnly.multiShot.usedCount === 0, 'Single unreliable photo marks session unreliable');
+
+  const cMixed = combineShotMetrics([real3[0], real3[1], badShot]);
+  assert(
+    !cMixed.multiShot.unreliable &&
+      cMixed.multiShot.hasUnreliableShots &&
+      cMixed.multiShot.usedCount === 2 &&
+      cMixed.multiShot.shotStatuses[2].unreliable &&
+      !cMixed.multiShot.shotStatuses[2].included,
+    'Unreliable photo excluded from multi-shot consensus when good shots exist',
+  );
+  assertClose(cMixed.offsetsFromMiddleMm.pinky, (-20.9 - 21.7) / 2, 1e-4, 'Excluded bad shot does not alter consensus pinky');
+}
+
+// ---------------------------------------------------------------------------
+// 7. Portrait Window-Pane Rejection & Non-Hand Low-Confidence Flagging Tests
+// ---------------------------------------------------------------------------
+{
+  // Synthetic scene with ONLY a high-contrast vertical/portrait ID-1 rectangle (like a window pane) & no hand
+  const W = 640;
+  const Himg = 800;
+  const rgba = new Uint8ClampedArray(W * Himg * 4);
+  for (let y = 0; y < Himg; y++) {
+    for (let x = 0; x < W; x++) {
+      let r = 210, g = 205, b = 195;
+      // Sharp vertical portrait rectangle (width 150, height 238 -> exact 1.586:1 portrait!)
+      if (x >= 245 && x <= 395 && y >= 80 && y <= 318) {
+        r = 35; g = 45; b = 55;
+      }
+      const i = (y * W + x) * 4;
+      rgba[i] = r; rgba[i + 1] = g; rgba[i + 2] = b; rgba[i + 3] = 255;
+    }
+  }
+  const autoRes = detectCalibrationAuto(rgba, W, Himg, 100);
+  assert(!autoRes.card.detected, `Vertical portrait rectangle (window pane) rejected as horizontal card (conf=${autoRes.card.confidence.toFixed(2)})`);
+
+  // Verify evaluatePhotoQuality flags undetected fingers as unreliable (even if fallback template looks anatomical!)
+  const calib = buildCardCalibration(autoRes.card.corners, W, Himg, null);
+  const fRes = detectFingers(rgba, W, Himg, calib, { handPreference: 'auto', fingerHeightMm: 16 });
+  assert(!fRes.detected, 'Blank scene reports fingers.detected = false');
+  const qBad = evaluatePhotoQuality({
+    calibration: calib,
+    metrics: fRes.metrics,
+    cardInfo: autoRes.card,
+    fingerInfo: fRes,
+    manuallyAdjusted: false,
+    hasExifFocal: false,
+    baselineAngleDeg: 0,
+  });
+  assert(qBad.unreliable && qBad.grade === 'poor', `Non-hand scene flagged unreliable/poor (got unreliable=${qBad.unreliable}, grade=${qBad.grade})`);
+  assert(qBad.unreliableReasons.length >= 1, 'Unreliable photo provides explicit reason(s)');
 }
 
 print(`\nSummary: ${passed} passed, ${failed} failed.`);

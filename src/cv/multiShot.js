@@ -58,12 +58,13 @@ export function combineShotMetrics(shots, preferredHand = null) {
   if (validShots.length === 1) {
     const s = validShots[0];
     const singleErr = s.qualityReport?.estimatedErrorMm ?? 1.2;
+    const isUnreliable = Boolean(s.qualityReport?.unreliable);
     const { grade, gradeLabel } = s.qualityReport || gradeFromError(singleErr);
     return {
       ...s.metrics,
       multiShot: {
         shotCount: 1,
-        usedCount: 1,
+        usedCount: isUnreliable ? 0 : 1,
         recommendedShots: RECOMMENDED_SHOTS,
         hand: consensusHand,
         repeatabilityMm: null,
@@ -72,8 +73,11 @@ export function combineShotMetrics(shots, preferredHand = null) {
         combinedErrorMm: Number(singleErr.toFixed(1)),
         grade,
         gradeLabel,
+        unreliable: isUnreliable,
+        unreliableReasons: s.qualityReport?.unreliableReasons || [],
         hasOutliers: false,
         hasHandMismatch: false,
+        hasUnreliableShots: isUnreliable,
         topTip:
           s.qualityReport?.topTip ||
           'Add 2 more photos (3 total) after lifting & re-setting your hand to cut pose error by ~40%.',
@@ -81,11 +85,12 @@ export function combineShotMetrics(shots, preferredHand = null) {
           {
             id: s.id,
             index: 0,
-            included: true,
+            included: !isUnreliable,
+            unreliable: isUnreliable,
             handMismatch: false,
             isOutlier: false,
             outlierDiffMm: 0,
-            weight: 1,
+            weight: isUnreliable ? 0 : 1,
             estimatedErrorMm: singleErr,
           },
         ],
@@ -93,16 +98,31 @@ export function combineShotMetrics(shots, preferredHand = null) {
     };
   }
 
-  // Multi-shot (>= 2): flag hand mismatches first
+  // Multi-shot (>= 2): prefer reliable shots for consensus hand & averaging
+  const reliablePool = validShots.filter((s) => !s.qualityReport?.unreliable);
+  if (reliablePool.length > 0) {
+    let rCnt = 0;
+    let lCnt = 0;
+    for (const s of reliablePool) {
+      if (s.hand === 'left') lCnt++;
+      else rCnt++;
+    }
+    consensusHand =
+      rCnt === lCnt ? preferredHand || reliablePool[0].hand || 'right' : rCnt > lCnt ? 'right' : 'left';
+  }
+
   const statuses = validShots.map((s, idx) => {
-    const handMismatch = (s.hand || 'right') !== consensusHand;
+    const isUnreliable = Boolean(s.qualityReport?.unreliable);
+    const handMismatch = !isUnreliable && (s.hand || 'right') !== consensusHand;
     const estErr = s.qualityReport?.estimatedErrorMm ?? 1.2;
-    const baseWeight = handMismatch ? 0 : 1 / Math.max(0.5, estErr) ** 2;
+    const excluded = isUnreliable || handMismatch;
+    const baseWeight = excluded ? 0 : 1 / Math.max(0.5, estErr) ** 2;
     return {
       shot: s,
       id: s.id,
       index: idx,
-      included: !handMismatch,
+      included: !excluded,
+      unreliable: isUnreliable,
       handMismatch,
       isOutlier: false,
       outlierDiffMm: 0,
@@ -113,8 +133,78 @@ export function combineShotMetrics(shots, preferredHand = null) {
 
   const matched = statuses.filter((st) => st.included);
   if (!matched.length) {
-    // Fallback if somehow none matched
-    return combineShotMetrics([validShots[0]], validShots[0].hand);
+    // Every shot in the session is unreliable -> return first shot's metrics with unreliable flag set
+    const s0 = validShots[0];
+    const allReasons = Array.from(
+      new Set(validShots.flatMap((s) => s.qualityReport?.unreliableReasons || [])),
+    );
+    return {
+      ...s0.metrics,
+      multiShot: {
+        shotCount: validShots.length,
+        usedCount: 0,
+        recommendedShots: RECOMMENDED_SHOTS,
+        hand: consensusHand,
+        repeatabilityMm: null,
+        perFingerSpreadMm: null,
+        spanSpreadMm: null,
+        combinedErrorMm: Number((s0.qualityReport?.estimatedErrorMm ?? 5.0).toFixed(1)),
+        grade: 'poor',
+        gradeLabel: 'Low Confidence',
+        unreliable: true,
+        unreliableReasons: allReasons.length ? allReasons : ['Could not reliably detect a card/ruler and 4 fingers.'],
+        hasOutliers: false,
+        hasHandMismatch: false,
+        hasUnreliableShots: true,
+        topTip:
+          s0.qualityReport?.topTip ||
+          'None of the uploaded photos could be reliably detected. Retake or drag handles manually.',
+        shotStatuses: statuses.map(({ shot, ...rest }) => rest),
+      },
+    };
+  }
+
+  // If only 1 reliable shot remained after excluding unreliable/mismatched ones, pass through its metrics cleanly
+  const hasUnreliableShots = statuses.some((st) => st.unreliable);
+  const hasHandMismatch = statuses.some((st) => st.handMismatch);
+  if (matched.length === 1) {
+    const only = matched[0];
+    only.weight = 1;
+    const singleErr = only.estimatedErrorMm;
+    const { grade, gradeLabel } = only.shot.qualityReport || gradeFromError(singleErr);
+    let topTip = only.shot.qualityReport?.topTip || '1 valid photo used.';
+    if (hasUnreliableShots) {
+      const badNums = statuses
+        .filter((st) => st.unreliable)
+        .map((st) => `Shot ${st.index + 1}`)
+        .join(', ');
+      topTip = `${badNums} failed detection and was excluded from the result. Remove it or drag its handles manually.`;
+    } else if (hasHandMismatch) {
+      const mmIdx = statuses.find((st) => st.handMismatch).index + 1;
+      topTip = `Shot ${mmIdx} was detected as the opposite hand (excluded from average). Click it above to toggle Right/Left or remove it.`;
+    }
+    return {
+      ...only.shot.metrics,
+      multiShot: {
+        shotCount: validShots.length,
+        usedCount: 1,
+        recommendedShots: RECOMMENDED_SHOTS,
+        hand: consensusHand,
+        repeatabilityMm: null,
+        perFingerSpreadMm: null,
+        spanSpreadMm: null,
+        combinedErrorMm: Number(singleErr.toFixed(1)),
+        grade,
+        gradeLabel,
+        unreliable: false,
+        unreliableReasons: [],
+        hasOutliers: false,
+        hasHandMismatch,
+        hasUnreliableShots,
+        topTip,
+        shotStatuses: statuses.map(({ shot, ...rest }) => rest),
+      },
+    };
   }
 
   // Outlier detection & gentle Huber downweighting when >= 3 hand-matched shots exist
@@ -208,12 +298,17 @@ export function combineShotMetrics(shots, preferredHand = null) {
   const combinedErrorMm = Number(Math.max(0.3, Math.min(4.0, combinedErrorRaw)).toFixed(1));
   const { grade, gradeLabel } = gradeFromError(combinedErrorMm);
 
-  const hasHandMismatch = statuses.some((st) => st.handMismatch);
   const outlierList = statuses.filter((st) => st.isOutlier);
   const hasOutliers = outlierList.length > 0;
 
   let topTip;
-  if (hasHandMismatch) {
+  if (hasUnreliableShots) {
+    const badNums = statuses
+      .filter((st) => st.unreliable)
+      .map((st) => `Shot ${st.index + 1}`)
+      .join(', ');
+    topTip = `${badNums} had low confidence and was excluded from the average (${matched.length} good photos averaged). Remove it or drag its handles manually.`;
+  } else if (hasHandMismatch) {
     const mmIdx = statuses.find((st) => st.handMismatch).index + 1;
     topTip = `Shot ${mmIdx} was detected as the opposite hand (excluded from average). Click it above to toggle Right/Left or remove it.`;
   } else if (hasOutliers) {
@@ -254,8 +349,11 @@ export function combineShotMetrics(shots, preferredHand = null) {
       combinedErrorMm,
       grade,
       gradeLabel,
+      unreliable: false,
+      unreliableReasons: [],
       hasOutliers,
       hasHandMismatch,
+      hasUnreliableShots,
       topTip,
       shotStatuses: statuses.map(({ shot, ...rest }) => rest),
     },
