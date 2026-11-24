@@ -22,35 +22,10 @@ export const RULER_DEFAULTS = {
 };
 
 /**
- * Parallax compensation presets (approximate Z-height of visible finger tops
- * above the table/card plane when photographed overhead).
+ * Default Z-height (mm) of curled half-crimp knuckles above the table/card plane
+ * used automatically for uniform pinhole parallax compensation.
  */
-export const PARALLAX_PRESETS = {
-  'half-crimp': {
-    id: 'half-crimp',
-    label: 'Half-Crimp (Curled)',
-    heightMm: 16,
-    description: 'Fingers curled ~90° with the back of your hand kept flat & level (shorter fingers may hover slightly).',
-  },
-  'full-crimp': {
-    id: 'full-crimp',
-    label: 'Full-Crimp (High Knuckles)',
-    heightMm: 20,
-    description: 'Tighter crimp where PIP knuckles sit higher above the table.',
-  },
-  'open-hand': {
-    id: 'open-hand',
-    label: 'Open / Drag',
-    heightMm: 10,
-    description: 'More extended fingers with lower profile above the surface.',
-  },
-  flat: {
-    id: 'flat',
-    label: 'Flat Hand (0 mm)',
-    heightMm: 0,
-    description: 'Fingers resting flat on the surface (no Z-height parallax offset).',
-  },
-};
+export const DEFAULT_FINGER_HEIGHT_MM = 16;
 
 /** Default smartphone main-camera 35mm-equivalent focal length when EXIF is unavailable */
 export const DEFAULT_FOCAL_LENGTH_35MM = 26;

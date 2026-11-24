@@ -1,4 +1,4 @@
-import { FINGER_META, PARALLAX_PRESETS, RULER_DEFAULTS } from './config.js';
+import { DEFAULT_FINGER_HEIGHT_MM, FINGER_META, RULER_DEFAULTS } from './config.js';
 import { initAdSlots, trackEvent } from './analytics.js';
 import { parseJpegExif } from './cv/exif.js';
 import { buildCardCalibration, buildRulerCalibration } from './cv/homography.js';
@@ -72,11 +72,6 @@ const dom = {
 
   redetectCardBtn: document.getElementById('redetect-card-btn'),
   redetectFingersBtn: document.getElementById('redetect-fingers-btn'),
-
-  poseSelect: document.getElementById('pose-select'),
-  parallaxSlider: document.getElementById('parallax-slider'),
-  parallaxVal: document.getElementById('parallax-val'),
-  parallaxReadout: document.getElementById('parallax-readout'),
 
   baselineSlider: document.getElementById('baseline-slider'),
   baselineVal: document.getElementById('baseline-val'),
@@ -316,28 +311,6 @@ function bindControls() {
     }
   });
 
-  // Parallax preset & slider (applies to active shot)
-  dom.poseSelect.addEventListener('change', () => {
-    const shot = getActiveShot();
-    const preset = PARALLAX_PRESETS[dom.poseSelect.value];
-    if (shot && preset) {
-      shot.fingerHeightMm = preset.heightMm;
-      dom.parallaxSlider.value = String(preset.heightMm);
-      dom.parallaxVal.textContent = `${preset.heightMm} mm`;
-      recomputeShotMetrics(shot);
-      recomputeCombinedAndRender();
-    }
-  });
-  dom.parallaxSlider.addEventListener('input', () => {
-    const shot = getActiveShot();
-    if (!shot) return;
-    const v = parseInt(dom.parallaxSlider.value, 10) || 0;
-    shot.fingerHeightMm = v;
-    dom.parallaxVal.textContent = `${v} mm`;
-    recomputeShotMetrics(shot);
-    recomputeCombinedAndRender();
-  });
-
   // Hand baseline angle trim (applies to active shot)
   dom.baselineSlider.addEventListener('input', () => {
     const shot = getActiveShot();
@@ -428,13 +401,6 @@ function syncToggleUI() {
       Math.abs(shot.baselineAngleDeg) < 0.05
         ? '0.0°'
         : `${shot.baselineAngleDeg > 0 ? '+' : ''}${shot.baselineAngleDeg.toFixed(1)}°`;
-    dom.parallaxSlider.value = String(shot.fingerHeightMm);
-    dom.parallaxVal.textContent = `${shot.fingerHeightMm} mm`;
-
-    const matchingPreset = Object.values(PARALLAX_PRESETS).find((p) => p.heightMm === shot.fingerHeightMm);
-    if (matchingPreset) {
-      dom.poseSelect.value = matchingPreset.id;
-    }
   }
 }
 
@@ -557,7 +523,7 @@ function addDecodedCanvasAsShot(canvas, focalLength35mm = null, isDemo = false, 
     handAuto: true,
     rulerDistMm: RULER_DEFAULTS.DISTANCE_MM,
     // For synthetic planar demo, default Z=0 so user sees exact ground-truth match immediately
-    fingerHeightMm: isDemo ? 0 : PARALLAX_PRESETS['half-crimp'].heightMm,
+    fingerHeightMm: isDemo ? 0 : DEFAULT_FINGER_HEIGHT_MM,
     baselineAngleDeg: 0,
 
     calibration: null,
@@ -925,11 +891,6 @@ function renderResults() {
 
   const ms = m.multiShot;
   const hand = ms?.hand || shot.hand;
-
-  // Parallax readout reflects the active shot being inspected on canvas
-  const camCm = Math.round(shot.metrics.cameraHeightMm / 10);
-  const corrStr = shot.metrics.fingerHeightMm > 0 ? `${shot.metrics.parallaxPct.toFixed(1)}%` : 'off (0 mm)';
-  dom.parallaxReadout.textContent = `Est. height: ~${camCm} cm · Correction: ${corrStr}`;
 
   // Results subtitle reflects single vs multi-shot consensus (or unreliable warning)
   if (ms?.unreliable) {

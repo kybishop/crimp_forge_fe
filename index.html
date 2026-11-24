@@ -25,7 +25,7 @@
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f1318'/%3E%3Crect x='4' y='13' width='5.2' height='15' rx='1.5' fill='%2338bdf8'/%3E%3Crect x='10.4' y='7' width='5.2' height='21' rx='1.5' fill='%2322c55e'/%3E%3Crect x='16.8' y='10' width='5.2' height='18' rx='1.5' fill='%23f59e0b'/%3E%3Crect x='23.2' y='17' width='4.8' height='11' rx='1.5' fill='%23f43f5e'/%3E%3C/svg%3E"
     />
 
-    <link rel="stylesheet" href="./styles.css?v=10" />
+    <link rel="stylesheet" href="./styles.css?v=11" />
 
     <!-- Structured Data for Search Engines -->
     <script type="application/ld+json">
@@ -229,38 +229,6 @@
           <button id="baseline-reset-btn" type="button" class="btn btn--ghost btn--sm">Reset 0°</button>
           <span class="baseline-bar__hint">Use if your hand wasn't square to the card/ruler</span>
         </div>
-
-        <!-- Collapsible Parallax Compensation Controls -->
-        <details class="parallax-drawer">
-          <summary>
-            <span>Parallax Compensation (3D Finger Height)</span>
-            <span id="parallax-readout" class="parallax-readout">Est. camera height: -- cm</span>
-          </summary>
-          <div class="parallax-body">
-            <p>
-              Curled knuckles sit closer to the camera than a flat card or ruler on the table, making fingers appear
-              slightly larger in close-up shots. Keeping the back of your hand flat and level places all 4 knuckles in
-              one uniform plane, so we estimate camera height from your reference size &amp; EXIF to compensate
-              cleanly.
-            </p>
-            <div class="parallax-controls">
-              <label class="field">
-                <span>Hand Pose Preset</span>
-                <select id="pose-select">
-                  <option value="half-crimp" selected>Half-Crimp (~16 mm above table)</option>
-                  <option value="full-crimp">Full-Crimp (~20 mm above table)</option>
-                  <option value="open-hand">Open / Drag (~10 mm above table)</option>
-                  <option value="flat">Flat Hand (0 mm, disable correction)</option>
-                </select>
-              </label>
-
-              <label class="field field--slider">
-                <span>Finger Height Above Table (Δz): <strong id="parallax-val">16 mm</strong></span>
-                <input id="parallax-slider" type="range" min="0" max="30" step="1" value="16" />
-              </label>
-            </div>
-          </div>
-        </details>
       </section>
 
       <!-- Results & Spec Sheet Section -->
@@ -402,6 +370,6 @@
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <script type="module" src="./src/main.js?v=8"></script>
+    <script type="module" src="./src/main.js?v=9"></script>
   </body>
 </html>
