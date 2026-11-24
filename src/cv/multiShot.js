@@ -295,7 +295,7 @@ export function combineShotMetrics(shots, preferredHand = null) {
     });
   };
 
-  const rightMatched = matched.filter((st) => (st.shot.hand || 'right') === 'right');
+  const rightMatched = matched.filter((st) => st.shot.hand !== 'left');
   const leftMatched = matched.filter((st) => st.shot.hand === 'left');
 
   if (isBilateral) {
@@ -368,9 +368,11 @@ export function combineShotMetrics(shots, preferredHand = null) {
   } else if (matched.length < RECOMMENDED_SHOTS) {
     topTip = `${matched.length}-photo${bilateralTag} average active (±${repeatabilityMm.toFixed(1)} mm spread). Add 1 more photo (${RECOMMENDED_SHOTS} total) to verify repeatability and catch any outlier.`;
   } else if (repeatabilityMm <= 1.0) {
-    topTip = `${matched.length}-photo${bilateralTag} consensus locked in (±${repeatabilityMm.toFixed(1)} mm repeatability). Measurements are well within your target tolerance.`;
+    topTip = `${matched.length}-photo${bilateralTag} consensus locked in (±${repeatabilityMm.toFixed(1)} mm ${isBilateral ? 'bilateral spread' : 'repeatability'}). Measurements are well within your target tolerance.`;
+  } else if (isBilateral) {
+    topTip = `${matched.length}-photo Left & Right average active (±${repeatabilityMm.toFixed(1)} mm bilateral spread across ${lCnt}L + ${rCnt}R). Exports include Left, Right, and Combined averages.`;
   } else {
-    topTip = `${matched.length}-photo${bilateralTag} average active (±${repeatabilityMm.toFixed(1)} mm spread). Click through shots above to verify markers or re-shoot keeping the back of your hand level.`;
+    topTip = `${matched.length}-photo average active (±${repeatabilityMm.toFixed(1)} mm spread). Click through shots above to verify markers or re-shoot keeping the back of your hand level.`;
   }
 
   return {

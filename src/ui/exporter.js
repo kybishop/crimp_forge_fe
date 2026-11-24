@@ -20,7 +20,7 @@ export function formatSpecText(metrics, hand = 'right') {
   const ms = metrics.multiShot;
 
   const handTitle = ms?.isBilateral
-    ? 'Left & Right Average'
+    ? `Left & Right Combined Average (${ms.leftCount}L + ${ms.rightCount}R)`
     : `${hand === 'left' ? 'Left' : 'Right'} Hand`;
 
   const lines = [
@@ -66,9 +66,10 @@ export function formatSpecText(metrics, hand = 'right') {
   );
 
   if (ms && ms.shotCount > 1) {
+    const spreadKind = ms.isBilateral ? 'Bilateral spread' : 'Measured repeatability';
     const repStr =
       ms.usedCount > 1 && Number.isFinite(ms.repeatabilityMm)
-        ? ` · Measured repeatability ±${formatVal(ms.repeatabilityMm)}`
+        ? ` · ${spreadKind} ±${formatVal(ms.repeatabilityMm)}`
         : '';
     lines.push(`Multi-Shot Consensus: ${ms.usedCount}/${ms.shotCount} photos${repStr}`);
   }
@@ -154,14 +155,17 @@ export function formatOpenScad(metrics, hand = 'right') {
   const order = hand === 'left' ? leftOrder : rightOrder;
   const { widths, drops } = extractScadArrays(metrics, order);
   const ms = metrics.multiShot;
+  const spreadNote = ms?.isBilateral ? 'bilateral spread' : 'repeatability';
   const multiNote =
     ms && ms.shotCount > 1
       ? ms.usedCount > 1 && Number.isFinite(ms.repeatabilityMm)
-        ? `\n// Multi-shot consensus: ${ms.usedCount}/${ms.shotCount} photos (±${ms.repeatabilityMm.toFixed(1)} mm repeatability)`
+        ? `\n// Multi-shot consensus: ${ms.usedCount}/${ms.shotCount} photos (±${ms.repeatabilityMm.toFixed(1)} mm ${spreadNote})`
         : `\n// Multi-shot consensus: ${ms.usedCount}/${ms.shotCount} photos`
       : '';
 
-  const scadHandDesc = ms?.isBilateral ? `Left & Right average, ${hand} hand layout` : `${hand} hand`;
+  const scadHandDesc = ms?.isBilateral
+    ? `Left & Right combined average (${ms.leftCount}L + ${ms.rightCount}R), ${hand} hand layout`
+    : `${hand} hand`;
   const hasPerHand = Boolean(ms?.isBilateral && ms.perHand);
 
   let profileSection;
@@ -282,9 +286,9 @@ export function downloadSpecCardPng(metrics, hand = 'right') {
         : `${ms.usedCount}/${ms.shotCount} PHOTOS USED`
       : '100% ON-DEVICE CALIBRATION';
   const handBanner = ms?.isBilateral
-    ? 'LEFT & RIGHT AVG SPEC SHEET'
+    ? `COMBINED SPEC SHEET (${ms.leftCount}L + ${ms.rightCount}R)`
     : `${hand === 'left' ? 'LEFT' : 'RIGHT'} HAND SPEC SHEET`;
-  ctx.fillText(`${handBanner} · ${subTag}`, 48, 98);
+  ctx.fillText(`${handBanner} · ${subTag}`, 48, 98, W - 96);
 
   // 4 finger stat cards
   const order = hand === 'left' ? ['pinky', 'ring', 'middle', 'index'] : ['index', 'middle', 'ring', 'pinky'];
@@ -318,15 +322,15 @@ export function downloadSpecCardPng(metrics, hand = 'right') {
 
     ctx.fillStyle = meta.color;
     ctx.font = '700 34px ui-monospace, SFMono-Regular, monospace';
-    ctx.fillText(formatVal(metrics.offsetsFromMiddleMm[id], true), x + 20, cardY + 90);
+    ctx.fillText(formatVal(metrics.offsetsFromMiddleMm[id], true), x + 20, cardY + 90, cardW - 36);
 
     ctx.fillStyle = '#94a3b8';
     ctx.font = '500 14px system-ui, -apple-system, sans-serif';
-    ctx.fillText('Offset vs. Middle', x + 20, cardY + 114);
+    ctx.fillText('Offset vs. Middle', x + 20, cardY + 114, cardW - 36);
 
     ctx.fillStyle = '#e2e8f0';
     ctx.font = '600 16px ui-monospace, SFMono-Regular, monospace';
-    ctx.fillText(`Width: ${formatVal(metrics.widthsMm[id])}`, x + 20, cardY + 150);
+    ctx.fillText(`Width: ${formatVal(metrics.widthsMm[id])}`, x + 20, cardY + 150, cardW - 36);
   });
 
   // Stepped edge schematic in lower half
@@ -397,6 +401,7 @@ export function downloadSpecCardPng(metrics, hand = 'right') {
     `Total 4-Finger Span: ${formatVal(metrics.totalSpanMm)}   ·   I–M: ${formatVal(metrics.centerSpacingMm.indexToMiddle)}   ·   M–R: ${formatVal(metrics.centerSpacingMm.middleToRing)}   ·   R–P: ${formatVal(metrics.centerSpacingMm.ringToPinky)}`,
     48,
     588,
+    W - 96,
   );
 
   if (hasPerHand) {
@@ -412,8 +417,8 @@ export function downloadSpecCardPng(metrics, hand = 'right') {
 
     ctx.fillStyle = '#cbd5e1';
     ctx.font = '500 14px ui-monospace, SFMono-Regular, monospace';
-    ctx.fillText(fmtHandRow('Left Only ', ms.perHand.left), 48, 636);
-    ctx.fillText(fmtHandRow('Right Only', ms.perHand.right), 48, 662);
+    ctx.fillText(fmtHandRow('Left Only ', ms.perHand.left), 48, 636, W - 96);
+    ctx.fillText(fmtHandRow('Right Only', ms.perHand.right), 48, 662, W - 96);
   }
 
   return new Promise((resolve, reject) => {

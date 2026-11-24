@@ -594,7 +594,7 @@ function assertClose(actual, expected, tol, label) {
   const biText = formatSpecText(cBi, 'right');
   const biJson = JSON.parse(formatSpecJson(cBi, 'right'));
   const biScad = formatOpenScad(cBi, 'right');
-  assert(biText.includes('Left & Right Average'), 'Bilateral spec text labels Left & Right Average');
+  assert(biText.includes('Left & Right Combined Average (1L + 2R)') && biText.includes('Bilateral spread'), 'Bilateral spec text labels Left & Right Combined Average (1L + 2R) & bilateral spread');
   assert(
     biText.includes('Left Hand Only (1 photo):') &&
       biText.includes('Right Hand Only (2 photos):') &&
@@ -613,7 +613,8 @@ function assertClose(actual, expected, tol, label) {
   assertClose(biJson.byHand.right.offsetsFromMiddleMm.pinky, -20.9, 1e-2, 'Bilateral JSON byHand.right pinky');
   assertClose(biJson.offsetsFromMiddleMm.pinky, (-21.0 - 20.8 - 19.7) / 3, 1e-2, 'Bilateral JSON top-level combined pinky');
   assert(
-    biScad.includes('Left & Right average') &&
+    biScad.includes('Left & Right combined average (1L + 2R)') &&
+      biScad.includes('bilateral spread') &&
       biScad.includes('edge_profile = "combined";') &&
       biScad.includes('right_finger_drops  = [9.1, 0, 6.1, 20.9];') &&
       biScad.includes('left_finger_drops   = [19.7, 5.3, 0, 8.3];'),
