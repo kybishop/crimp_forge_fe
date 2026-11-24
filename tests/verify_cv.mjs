@@ -85,6 +85,7 @@ function assertClose(actual, expected, tol, label) {
   // Negative & ordering tests for buildRulerCalibration
   assert(buildRulerCalibration({ x: 200, y: 300 }, { x: 205, y: 300 }, 100, 1200, 900) === null, 'buildRulerCalibration rejects pxDist < 10');
   assert(buildRulerCalibration({ x: 200, y: 300 }, { x: 700, y: 300 }, 0, 1200, 900) === null, 'buildRulerCalibration rejects knownDistMm <= 0');
+  assert(buildRulerCalibration({ x: 200, y: 300 }, { x: 700, y: 300 }, NaN, 1200, 900) === null, 'buildRulerCalibration rejects NaN knownDistMm');
   const rSwapped = buildRulerCalibration({ x: 700, y: 300 }, { x: 200, y: 300 }, 100, 1200, 900);
   assert(rSwapped !== null && rSwapped.rulerPtsPx[0].x === 200 && rSwapped.rulerPtsPx[1].x === 700, 'buildRulerCalibration orders swapped p2.x < p1.x left-to-right');
 
@@ -574,15 +575,28 @@ function assertClose(actual, expected, tol, label) {
     `Outlier downweighted cleanly (pinky=${cOut.offsetsFromMiddleMm.pinky.toFixed(2)}, naive would be -18.87)`,
   );
 
-  // 6e. Hand-mismatch guard (1 Left shot mixed with 2 Right shots is excluded from average)
-  const withMismatch = [
+  // 6e. Bilateral Left + Right averaging (both hands combined cleanly in anatomical finger space)
+  const bilateralSet = [
     mkShot('r1', -9.0, -6.0, -21.0, 83.0, 0.7, 'right'),
     mkShot('r2', -9.2, -6.2, -20.8, 83.4, 0.7, 'right'),
-    mkShot('l1', -21.0, -6.0, -9.0, 83.0, 0.7, 'left'),
+    mkShot('l1', -8.3, -5.3, -19.7, 81.8, 0.7, 'left'),
   ];
-  const cMis = combineShotMetrics(withMismatch);
-  assert(cMis.multiShot.hasHandMismatch && cMis.multiShot.usedCount === 2, 'Opposite-hand shot excluded from consensus');
-  assertClose(cMis.offsetsFromMiddleMm.pinky, -20.9, 1e-4, 'Consensus unaffected by excluded opposite-hand shot');
+  const cBi = combineShotMetrics(bilateralSet);
+  assert(
+    cBi.multiShot.isBilateral &&
+      !cBi.multiShot.hasHandMismatch &&
+      cBi.multiShot.usedCount === 3 &&
+      cBi.multiShot.rightCount === 2 &&
+      cBi.multiShot.leftCount === 1,
+    'Left + Right shots combined into bilateral 3-shot consensus',
+  );
+  assertClose(cBi.offsetsFromMiddleMm.pinky, (-21.0 - 20.8 - 19.7) / 3, 1e-4, 'Bilateral consensus averages Left & Right pinky');
+  const biText = formatSpecText(cBi, 'right', 'mm');
+  const biJson = JSON.parse(formatSpecJson(cBi, 'right'));
+  const biScad = formatOpenScad(cBi, 'right');
+  assert(biText.includes('Left & Right Average'), 'Bilateral spec text labels Left & Right Average');
+  assert(biJson.hand === 'both' && biJson.multiShot.isBilateral === true, 'Bilateral spec JSON sets hand="both" and isBilateral=true');
+  assert(biScad.includes('Left & Right average'), 'Bilateral OpenSCAD comment notes Left & Right average');
 
   // 6f. Exporters include multi-shot consensus metadata
   const msText = formatSpecText(c3, 'right', 'mm');
@@ -627,15 +641,21 @@ function assertClose(actual, expected, tol, label) {
     'Multi-shot with all unreliable shots reports usedCount=0, unreliable=true, repeatabilityMm=null',
   );
 
-  // 6i. 1-vs-1 hand tie breaks cleanly via preferredHand
+  // 6i. 1 Right + 1 Left bilateral pair averages both and uses preferredHand for display layout
   const oneR = mkShot('tieR', -9.0, -6.0, -21.0, 83.0, 0.7, 'right');
   const oneL = mkShot('tieL', -8.0, -5.0, -19.0, 81.0, 0.7, 'left');
   const cTieLeft = combineShotMetrics([oneR, oneL], 'left');
   const cTieRight = combineShotMetrics([oneR, oneL], 'right');
-  assert(cTieLeft.multiShot.hand === 'left' && cTieLeft.multiShot.usedCount === 1, '1-vs-1 hand tie respects preferredHand=left');
-  assertClose(cTieLeft.offsetsFromMiddleMm.pinky, -19.0, 1e-6, '1-vs-1 tie picks left shot metrics');
-  assert(cTieRight.multiShot.hand === 'right' && cTieRight.multiShot.usedCount === 1, '1-vs-1 hand tie respects preferredHand=right');
-  assertClose(cTieRight.offsetsFromMiddleMm.pinky, -21.0, 1e-6, '1-vs-1 tie picks right shot metrics');
+  assert(
+    cTieLeft.multiShot.hand === 'left' && cTieLeft.multiShot.usedCount === 2 && cTieLeft.multiShot.isBilateral,
+    '1 Right + 1 Left bilateral pair averages both and uses preferredHand=left',
+  );
+  assertClose(cTieLeft.offsetsFromMiddleMm.pinky, -20.0, 1e-6, '1 Right + 1 Left averages pinky (-20.0)');
+  assert(
+    cTieRight.multiShot.hand === 'right' && cTieRight.multiShot.usedCount === 2 && cTieRight.multiShot.isBilateral,
+    '1 Right + 1 Left bilateral pair averages both and uses preferredHand=right',
+  );
+  assertClose(cTieRight.offsetsFromMiddleMm.pinky, -20.0, 1e-6, '1 Right + 1 Left right-view keeps identical average (-20.0)');
 }
 
 // ---------------------------------------------------------------------------
@@ -1081,6 +1101,146 @@ function assertClose(actual, expected, tol, label) {
     fingersManuallyEdited: true,
   });
   assert(!qNoFingersDragged.unreliable, 'Dragging fingers clears undetected fingers when card detected');
+}
+
+// ---------------------------------------------------------------------------
+// 12. End-to-End Wide Ruler (200 mm) + Hand Pipeline, Ruler Quality & Striped-Card Disambiguation
+// ---------------------------------------------------------------------------
+{
+  // 12a. Wide 200 mm ruler with hand positioned around x_mm in [115, 190] (past old 132 mm ROI cap!)
+  const W = 1100;
+  const Himg = 760;
+  const rgba = new Uint8ClampedArray(W * Himg * 4);
+  const pA = { x: 50, y: 220 };
+  const pB = { x: 1050, y: 220 }; // 1000 px = 200 mm -> 5 px/mm
+  const calib = buildRulerCalibration(pA, pB, 200, W, Himg, 26);
+  const trueOff = { index: -7.5, middle: 0.0, ring: -5.0, pinky: -20.5 };
+  const trueWid = { index: 18.5, middle: 19.5, ring: 18.0, pinky: 15.5 };
+  const handStartX = 116.0; // Entirely beyond 116..187.5 mm!
+  const midTopY = CARD.HEIGHT_MM + 5.0;
+  const fSpecs = [
+    { x0: handStartX, w: trueWid.index, topY: midTopY - trueOff.index },
+    { x0: handStartX + trueWid.index, w: trueWid.middle, topY: midTopY - trueOff.middle },
+    { x0: handStartX + trueWid.index + trueWid.middle, w: trueWid.ring, topY: midTopY - trueOff.ring },
+    { x0: handStartX + trueWid.index + trueWid.middle + trueWid.ring, w: trueWid.pinky, topY: midTopY - trueOff.pinky },
+  ];
+  const lastF = fSpecs[3];
+
+  for (let y = 0; y < Himg; y++) {
+    for (let x = 0; x < W; x++) {
+      const mm = projectPoint(calib.H, x, y);
+      let r = 58, g = 42, b = 32;
+      if (x >= 50 && x <= 1050 && y >= 135 && y <= 220) {
+        r = 228; g = 231; b = 236;
+      }
+      let inHand = false;
+      let shade = 1.0;
+      for (let fi = 0; fi < 4; fi++) {
+        const f = fSpecs[fi];
+        if (mm.x >= f.x0 && mm.x <= f.x0 + f.w) {
+          const halfW = f.w * 0.5;
+          const nx = (mm.x - (f.x0 + halfW)) / halfW;
+          const archR = Math.min(halfW * 0.9, 8.0);
+          const archY = f.topY + archR - archR * Math.sqrt(Math.max(0, 1 - nx * nx));
+          if (mm.y >= archY && mm.y <= 185) {
+            inHand = true;
+            shade = 1.0 - 0.14 * nx * nx;
+            if (fi < 3 && mm.x > f.x0 + f.w - 1.4 && mm.y > f.topY + 4 && mm.y < f.topY + 32) shade *= 0.62;
+            if (fi > 0 && mm.x < f.x0 + 1.4 && mm.y > f.topY + 4 && mm.y < f.topY + 32) shade *= 0.62;
+          }
+        }
+      }
+      if (!inHand && mm.x >= handStartX - 2 && mm.x <= lastF.x0 + lastF.w + 2 && mm.y >= midTopY + 34 && mm.y <= 185) {
+        inHand = true;
+        shade = 0.96;
+      }
+      if (inHand) {
+        r = 224 * shade; g = 178 * shade; b = 148 * shade;
+      }
+      const idx = (y * W + x) * 4;
+      rgba[idx] = r; rgba[idx + 1] = g; rgba[idx + 2] = b; rgba[idx + 3] = 255;
+    }
+  }
+
+  const fRes = detectFingers(rgba, W, Himg, calib, { handPreference: 'auto', fingerHeightMm: 0 });
+  assert(fRes.detected && fRes.hand === 'right', 'Wide 200 mm ruler ROI detects hand positioned at x=116..188 mm');
+  assertClose(fRes.metrics.offsetsFromMiddleMm.index, trueOff.index, 1.5, 'Wide ruler index offset');
+  assertClose(fRes.metrics.offsetsFromMiddleMm.pinky, trueOff.pinky, 1.5, 'Wide ruler pinky offset');
+
+  // 12b. Ruler-mode evaluatePhotoQuality diagnostics
+  const qRulerGood = evaluatePhotoQuality({
+    calibration: calib,
+    metrics: fRes.metrics,
+    rulerInfo: { edgeDetected: true, scaleDetected: true, tickLockRate: 0.9, foreshorteningPct: 2, edgeSharpness: 70 },
+    fingerInfo: fRes,
+    calibrationManuallyEdited: false,
+    fingersManuallyEdited: false,
+    hasExifFocal: true,
+    baselineAngleDeg: 0,
+  });
+  assert(!qRulerGood.unreliable && (qRulerGood.grade === 'great' || qRulerGood.grade === 'good'), `Ruler-mode quality good/great (got ${qRulerGood.grade})`);
+
+  const qRulerNoEdge = evaluatePhotoQuality({
+    calibration: calib,
+    metrics: fRes.metrics,
+    rulerInfo: { edgeDetected: false, scaleDetected: false, tickLockRate: 0, foreshorteningPct: 0 },
+    fingerInfo: fRes,
+    calibrationManuallyEdited: false,
+    fingersManuallyEdited: false,
+  });
+  assert(qRulerNoEdge.unreliable, 'Ruler-mode !edgeDetected flags unreliable');
+
+  const qRulerManualOk = evaluatePhotoQuality({
+    calibration: calib,
+    metrics: fRes.metrics,
+    rulerInfo: { edgeDetected: false, scaleDetected: false, tickLockRate: 0, foreshorteningPct: 0 },
+    fingerInfo: fRes,
+    calibrationManuallyEdited: true,
+    fingersManuallyEdited: false,
+  });
+  assert(!qRulerManualOk.unreliable, 'Ruler-mode calibrationManuallyEdited clears !edgeDetected');
+
+  const qRulerForeshortened = evaluatePhotoQuality({
+    calibration: calib,
+    metrics: fRes.metrics,
+    rulerInfo: { edgeDetected: true, scaleDetected: true, tickLockRate: 0.7, foreshorteningPct: 18, edgeSharpness: 60 },
+    fingerInfo: fRes,
+    calibrationManuallyEdited: false,
+    fingersManuallyEdited: false,
+  });
+  const tiltCheck = qRulerForeshortened.checks.find((c) => c.id === 'tilt');
+  assert(
+    tiltCheck?.status === 'bad' && qRulerForeshortened.estimatedErrorMm > qRulerGood.estimatedErrorMm,
+    `Ruler-mode foreshorteningPct >= 16% flags bad tilt check & raises error (status=${tiltCheck?.status}, err=${qRulerForeshortened.estimatedErrorMm})`,
+  );
+
+  // 12c. Adversarial card with dark magnetic stripe + periodic barcode ticks must stay mode='card'
+  const cW = 900;
+  const cH = 700;
+  const cardStripeRgba = new Uint8ClampedArray(cW * cH * 4);
+  for (let y = 0; y < cH; y++) {
+    for (let x = 0; x < cW; x++) {
+      let r = 64, g = 48, b = 36;
+      if (x >= 230 && x <= 658 && y >= 100 && y <= 370) {
+        r = 225; g = 230; b = 236;
+        // High-contrast dark magnetic stripe across full card width
+        if (y >= 140 && y <= 195) {
+          r = 24; g = 26; b = 30;
+        }
+        // Periodic barcode ticks near bottom edge of card
+        if (y >= 315 && y <= 360 && x >= 260 && x <= 620 && Math.floor((x - 260) / 5) % 2 === 0) {
+          r = 28; g = 30; b = 34;
+        }
+      }
+      const idx = (y * cW + x) * 4;
+      cardStripeRgba[idx] = r; cardStripeRgba[idx + 1] = g; cardStripeRgba[idx + 2] = b; cardStripeRgba[idx + 3] = 255;
+    }
+  }
+  const stripedAuto = detectCalibrationAuto(cardStripeRgba, cW, cH, 100);
+  assert(
+    stripedAuto.mode === 'card' && stripedAuto.card.detected,
+    `Striped/barcode ID-1 card stays mode='card' (got mode=${stripedAuto.mode}, cardDetected=${stripedAuto.card.detected})`,
+  );
 }
 
 log(`\nSummary: ${passed} passed, ${failed} failed.`);
