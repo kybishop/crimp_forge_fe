@@ -38,7 +38,7 @@ Then open [http://localhost:8080](http://localhost:8080) and click **Try Sample 
 │   │   ├── autoDetector.js     # Automatic card vs. metric ruler calibration selector
 │   │   ├── fingerDetector.js   # Metric ROI rectification, CIE Lab bg model, DP 3-valley finder
 │   │   ├── qualityScore.js     # Single-shot & live camera accuracy/reliability diagnostics
-│   │   ├── multiShot.js        # Robust multi-photo Huber consensus & outlier/hand filtering
+│   │   ├── multiShot.js        # Robust multi-photo Huber consensus & bilateral Left+Right averaging
 │   │   └── sampleGenerator.js  # Synthetic demo generator with known ground-truth dimensions
 │   └── ui/
 │       ├── canvasEditor.js     # Draggable handles, rectified grid view, 3× magnifier loupe

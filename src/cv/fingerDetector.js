@@ -72,7 +72,7 @@ export function detectFingers(srcRgba, srcW, srcH, calibration, options = {}) {
   );
 
   // Build foreground hand color prototype from lower-central valid region
-  const fgProto = estimateHandPrototype(L, a, b, valid, outW, outH, maxValidV, bgClusters);
+  const fgProto = estimateHandPrototype(L, a, b, valid, outW, outH, maxValidV, bgClusters, originX, pxPerMm);
 
   // Compute foreground score map & segment hand touching the actual bottom photo border
   const mask = segmentHandMask(
@@ -489,9 +489,9 @@ function estimateBackgroundClusters(L, a, b, valid, w, h, refLineYmm, originY, p
   const startV = Math.max(0, Math.round((refLineYmm + 2 - originY) * pxPerMm));
   const endV = Math.min(h - 1, Math.round((refLineYmm + 45 - originY) * pxPerMm));
 
-  // Sample outer left & right margins (outside typical finger zone)
-  const leftMargin = Math.round(w * 0.14);
-  const rightMargin = Math.round(w * 0.86);
+  // Sample outer left & right margins (capped in physical mm so wide rulers never include the hand)
+  const leftMargin = Math.min(Math.round(w * 0.14), Math.round(24 * pxPerMm));
+  const rightMargin = Math.max(Math.round(w * 0.86), w - Math.round(24 * pxPerMm));
 
   for (let v = startV; v < endV; v += 3) {
     for (let u = 4; u < leftMargin; u += 3) {
@@ -535,10 +535,10 @@ function estimateBackgroundClusters(L, a, b, valid, w, h, refLineYmm, originY, p
   return [c0, c1];
 }
 
-function estimateHandPrototype(L, a, b, valid, w, h, maxValidV, bgClusters) {
-  // Sample lower-central valid area where the back of the hand / palm sits
-  const uStart = Math.round(w * 0.22);
-  const uEnd = Math.round(w * 0.78);
+function estimateHandPrototype(L, a, b, valid, w, h, maxValidV, bgClusters, originX = -32, pxPerMm = 5) {
+  // Sample lower valid area across the full reference span so hands near either end of a wide ruler are included
+  const uStart = Math.min(Math.round(w * 0.22), Math.round(Math.max(0, -originX - 2) * pxPerMm));
+  const uEnd = Math.max(Math.round(w * 0.78), w - Math.round(30 * pxPerMm));
   const effH = Math.max(40, maxValidV);
   const vStart = Math.round(effH * 0.45);
   const vEnd = Math.min(h - 1, Math.round(effH * 0.96));
@@ -560,9 +560,11 @@ function estimateHandPrototype(L, a, b, valid, w, h, maxValidV, bgClusters) {
 
   if (candidates.length < 10) return [65, 14, 18];
 
-  // Take top 35% of pixels most distinct from background
+  // Scale top fraction inversely with band width so a ~75 mm hand inside a wide 300-500 mm ruler isn't diluted by background
   candidates.sort((p, q) => q.dBg - p.dBg);
-  const topN = Math.max(10, Math.floor(candidates.length * 0.35));
+  const bandWidthMm = Math.max(1, (uEnd - uStart) / pxPerMm);
+  const topFrac = Math.min(0.35, Math.max(0.08, 45 / bandWidthMm));
+  const topN = Math.max(10, Math.floor(candidates.length * topFrac));
   let sL = 0, sA = 0, sB = 0;
   for (let i = 0; i < topN; i++) {
     sL += candidates[i].L;
@@ -1033,9 +1035,9 @@ function findThreeFingerValleys(yTop, L, w, h, leftU, rightU, pxPerMm) {
     valleyScore[u] = 0.52 * (silArr[u] / maxSil) + 0.48 * (creaseArr[u] / maxCrease);
   }
 
-  // Constrained search over (v1, v2, v3) on a 2px grid (~0.4 mm step) for speed & optimality
+  // Constrained search over (v1, v2, v3) on a <=0.4 mm grid for speed & optimality
   // Allow up to 36 mm apparent width before parallax correction for broad knuckles shot close up
-  const step = 2;
+  const step = pxPerMm < 4 ? 1 : 2;
   const minW = Math.max(Math.round(spanPx * 0.14), Math.round(10 * pxPerMm));
   const maxW = Math.min(Math.round(spanPx * 0.38), Math.round(36 * pxPerMm));
   const idealW = spanPx * 0.25;

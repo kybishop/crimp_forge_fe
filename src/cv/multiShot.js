@@ -106,16 +106,18 @@ export function combineShotMetrics(shots, preferredHand = null) {
   const reliablePool = validShots.filter((s) => !s.qualityReport?.unreliable);
   let rCnt = 0;
   let lCnt = 0;
-  if (reliablePool.length > 0) {
-    for (const s of reliablePool) {
-      if (s.hand === 'left') lCnt++;
-      else rCnt++;
-    }
-    consensusHand =
-      preferredHand ||
-      (rCnt === lCnt ? reliablePool[0].hand || 'right' : rCnt > lCnt ? 'right' : 'left');
+  for (const s of reliablePool) {
+    if (s.hand === 'left') lCnt++;
+    else rCnt++;
   }
   const isBilateral = rCnt > 0 && lCnt > 0;
+  if (reliablePool.length > 0) {
+    consensusHand = isBilateral
+      ? preferredHand || (rCnt === lCnt ? reliablePool[0].hand || 'right' : rCnt > lCnt ? 'right' : 'left')
+      : rCnt > 0
+        ? 'right'
+        : 'left';
+  }
 
   const statuses = validShots.map((s, idx) => {
     const isUnreliable = Boolean(s.qualityReport?.unreliable);
@@ -214,19 +216,27 @@ export function combineShotMetrics(shots, preferredHand = null) {
     };
   }
 
-  // Outlier detection & gentle Huber downweighting when >= 3 hand-matched shots exist
-  if (matched.length >= 3) {
+  // Outlier detection & gentle Huber downweighting:
+  // Run per hand group when bilateral so genuine Left vs. Right asymmetry never causes false outliers
+  const applyGroupOutliers = (group) => {
+    if (group.length < 3) return;
     const medians = {};
     for (const fId of NON_MID_IDS) {
-      medians[fId] = median(matched.map((st) => st.shot.metrics.offsetsFromMiddleMm[fId]));
+      medians[fId] = median(group.map((st) => st.shot.metrics.offsetsFromMiddleMm[fId]));
     }
-
-    for (const st of matched) {
+    const devs = group.map((st) => {
       let maxDev = 0;
       for (const fId of NON_MID_IDS) {
         const dev = Math.abs(st.shot.metrics.offsetsFromMiddleMm[fId] - medians[fId]);
         if (dev > maxDev) maxDev = dev;
       }
+      return maxDev;
+    });
+    // Never flag every shot in a group as an outlier if all exceed threshold
+    if (!devs.some((d) => d <= OUTLIER_THRESHOLD_MM)) return;
+
+    group.forEach((st, i) => {
+      const maxDev = devs[i];
       st.outlierDiffMm = Number(maxDev.toFixed(1));
       if (maxDev > OUTLIER_THRESHOLD_MM) {
         st.isOutlier = true;
@@ -234,7 +244,14 @@ export function combineShotMetrics(shots, preferredHand = null) {
         const atten = Math.max(0.08, (OUTLIER_THRESHOLD_MM / maxDev) ** 2);
         st.weight *= atten;
       }
-    }
+    });
+  };
+
+  if (isBilateral) {
+    applyGroupOutliers(matched.filter((st) => (st.shot.hand || 'right') === 'right'));
+    applyGroupOutliers(matched.filter((st) => st.shot.hand === 'left'));
+  } else {
+    applyGroupOutliers(matched);
   }
 
   // Normalize weights across matched shots

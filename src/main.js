@@ -203,7 +203,7 @@ function bindControls() {
     });
   });
 
-  // File upload + drag & drop (supports 1–5 photos)
+  // File select + drag & drop (supports 1–6 photos)
   const triggerFilePicker = () => {
     if (state.shots.length >= MAX_SHOTS && !(state.shots.length === 1 && state.shots[0].isDemo)) {
       showToast(`Maximum of ${MAX_SHOTS} photos reached. Remove a shot to add another.`);
@@ -895,6 +895,7 @@ function renderShotTray() {
     })
     .join('');
 
+  const trayHadFocus = dom.shotTrayList.contains(document.activeElement);
   const isDemoOnly = state.shots.length === 1 && state.shots[0].isDemo;
   const canAddMore = state.shots.length < MAX_SHOTS && !isDemoOnly;
   const addLabel =
@@ -902,7 +903,7 @@ function renderShotTray() {
       ? `+ Add Photo (${state.shots.length}/${RECOMMENDED_SHOTS})`
       : '+ Add Another';
   const addCardHtml = canAddMore
-    ? `<button type="button" class="shot-card shot-card--add" id="tray-add-btn">${addLabel}</button>`
+    ? `<div role="listitem"><button type="button" class="shot-card shot-card--add" id="tray-add-btn">${addLabel}</button></div>`
     : '';
 
   dom.shotTrayList.innerHTML = cardsHtml + addCardHtml;
@@ -932,6 +933,10 @@ function renderShotTray() {
   const trayAddBtn = document.getElementById('tray-add-btn');
   if (trayAddBtn) {
     trayAddBtn.addEventListener('click', () => dom.fileInput.click());
+  }
+
+  if (trayHadFocus && state.activeShotId) {
+    dom.shotTrayList.querySelector(`[data-shot-id="${state.activeShotId}"]`)?.focus();
   }
 
   // Nudge bar copy

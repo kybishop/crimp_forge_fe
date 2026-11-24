@@ -135,6 +135,11 @@ export function renderEdgePreviewSvg(container, metrics, hand = 'right') {
     })
     .join('');
 
+  const handLabel = metrics.multiShot?.isBilateral
+    ? `Left & Right Avg · ${hand === 'left' ? 'Left' : 'Right'} Layout`
+    : `${hand === 'left' ? 'Left' : 'Right'} Hand`;
+  const spanCaption = `Total 4-Finger Span: ${fmt(metrics.totalSpanMm)} (${handLabel})`;
+
   container.innerHTML = `
     <svg
       viewBox="0 0 ${svgW.toFixed(1)} ${svgH.toFixed(1)}"
@@ -189,10 +194,10 @@ export function renderEdgePreviewSvg(container, metrics, hand = 'right') {
         y="${(blockBotY + 21).toFixed(1)}"
         text-anchor="middle"
         fill="#e2e8f0"
-        font-size="${Math.min(4.2, (svgW - 8) / (`Total 4-Finger Span: ${fmt(metrics.totalSpanMm)} (${hand === 'left' ? 'Left' : 'Right'} Hand)`.length * 0.62)).toFixed(2)}"
+        font-size="${Math.min(4.2, (svgW - 8) / (spanCaption.length * 0.62)).toFixed(2)}"
         font-weight="600"
         font-family="ui-monospace, SFMono-Regular, monospace"
-      >Total 4-Finger Span: ${fmt(metrics.totalSpanMm)} (${hand === 'left' ? 'Left' : 'Right'} Hand)</text>
+      >${spanCaption}</text>
     </svg>
   `;
 }

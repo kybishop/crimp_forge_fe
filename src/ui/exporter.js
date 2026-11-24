@@ -339,7 +339,9 @@ export function downloadSpecCardPng(metrics, hand = 'right') {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `measuremycrimp-${hand}-spec.png`;
+      a.download = ms?.isBilateral
+        ? `measuremycrimp-bilateral-${hand}-spec.png`
+        : `measuremycrimp-${hand}-spec.png`;
       document.body.appendChild(a);
       a.click();
       a.remove();

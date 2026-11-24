@@ -1248,7 +1248,9 @@ body {
 
 .camera-dialog {
   width: 100%;
-  max-width: 640px;
+  min-width: min(320px, calc(100vw - 28px));
+  max-width: min(640px, calc((100vh - 110px) * 4 / 3));
+  max-width: min(640px, calc((100dvh - 110px) * 4 / 3));
   max-height: calc(100vh - 28px);
   max-height: calc(100dvh - 28px);
   background: var(--surface);
@@ -1312,6 +1314,7 @@ body {
 
 .guide-card-box {
   width: 56%;
+  max-height: 46%;
   aspect-ratio: 85.6 / 53.98;
   border: 2px dashed var(--cyan);
   border-radius: 10px;
@@ -1319,6 +1322,8 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
+  text-align: center;
+  padding: 4px 8px;
   color: #e0f2fe;
   font-size: 0.78rem;
   font-weight: 700;
@@ -1328,15 +1333,33 @@ body {
 .guide-hand-zone {
   width: 56%;
   height: 30%;
+  min-height: 36px;
   border: 1.5px dashed rgba(34, 197, 94, 0.75);
   border-radius: 26px 26px 8px 8px;
   display: flex;
   align-items: center;
   justify-content: center;
+  text-align: center;
+  padding: 4px 8px;
   color: #dcfce7;
   font-size: 0.75rem;
   font-weight: 600;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+}
+
+@media (max-height: 500px) {
+  .camera-dialog__head,
+  .camera-dialog__foot {
+    padding: 8px 12px;
+  }
+  .camera-guides {
+    padding: 8px 10px 30px;
+    gap: 6px;
+  }
+  .guide-card-box,
+  .guide-hand-zone {
+    font-size: 0.68rem;
+  }
 }
 
 .level-pill {
