@@ -267,6 +267,54 @@ export function renderSampleDemoCanvas(width = 1200, height = 1440) {
     ctx.fillRect(mcp.x - 36, mcp.y - 36, 72, 72);
   }
 
+  // Subtle thumb cylindrical shading (softly blurred so it blends seamlessly into the palm)
+  const first = fingerSpecs[0];
+  ctx.save();
+  ctx.filter = 'blur(5px)';
+  const thSh0 = mmToPx(first.x0 - 28, first.topY + 62);
+  const thSh1 = mmToPx(first.x0 - 16, first.topY + 49);
+  const thGrad = ctx.createLinearGradient(thSh0.x, thSh0.y, thSh1.x, thSh1.y);
+  thGrad.addColorStop(0, 'rgba(92, 46, 30, 0.18)');
+  thGrad.addColorStop(0.5, 'rgba(255, 232, 215, 0.14)');
+  thGrad.addColorStop(1, 'rgba(92, 46, 30, 0.14)');
+  ctx.fillStyle = thGrad;
+  ctx.beginPath();
+  const thA = mmToPx(first.x0 - 9, first.topY + 82);
+  const thB = mmToPx(first.x0 - 38, first.topY + 56);
+  const thC = mmToPx(first.x0 - 28, first.topY + 42);
+  const thD = mmToPx(first.x0 - 8, first.topY + 62);
+  ctx.moveTo(thA.x, thA.y);
+  ctx.lineTo(thB.x, thB.y);
+  ctx.lineTo(thC.x, thC.y);
+  ctx.lineTo(thD.x, thD.y);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // Subtle oval thumbnail angled along the thumb tip
+  const nailC = mmToPx(first.x0 - 31, first.topY + 50.5);
+  ctx.save();
+  ctx.translate(nailC.x, nailC.y);
+  ctx.rotate((-38 * Math.PI) / 180);
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 14, 21, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(246, 214, 198, 0.55)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(130, 76, 56, 0.25)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.restore();
+
+  // Subtle thumb web crease
+  const web0 = mmToPx(first.x0 - 3, first.topY + 58);
+  const web1 = mmToPx(first.x0 - 11, first.topY + 67);
+  ctx.beginPath();
+  ctx.moveTo(web0.x, web0.y);
+  ctx.quadraticCurveTo(web0.x - 14, web0.y + 8, web1.x, web1.y);
+  ctx.strokeStyle = 'rgba(105, 58, 40, 0.22)';
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+
   ctx.restore();
 
   return {
@@ -289,18 +337,31 @@ function drawHandShape(ctx, mmToPx, fingerSpecs, dxPx, dyPx) {
   const wristL = mmToPx(first.x0 + 6, wristBottomY);
   ctx.moveTo(wristL.x + dxPx, wristL.y + dyPx);
 
-  const palmLowL = mmToPx(first.x0 - 8, first.topY + 95);
+  const palmLowL = mmToPx(first.x0 - 5, first.topY + 102);
   ctx.lineTo(palmLowL.x + dxPx, palmLowL.y + dyPx);
 
-  // Relaxed rounded thumb extending naturally to the lower-left
-  const thumbOut = mmToPx(first.x0 - 20, first.topY + 76);
-  const thumbTipBot = mmToPx(first.x0 - 33, first.topY + 56);
-  const thumbTipTop = mmToPx(first.x0 - 30, first.topY + 44);
-  const thumbBridge = mmToPx(first.x0 - 15, first.topY + 42);
-  const thumbWeb = mmToPx(first.x0 - 1.5, first.topY + 46);
-  ctx.quadraticCurveTo(thumbOut.x + dxPx, thumbOut.y + dyPx, thumbTipBot.x + dxPx, thumbTipBot.y + dyPx);
-  ctx.quadraticCurveTo(thumbTipTop.x + dxPx, thumbTipTop.y + dyPx, thumbBridge.x + dxPx, thumbBridge.y + dyPx);
-  ctx.quadraticCurveTo(thumbWeb.x + dxPx, thumbWeb.y + dyPx, mmToPx(first.x0, first.topY + 26).x + dxPx, mmToPx(first.x0, first.topY + 26).y + dyPx);
+  // Anatomical relaxed thumb angled up-left (~40 deg) with rounded tip and natural web curve
+  const thBaseOut = mmToPx(first.x0 - 18, first.topY + 86);
+  const thShaftOut = mmToPx(first.x0 - 34, first.topY + 66);
+  const thTipOut = mmToPx(first.x0 - 41, first.topY + 56);
+  const thTipApex = mmToPx(first.x0 - 37, first.topY + 46);
+  const thTipIn = mmToPx(first.x0 - 28, first.topY + 44);
+  const thShaftIn = mmToPx(first.x0 - 16, first.topY + 53);
+  const thWeb = mmToPx(first.x0 - 5, first.topY + 58);
+  const idxSideLow = mmToPx(first.x0 - 1, first.topY + 40);
+  const idxSideMid = mmToPx(first.x0, first.topY + 24);
+
+  ctx.quadraticCurveTo(thBaseOut.x + dxPx, thBaseOut.y + dyPx, thShaftOut.x + dxPx, thShaftOut.y + dyPx);
+  ctx.bezierCurveTo(
+    thTipOut.x + dxPx,
+    thTipOut.y + dyPx,
+    thTipApex.x + dxPx,
+    thTipApex.y + dyPx,
+    thTipIn.x + dxPx,
+    thTipIn.y + dyPx,
+  );
+  ctx.quadraticCurveTo(thShaftIn.x + dxPx, thShaftIn.y + dyPx, thWeb.x + dxPx, thWeb.y + dyPx);
+  ctx.quadraticCurveTo(idxSideLow.x + dxPx, idxSideLow.y + dyPx, idxSideMid.x + dxPx, idxSideMid.y + dyPx);
 
   // Trace the 4 finger arches across the top
   for (let i = 0; i < fingerSpecs.length; i++) {
