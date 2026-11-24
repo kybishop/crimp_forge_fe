@@ -56,7 +56,7 @@ export class CameraModal {
       });
       this.el.video.srcObject = this.stream;
       await this.el.video.play();
-      this.el.statusText.textContent = 'Hold phone ~45 cm directly overhead. Frame card or ruler inside cyan box.';
+      this.el.statusText.textContent = 'Hold phone ~1 ft 6 in directly overhead. Frame card or ruler inside cyan box.';
       this._startLiveQualityLoop();
     } catch (err) {
       this.el.statusText.textContent = `Camera permission denied or unavailable (${err.name}). Use Upload Photos instead.`;
