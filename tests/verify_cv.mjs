@@ -10,7 +10,6 @@ import {
   orderQuadCorners,
   projectPoint,
 } from '../src/cv/homography.js';
-import { detectCardQuad } from '../src/cv/cardDetector.js';
 import { detectCalibrationAuto } from '../src/cv/autoDetector.js';
 import { computeFingerMetrics, detectFingers } from '../src/cv/fingerDetector.js';
 import { evaluateLiveCameraFrame, evaluatePhotoQuality } from '../src/cv/qualityScore.js';
@@ -313,7 +312,7 @@ function assertClose(actual, expected, tol, label) {
 
   // Verify live camera frame analyzer distinguishes dark/blurry vs sharp/well-lit frame
   const darkBuf = new Uint8ClampedArray(160 * 120 * 4).fill(20);
-  const liveDark = evaluateLiveCameraFrame(darkBuf, 160, 120, 'card', 14);
+  const liveDark = evaluateLiveCameraFrame(darkBuf, 160, 120, 14);
   assert(liveDark.status === 'poor', `Live camera flags dark+tilted+blurry frame as poor (got ${liveDark.status})`);
 }
 

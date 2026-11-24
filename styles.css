@@ -139,20 +139,6 @@ body {
   font-size: 0.98rem;
 }
 
-.mode-bar {
-  margin-top: 20px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-
-.mode-bar__label {
-  font-size: 0.85rem;
-  color: var(--text-muted);
-  font-weight: 600;
-}
-
 /* Segmented Toggle Buttons */
 .seg-group {
   display: inline-flex;
@@ -1187,17 +1173,6 @@ body {
   justify-content: center;
   color: #e0f2fe;
   font-size: 0.78rem;
-  font-weight: 700;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
-}
-
-.guide-ruler-line {
-  width: 78%;
-  border-bottom: 2.5px dashed var(--cyan);
-  padding-bottom: 6px;
-  text-align: center;
-  color: #e0f2fe;
-  font-size: 0.8rem;
   font-weight: 700;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
 }

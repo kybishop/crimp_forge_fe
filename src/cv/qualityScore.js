@@ -268,7 +268,7 @@ export function evaluatePhotoQuality({
  * Runs periodically on a downscaled (e.g. 320x240) preview frame to coach the user
  * on focus, lighting/glare, framing contrast, and phone level before snapping.
  */
-export function evaluateLiveCameraFrame(rgba, w, h, mode = 'card', tiltDeg = null) {
+export function evaluateLiveCameraFrame(rgba, w, h, tiltDeg = null) {
   const n = w * h;
   const gray = new Float32Array(n);
   for (let i = 0; i < n; i++) {
@@ -378,15 +378,12 @@ export function evaluateLiveCameraFrame(rgba, w, h, mode = 'card', tiltDeg = nul
   const refEdgeDensity = refEdges / Math.max(1, refCnt);
 
   let frameStatus = 'ok';
-  let frameLabel = mode === 'ruler' ? 'Ruler ✓' : 'Card ✓';
+  let frameLabel = 'Reference ✓';
   let frameTip = null;
   if (refContrast < 14 && refEdgeDensity < 0.08) {
     frameStatus = 'warn';
     frameLabel = 'Low Contrast';
-    frameTip =
-      mode === 'ruler'
-        ? 'Align ruler inside cyan guide on a contrasting surface.'
-        : 'Place a contrasting card inside the cyan guide box.';
+    frameTip = 'Place a contrasting card or ruler inside the cyan guide box.';
   }
 
   // 3. Phone Level (Gyroscope)

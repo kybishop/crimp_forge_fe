@@ -25,7 +25,7 @@
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f1318'/%3E%3Crect x='4' y='13' width='5.2' height='15' rx='1.5' fill='%2338bdf8'/%3E%3Crect x='10.4' y='7' width='5.2' height='21' rx='1.5' fill='%2322c55e'/%3E%3Crect x='16.8' y='10' width='5.2' height='18' rx='1.5' fill='%23f59e0b'/%3E%3Crect x='23.2' y='17' width='4.8' height='11' rx='1.5' fill='%23f43f5e'/%3E%3C/svg%3E"
     />
 
-    <link rel="stylesheet" href="./styles.css?v=2" />
+    <link rel="stylesheet" href="./styles.css?v=3" />
 
     <!-- Structured Data for Search Engines -->
     <script type="application/ld+json">
@@ -84,18 +84,6 @@
             fingers and snap a top-down photo. We automatically un-warp perspective and calculate exact millimeter
             offsets &amp; widths.
           </p>
-        </div>
-
-        <!-- Calibration Mode Switch -->
-        <div class="mode-bar">
-          <span class="mode-bar__label">Calibration reference:</span>
-          <div class="seg-group" role="group" aria-label="Calibration reference mode">
-            <button type="button" class="seg-btn seg-btn--active" data-mode="auto">
-              Auto-Detect (Card or Ruler)
-            </button>
-            <button type="button" class="seg-btn" data-mode="card">Card / ID</button>
-            <button type="button" class="seg-btn" data-mode="ruler">Ruler</button>
-          </div>
         </div>
 
         <!-- Upload / Camera Drop Zone -->
@@ -199,7 +187,7 @@
               <span id="ruler-unit-label">mm</span>
             </div>
 
-            <button id="redetect-card-btn" type="button" class="btn btn--secondary btn--sm">Auto-Detect Card</button>
+            <button id="redetect-card-btn" type="button" class="btn btn--secondary btn--sm">Re-run Auto-Detect</button>
             <button id="redetect-fingers-btn" type="button" class="btn btn--secondary btn--sm">Re-detect Fingers</button>
           </div>
         </div>
@@ -364,11 +352,8 @@
         <div class="camera-viewport">
           <video id="camera-video" playsinline autoplay muted></video>
           <div class="camera-guides" aria-hidden="true">
-            <div id="guide-card" class="guide-card-box">
-              <span>Place Card Here (85.6 × 54 mm)</span>
-            </div>
-            <div id="guide-ruler" class="guide-ruler-line" hidden>
-              <span>Align Ruler Edge Along Line</span>
+            <div class="guide-card-box">
+              <span>Place Card or Ruler Here</span>
             </div>
             <div class="guide-hand-zone">
               <span>Half-crimp below edge · keep back of hand level</span>
@@ -386,6 +371,6 @@
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <script type="module" src="./src/main.js?v=2"></script>
+    <script type="module" src="./src/main.js?v=3"></script>
   </body>
 </html>

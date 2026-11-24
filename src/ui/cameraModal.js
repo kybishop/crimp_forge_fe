@@ -15,7 +15,6 @@ export class CameraModal {
     this.stream = null;
     this.orientationHandler = null;
     this.qualityTimer = null;
-    this.currentMode = 'card';
     this.currentTiltDeg = null;
 
     // Tiny reusable offscreen canvas for <6 ms live frame evaluation
@@ -31,13 +30,10 @@ export class CameraModal {
     });
   }
 
-  async open(mode = 'card') {
-    this.currentMode = mode;
+  async open() {
     this.currentTiltDeg = null;
     this.el.modal.hidden = false;
     this.el.statusText.textContent = 'Starting camera…';
-    this.el.guideCard.hidden = mode !== 'card';
-    this.el.guideRuler.hidden = mode !== 'ruler';
     this.el.snapBtn.classList.remove('btn--ready');
     if (this.el.hudBadges) this.el.hudBadges.innerHTML = '';
 
@@ -45,7 +41,7 @@ export class CameraModal {
     this._startLevelSensor();
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      this.el.statusText.textContent = 'Live camera unavailable in this browser — use Upload Photo instead.';
+      this.el.statusText.textContent = 'Live camera unavailable in this browser — use Upload Photos instead.';
       return;
     }
 
@@ -60,13 +56,10 @@ export class CameraModal {
       });
       this.el.video.srcObject = this.stream;
       await this.el.video.play();
-      this.el.statusText.textContent =
-        mode === 'card'
-          ? 'Hold phone ~45 cm directly overhead. Align card inside cyan frame.'
-          : 'Hold phone ~45 cm directly overhead. Align ruler along cyan line.';
+      this.el.statusText.textContent = 'Hold phone ~45 cm directly overhead. Frame card or ruler inside cyan box.';
       this._startLiveQualityLoop();
     } catch (err) {
-      this.el.statusText.textContent = `Camera permission denied or unavailable (${err.name}). Use Upload Photo instead.`;
+      this.el.statusText.textContent = `Camera permission denied or unavailable (${err.name}). Use Upload Photos instead.`;
     }
   }
 
@@ -110,7 +103,7 @@ export class CameraModal {
       this.probeCtx.drawImage(video, 0, 0, pw, ph);
       const rgba = this.probeCtx.getImageData(0, 0, pw, ph).data;
 
-      const report = evaluateLiveCameraFrame(rgba, pw, ph, this.currentMode, this.currentTiltDeg);
+      const report = evaluateLiveCameraFrame(rgba, pw, ph, this.currentTiltDeg);
       this._renderLiveHud(report);
     };
 
