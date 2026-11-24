@@ -17,10 +17,11 @@ export function renderEdgePreviewSvg(container, metrics, hand = 'right', unit = 
     12,
     ...order.map((id) => Math.max(0, -offsets[id])),
   );
+  const maxStepUp = Math.max(0, ...order.map((id) => Math.max(0, offsets[id])));
 
   // SVG coordinate system in mm with clean padding
   const padX = 14;
-  const padTop = 26;
+  const padTop = 26 + maxStepUp;
   const padBot = 30;
   const blockDepth = 20; // Standard 20 mm edge depth
   const svgW = totalW + padX * 2;
@@ -57,6 +58,17 @@ export function renderEdgePreviewSvg(container, metrics, hand = 'right', unit = 
   const fingerElements = segments
     .map((s) => {
       const cx = s.x + s.w * 0.5;
+      const offStr = fmt(s.off, true);
+      const widStr = fmt(s.w);
+
+      // Fit label sizes cleanly inside each finger column so narrow Pinky bars never overflow
+      const offFont = Math.max(2.6, Math.min(3.7, (s.w - 2.0) / Math.max(1, offStr.length * 0.62)));
+      const pillW = Math.min(s.w - 0.8, offStr.length * offFont * 0.62 + 2.2);
+      const pillH = offFont + 2.2;
+      const pillY = s.topY - pillH - 2.0;
+      const labelFont = Math.max(2.8, Math.min(4.2, (s.w - 2.2) / Math.max(1, s.meta.label.length * 0.58)));
+      const widFont = Math.max(2.7, Math.min(3.7, (s.w - 1.4) / Math.max(1, widStr.length * 0.62)));
+
       return `
         <g>
           <rect
@@ -86,21 +98,30 @@ export function renderEdgePreviewSvg(container, metrics, hand = 'right', unit = 
             stroke-width="0.6"
             stroke-dasharray="1.4 1.2"
           />
+          <rect
+            x="${(cx - pillW * 0.5).toFixed(2)}"
+            y="${pillY.toFixed(2)}"
+            width="${pillW.toFixed(2)}"
+            height="${pillH.toFixed(2)}"
+            rx="1.2"
+            fill="#0f1318"
+            fill-opacity="0.92"
+          />
           <text
             x="${cx.toFixed(2)}"
-            y="${(s.topY - 3.2).toFixed(2)}"
+            y="${(pillY + pillH * 0.5 + offFont * 0.34).toFixed(2)}"
             text-anchor="middle"
             fill="${s.meta.color}"
-            font-size="4.4"
+            font-size="${offFont.toFixed(2)}"
             font-weight="700"
             font-family="ui-monospace, SFMono-Regular, monospace"
-          >${fmt(s.off, true)}</text>
+          >${offStr}</text>
           <text
             x="${cx.toFixed(2)}"
             y="${(blockBotY - 5.5).toFixed(2)}"
             text-anchor="middle"
             fill="#f4f2ee"
-            font-size="4.4"
+            font-size="${labelFont.toFixed(2)}"
             font-weight="700"
             font-family="system-ui, -apple-system, sans-serif"
           >${s.meta.label}</text>
@@ -109,9 +130,9 @@ export function renderEdgePreviewSvg(container, metrics, hand = 'right', unit = 
             y="${(blockBotY + 6.5).toFixed(2)}"
             text-anchor="middle"
             fill="#94a3b8"
-            font-size="3.9"
+            font-size="${widFont.toFixed(2)}"
             font-family="ui-monospace, SFMono-Regular, monospace"
-          >${fmt(s.w)}</text>
+          >${widStr}</text>
         </g>
       `;
     })
@@ -171,7 +192,7 @@ export function renderEdgePreviewSvg(container, metrics, hand = 'right', unit = 
         y="${(blockBotY + 21).toFixed(1)}"
         text-anchor="middle"
         fill="#e2e8f0"
-        font-size="4.3"
+        font-size="${Math.min(4.2, (svgW - 8) / (`Total 4-Finger Span: ${fmt(metrics.totalSpanMm)} (${hand === 'left' ? 'Left' : 'Right'} Hand)`.length * 0.62)).toFixed(2)}"
         font-weight="600"
         font-family="ui-monospace, SFMono-Regular, monospace"
       >Total 4-Finger Span: ${fmt(metrics.totalSpanMm)} (${hand === 'left' ? 'Left' : 'Right'} Hand)</text>
