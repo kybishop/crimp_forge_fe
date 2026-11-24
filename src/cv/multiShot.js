@@ -165,7 +165,7 @@ export function combineShotMetrics(shots, preferredHand = null) {
         hasUnreliableShots: true,
         topTip:
           s0.qualityReport?.topTip ||
-          'None of the uploaded photos could be reliably detected. Retake or drag handles manually.',
+          'None of the selected photos could be reliably detected. Retake or drag handles manually.',
         shotStatuses: statuses.map(({ shot, ...rest }) => rest),
       },
     };

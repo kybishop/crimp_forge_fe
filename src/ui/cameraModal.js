@@ -72,7 +72,7 @@ export class CameraModal {
     this.el.closeBtn?.focus();
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      this.el.statusText.textContent = 'Live camera unavailable in this browser. Use Upload Photos instead.';
+      this.el.statusText.textContent = 'Live camera unavailable in this browser. Use Select Photos instead.';
       return;
     }
 
@@ -117,7 +117,7 @@ export class CameraModal {
       }
       if (sessionId !== this._sessionId) return;
       this.el.snapBtn.disabled = true;
-      this.el.statusText.textContent = `Camera permission denied or unavailable (${err.name}). Use Upload Photos instead.`;
+      this.el.statusText.textContent = `Camera permission denied or unavailable (${err.name}). Use Select Photos instead.`;
     }
   }
 

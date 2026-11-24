@@ -978,7 +978,7 @@ function renderShotTray() {
   const bilateralLabel = ms?.isBilateral ? ' Left & Right' : '';
   let nudgeMsg;
   if (isDemoOnly) {
-    nudgeMsg = 'Upload 1–6 real photos of your hand (or both hands) to measure your exact offsets.';
+    nudgeMsg = 'Select 1–6 real photos of your hand (or both hands) to measure your exact offsets.';
   } else if (ms?.unreliable) {
     nudgeMsg = 'Could not reliably detect a card/ruler and 4 fingers. Retake following Steps 1–3, or drag the handles manually.';
   } else if (ms?.hasUnreliableShots) {
