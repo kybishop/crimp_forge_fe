@@ -214,7 +214,12 @@ export function detectFingers(srcRgba, srcW, srcH, calibration, options = {}) {
   // Estimate angle of the 3 dark inter-finger creases relative to vertical (detects hand rotation vs card/ruler!)
   const handCreaseAngleDeg = estimateFingerCreaseAngle(L, outW, outH, yTopPx, valleys, pxPerMm);
 
-  const metrics = computeFingerMetrics(fingers, calibration, fingerHeightMm, baselineAngleDeg);
+  const metrics = computeFingerMetrics(
+    fingers,
+    calibration,
+    fingerHeightMm,
+    baselineAngleDeg,
+  );
 
   return {
     detected: true,
@@ -280,10 +285,14 @@ function estimateFingerCreaseAngle(L, w, h, yTop, valleys, pxPerMm) {
 /**
  * Computes exact metric measurements (vertical offsets relative to middle finger,
  * individual finger widths, center-to-center spacing, total 4-finger span)
- * from the 4 finger markers (supports live updates as the user drags any handle
- * or trims the baseline angle if their hand wasn't perfectly square to the card/ruler).
+ * from the 4 finger markers, applying uniform pinhole parallax compensation.
  */
-export function computeFingerMetrics(fingers, calibration, fingerHeightMm = 16, baselineAngleDeg = 0) {
+export function computeFingerMetrics(
+  fingers,
+  calibration,
+  fingerHeightMm = 16,
+  baselineAngleDeg = 0,
+) {
   const ids = ['index', 'middle', 'ring', 'pinky'];
   const projected = {};
 
@@ -340,21 +349,24 @@ export function computeFingerMetrics(fingers, calibration, fingerHeightMm = 16, 
 
   // Reference Y = middle finger (standard climbing ergonomic edge convention: middle = 0.0 mm)
   const middleY = projected.middle.peak.y;
-  const highestY = Math.min(
-    projected.index.peak.y,
-    projected.middle.peak.y,
-    projected.ring.peak.y,
-    projected.pinky.peak.y,
-  );
 
   const offsetsFromMiddleMm = {};
-  const offsetsFromLongestMm = {};
   const widthsMm = {};
   for (const id of ids) {
     // Negative means shorter / stepped back relative to middle finger
     offsetsFromMiddleMm[id] = -(projected[id].peak.y - middleY);
-    offsetsFromLongestMm[id] = -(projected[id].peak.y - highestY);
     widthsMm[id] = projected[id].widthMm;
+  }
+
+  const maxOffset = Math.max(
+    offsetsFromMiddleMm.index,
+    offsetsFromMiddleMm.middle,
+    offsetsFromMiddleMm.ring,
+    offsetsFromMiddleMm.pinky,
+  );
+  const offsetsFromLongestMm = {};
+  for (const id of ids) {
+    offsetsFromLongestMm[id] = offsetsFromMiddleMm[id] - maxOffset;
   }
 
   const centerSpacingMm = {

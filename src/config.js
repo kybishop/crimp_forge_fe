@@ -30,7 +30,7 @@ export const PARALLAX_PRESETS = {
     id: 'half-crimp',
     label: 'Half-Crimp (Curled)',
     heightMm: 16,
-    description: 'Fingers bent ~90° with pads resting on the table (standard edge pose).',
+    description: 'Fingers curled ~90° with the back of your hand kept flat & level (shorter fingers may hover slightly).',
   },
   'full-crimp': {
     id: 'full-crimp',

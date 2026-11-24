@@ -134,8 +134,8 @@
           <div class="tip-card">
             <span class="tip-card__num">2</span>
             <div>
-              <strong>Leave a ~1 cm gap below the edge</strong>
-              <p>Rest your 4 fingers in your natural half-crimp ~1 cm below the card or ruler's bottom edge for the cleanest auto-detection.</p>
+              <strong>Hold a level half-crimp ~1 cm below the edge</strong>
+              <p>Curl into your natural half-crimp ~1 cm below the card or ruler while keeping the back of your hand flat and level—let shorter fingers hover naturally instead of rolling your wrist or straightening your pinky to touch the table.</p>
             </div>
           </div>
           <div class="tip-card">
@@ -210,17 +210,18 @@
           <span class="baseline-bar__hint">Use if your hand wasn't square to the card/ruler</span>
         </div>
 
-        <!-- Collapsible Parallax / Accuracy Controls -->
+        <!-- Collapsible Parallax Compensation Controls -->
         <details class="parallax-drawer">
           <summary>
-            <span>Parallax &amp; Depth Compensation</span>
+            <span>Parallax Compensation (3D Finger Height)</span>
             <span id="parallax-readout" class="parallax-readout">Est. camera height: -- cm</span>
           </summary>
           <div class="parallax-body">
             <p>
-              Because curled knuckles sit ~15–20 mm closer to the camera than a flat card on the table, perspective
-              slightly magnifies finger dimensions. We estimate camera distance from your card size &amp; lens EXIF to
-              correct this automatically.
+              Curled knuckles sit closer to the camera than a flat card or ruler on the table, making fingers appear
+              slightly larger in close-up shots. Keeping the back of your hand flat and level places all 4 knuckles in
+              one uniform plane, so we estimate camera height from your reference size &amp; EXIF to compensate
+              cleanly.
             </p>
             <div class="parallax-controls">
               <label class="field">
@@ -234,7 +235,7 @@
               </label>
 
               <label class="field field--slider">
-                <span>Finger Top Height (Δz): <strong id="parallax-val">16 mm</strong></span>
+                <span>Finger Height Above Table (Δz): <strong id="parallax-val">16 mm</strong></span>
                 <input id="parallax-slider" type="range" min="0" max="30" step="1" value="16" />
               </label>
             </div>
@@ -360,7 +361,7 @@
               <span>Align Ruler Edge Along Line</span>
             </div>
             <div class="guide-hand-zone">
-              <span>Curl 4 fingers directly below edge</span>
+              <span>Half-crimp below edge · keep back of hand level</span>
             </div>
           </div>
           <div id="camera-hud-badges" class="camera-hud-badges" aria-live="polite"></div>

@@ -12,7 +12,7 @@ import {
 } from '../src/cv/homography.js';
 import { detectCardQuad } from '../src/cv/cardDetector.js';
 import { detectCalibrationAuto } from '../src/cv/autoDetector.js';
-import { detectFingers } from '../src/cv/fingerDetector.js';
+import { computeFingerMetrics, detectFingers } from '../src/cv/fingerDetector.js';
 import { evaluateLiveCameraFrame, evaluatePhotoQuality } from '../src/cv/qualityScore.js';
 import { formatOpenScad, formatSpecJson, formatSpecText } from '../src/ui/exporter.js';
 
@@ -370,6 +370,77 @@ function assertClose(actual, expected, tol, label) {
     maxErr = Math.max(maxErr, dist(autoRes.card.corners[i], trueCard[i]));
   }
   assert(maxErr <= 3.5, `Glared card corners accurate <= 3.5 px (got ${maxErr.toFixed(2)} px)`);
+}
+
+// ---------------------------------------------------------------------------
+// 5. Uniform Parallax Compensation & Framing-Position Invariance Tests
+// ---------------------------------------------------------------------------
+{
+  // Build clean 10 px/mm calibration where camera sits at h = 250 mm
+  const calib = buildRulerCalibration({ x: 100, y: 200 }, { x: 1100, y: 200 }, 100, 1200, 900, 26);
+  calib.cameraHeightMm = 250;
+  calib.principalMm = { x: 50, y: 50 };
+
+  // Raw metric peaks: Index=(20, 77), Middle=(40, 70), Ring=(60, 75), Pinky=(80, 90)
+  // Raw offsets vs Middle: I=-7.0, M=0.0, R=-5.0, P=-20.0
+  const mkFinger = (id, mmX, mmY, wMm) => ({
+    id,
+    imgPeak: projectPoint(calib.Hinv, mmX, mmY),
+    imgLeft: projectPoint(calib.Hinv, mmX - wMm / 2, mmY),
+    imgRight: projectPoint(calib.Hinv, mmX + wMm / 2, mmY),
+  });
+  const fingers = {
+    index: mkFinger('index', 20, 77, 18),
+    middle: mkFinger('middle', 40, 70, 20),
+    ring: mkFinger('ring', 60, 75, 18),
+    pinky: mkFinger('pinky', 80, 90, 15),
+  };
+
+  // 5a. Flat hand (fingerHeightMm = 0) -> zero parallax
+  const mFlat = computeFingerMetrics(fingers, calib, 0, 0);
+  assertClose(mFlat.offsetsFromMiddleMm.index, -7.0, 1e-4, 'Flat index offset');
+  assertClose(mFlat.offsetsFromMiddleMm.pinky, -20.0, 1e-4, 'Flat pinky offset');
+  assertClose(mFlat.parallaxPct, 0, 1e-6, 'Flat parallaxPct = 0');
+
+  // 5b. Uniform Z = 16 mm at h = 250 mm -> exact (1 - 16/250) scaling on offsets & widths
+  const dz = 16;
+  const k = 1 - dz / 250;
+  const mCurled = computeFingerMetrics(fingers, calib, dz, 0);
+  assertClose(mCurled.offsetsFromMiddleMm.index, -7.0 * k, 1e-5, 'Uniform Z index offset');
+  assertClose(mCurled.offsetsFromMiddleMm.ring, -5.0 * k, 1e-5, 'Uniform Z ring offset');
+  assertClose(mCurled.offsetsFromMiddleMm.pinky, -20.0 * k, 1e-5, 'Uniform Z pinky offset');
+  assertClose(mCurled.widthsMm.middle, 20 * k, 1e-5, 'Uniform Z middle width');
+  assertClose(mCurled.widthsMm.pinky, 15 * k, 1e-5, 'Uniform Z pinky width');
+
+  // 5c. Key geometric property: shifting where the hand sits relative to principalMm
+  // must NOT change relative offsets or widths under uniform Z!
+  const calibShifted = { ...calib, principalMm: { x: 10, y: 120 } };
+  const mShifted = computeFingerMetrics(fingers, calibShifted, dz, 0);
+  for (const id of ['index', 'middle', 'ring', 'pinky']) {
+    assertClose(
+      mShifted.offsetsFromMiddleMm[id],
+      mCurled.offsetsFromMiddleMm[id],
+      1e-5,
+      `Framing-position invariance for ${id} offset`,
+    );
+    assertClose(
+      mShifted.widthsMm[id],
+      mCurled.widthsMm[id],
+      1e-5,
+      `Framing-position invariance for ${id} width`,
+    );
+  }
+
+  // 5d. Exporters report clean uniform parallax metadata
+  const txtOut = formatSpecText(mCurled, 'right', 'mm');
+  const jsonOut = JSON.parse(formatSpecJson(mCurled, 'right'));
+  assert(txtOut.includes('Parallax Z=16 mm'), 'Spec text reports uniform parallax Z');
+  assert(
+    jsonOut.parallaxCalibration.fingerHeightMm === 16 &&
+      jsonOut.parallaxCalibration.estimatedCameraHeightMm === 250 &&
+      !('perFingerZProfile' in jsonOut.parallaxCalibration),
+    'Spec JSON reports clean uniform parallax calibration',
+  );
 }
 
 print(`\nSummary: ${passed} passed, ${failed} failed.`);

@@ -42,7 +42,7 @@ export function formatSpecText(metrics, hand = 'right', unit = 'mm') {
     `  Middle–Ring:  ${formatVal(sp.middleToRing, unit)}`,
     `  Ring–Pinky:   ${formatVal(sp.ringToPinky, unit)}`,
     ``,
-    `Calibration: Est. camera height ${Math.round(metrics.cameraHeightMm / 10)} cm · Parallax Z = ${metrics.fingerHeightMm} mm (${metrics.parallaxPct.toFixed(1)}%)`,
+    `Calibration: Est. camera height ${Math.round(metrics.cameraHeightMm / 10)} cm · Parallax Z=${metrics.fingerHeightMm} mm (${metrics.parallaxPct.toFixed(1)}%)`,
   ].join('\n');
 }
 

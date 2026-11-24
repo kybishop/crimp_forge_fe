@@ -610,8 +610,8 @@ function renderResults() {
 
   // Parallax info readout
   const camCm = Math.round(m.cameraHeightMm / 10);
-  const corrStr = m.fingerHeightMm > 0 ? `${m.parallaxPct.toFixed(1)}% radial scale` : 'off (0 mm)';
-  dom.parallaxReadout.textContent = `Est. camera height: ~${camCm} cm · Correction: ${corrStr}`;
+  const corrStr = m.fingerHeightMm > 0 ? `${m.parallaxPct.toFixed(1)}%` : 'off (0 mm)';
+  dom.parallaxReadout.textContent = `Est. height: ~${camCm} cm · Correction: ${corrStr}`;
 
   // Finger spec cards
   const order = state.hand === 'left' ? ['pinky', 'ring', 'middle', 'index'] : ['index', 'middle', 'ring', 'pinky'];
