@@ -112,7 +112,12 @@ export function evaluatePhotoQuality({
     const skewPct = (skew - 1) * 100;
     // Card homography fixes table-plane tilt completely; only secondary knuckle parallax remains
     tiltErrMm = (skew - 1) * 5.5;
-    if (skew >= 1.18) {
+    if (skew >= 1.24 && !manuallyAdjusted) {
+      tiltStatus = 'bad';
+      tiltValue = `${skewPct.toFixed(0)}% perspective`;
+      tiltTip = 'Extreme perspective tilt: hold the camera flat overhead, or verify the blue corners are on a real card.';
+      unreliableReasons.push(`Extreme perspective distortion (${skewPct.toFixed(0)}%): camera was not overhead or wrong rectangle detected.`);
+    } else if (skew >= 1.18) {
       tiltStatus = 'warn';
       tiltValue = `${skewPct.toFixed(0)}% perspective`;
       tiltTip = 'Steep camera angle: homography un-warps the table, but holding the phone flatter reduces knuckle parallax.';
@@ -214,13 +219,22 @@ export function evaluatePhotoQuality({
   const minW = Math.min(wid.index, wid.middle, wid.ring, wid.pinky);
   const maxW = Math.max(wid.index, wid.middle, wid.ring, wid.pinky);
   const degenerateShape =
-    maxAbsOff < 1.0 ||
-    off.pinky > 4.0 ||
+    maxAbsOff < 1.5 ||
+    off.pinky > 2.0 ||
     off.pinky < -45.0 ||
-    off.index > 15.0 ||
-    off.ring > 15.0 ||
-    minW < 6.0 ||
-    maxW > 36.0;
+    off.index > 4.5 ||
+    off.ring > 4.5 ||
+    minW < 7.0 ||
+    maxW > 34.0;
+
+  // Check that detected fingers actually sit underneath the reference card/ruler (not far off to the side or bottom)
+  const midProj = metrics.projected?.middle;
+  const refW = calibration.refWidthMm || 85.6;
+  const handOutOfZone =
+    Boolean(midProj?.peak) &&
+    (midProj.peak.x < -15 ||
+      midProj.peak.x > refW + 18 ||
+      (Number.isFinite(midProj.distFromRefMm) && (midProj.distFromRefMm < -3 || midProj.distFromRefMm > 60)));
 
   if (!fingerInfo?.detected && !manuallyAdjusted) {
     sanityErrMm = 3.5;
@@ -240,8 +254,14 @@ export function evaluatePhotoQuality({
     sanityErrMm = 3.2;
     sanityStatus = 'bad';
     sanityValue = 'Unusual proportions';
-    sanityTip = 'Detected finger positions do not look like a normal 4-finger hand. Verify markers or retake.';
-    unreliableReasons.push('Detected finger positions do not match a normal 4-finger hand.');
+    sanityTip = 'Detected finger offsets do not look like a normal 4-finger hand. Verify markers or retake.';
+    unreliableReasons.push('Detected finger proportions do not match a normal 4-finger hand.');
+  } else if (handOutOfZone && !manuallyAdjusted) {
+    sanityErrMm = 3.2;
+    sanityStatus = 'bad';
+    sanityValue = 'Not below reference';
+    sanityTip = 'Detected fingers are far away from the card/ruler edge. Verify markers or retake with fingers ~1 cm below the reference.';
+    unreliableReasons.push('Detected fingers are not positioned beneath the card or ruler.');
   } else if (residualHandTilt >= 4.5 && Math.abs(creaseDeg) <= 15) {
     sanityErrMm = Math.min(1.4, Math.sin((residualHandTilt * Math.PI) / 180) * 24);
     sanityStatus = 'warn';

@@ -588,6 +588,49 @@ function assertClose(actual, expected, tol, label) {
   });
   assert(qBad.unreliable && qBad.grade === 'poor', `Non-hand scene flagged unreliable/poor (got unreliable=${qBad.unreliable}, grade=${qBad.grade})`);
   assert(qBad.unreliableReasons.length >= 1, 'Unreliable photo provides explicit reason(s)');
+
+  // Verify extreme perspective skew (>= 24%), anatomically impossible offsets (e.g. Ring = +7.1 mm),
+  // and fingers far off to the side of the card all trigger unreliable=true even when detected=true!
+  const fakeCalibSkew = { mode: 'card', pxPerMmApprox: 5.0, cameraHeightMm: 300, skewRatio: 1.36, refWidthMm: 85.6 };
+  const fakeGoodMetrics = {
+    offsetsFromMiddleMm: { index: -8.0, middle: 0, ring: -5.0, pinky: -20.0 },
+    widthsMm: { index: 19, middle: 20, ring: 19, pinky: 16 },
+    totalSpanMm: 74,
+    fingerHeightMm: 16,
+    projected: { middle: { peak: { x: 42, y: 66 }, distFromRefMm: 12 } },
+  };
+  const qSkew = evaluatePhotoQuality({
+    calibration: fakeCalibSkew,
+    metrics: fakeGoodMetrics,
+    cardInfo: { detected: true, confidence: 0.95, aspectErrorPct: 2, edgeSharpness: 80 },
+    fingerInfo: { detected: true, labContrast: 30, handCreaseAngleDeg: 0 },
+  });
+  assert(qSkew.unreliable && qSkew.grade === 'poor', '36% perspective skew flagged as unreliable/poor');
+
+  const flatCalib = { mode: 'card', pxPerMmApprox: 5.0, cameraHeightMm: 300, skewRatio: 1.04, refWidthMm: 85.6 };
+  const feetMetrics = {
+    ...fakeGoodMetrics,
+    offsetsFromMiddleMm: { index: -0.1, middle: 0, ring: 7.1, pinky: -9.9 },
+  };
+  const qFeet = evaluatePhotoQuality({
+    calibration: flatCalib,
+    metrics: feetMetrics,
+    cardInfo: { detected: true, confidence: 0.95, aspectErrorPct: 2, edgeSharpness: 80 },
+    fingerInfo: { detected: true, labContrast: 30, handCreaseAngleDeg: 0 },
+  });
+  assert(qFeet.unreliable && qFeet.grade === 'poor', 'Impossible Ring +7.1 mm offset flagged as unreliable/poor');
+
+  const offsideMetrics = {
+    ...fakeGoodMetrics,
+    projected: { middle: { peak: { x: 112, y: 120 }, distFromRefMm: 66 } },
+  };
+  const qOffside = evaluatePhotoQuality({
+    calibration: flatCalib,
+    metrics: offsideMetrics,
+    cardInfo: { detected: true, confidence: 0.95, aspectErrorPct: 2, edgeSharpness: 80 },
+    fingerInfo: { detected: true, labContrast: 30, handCreaseAngleDeg: 0 },
+  });
+  assert(qOffside.unreliable && qOffside.grade === 'poor', 'Fingers detected far outside card zone flagged as unreliable/poor');
 }
 
 print(`\nSummary: ${passed} passed, ${failed} failed.`);

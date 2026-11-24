@@ -766,10 +766,16 @@ function updateStatusBanner(shot) {
   const shotIdx = state.shots.findIndex((s) => s.id === shot.id) + 1;
   const shotTag = state.shots.length > 1 ? `Shot ${shotIdx}/${state.shots.length} · ` : '';
 
-  if (shot.qualityReport?.unreliable) {
+  if (shot.qualityReport?.unreliable || shot.qualityReport?.grade === 'poor') {
     dom.statusBanner.classList.add('status-banner--bad');
-    const reason = shot.qualityReport.unreliableReasons?.[0] || 'Could not reliably detect a card/ruler and 4 fingers.';
+    const reason =
+      shot.qualityReport.unreliableReasons?.[0] ||
+      shot.qualityReport.topTip ||
+      'Could not reliably detect a card/ruler and 4 fingers.';
     dom.statusText.textContent = `${shotTag}Low confidence: ${reason} Retake a clearer photo or drag the handles manually.`;
+  } else if (shot.qualityReport?.grade === 'fair') {
+    dom.statusBanner.classList.add('status-banner--warn');
+    dom.statusText.textContent = `${shotTag}Verify alignment: ${shot.qualityReport.topTip}`;
   } else if (shot.mode === 'ruler') {
     if (shot.rulerEdgeDetected && shot.rulerScaleDetected && shot.fingerInfo?.detected) {
       dom.statusBanner.classList.add('status-banner--ok');
