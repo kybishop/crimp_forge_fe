@@ -930,6 +930,45 @@ function assertClose(actual, expected, tol, label) {
     const topRes = detectRulerEdge(topBuf, tw, th, 100);
     assert(topRes.edgeDetected && topRes.scaleDetected, 'Dark ruler 10 px from top border detects edge & metric ticks');
   }
+
+  // 8e. Bright silver ruler 10 px from top border with fair-skinned hand 6 px below must NOT split ruler run
+  {
+    const sw = 900;
+    const sh = 700;
+    const silBuf = new Uint8ClampedArray(sw * sh * 4);
+    const rTop = 10;
+    const rBot = 94;
+    const rL = 100;
+    const rR = 800;
+    const pxMm = 5.5;
+    for (let y = 0; y < sh; y++) {
+      for (let x = 0; x < sw; x++) {
+        let r = 68, g = 52, b = 40;
+        if (x >= rL && x <= rR && y >= rTop && y <= rBot) {
+          r = 215; g = 215; b = 215;
+          const dx = x - rL;
+          const mmIdx = Math.round(dx / pxMm);
+          const dTick = Math.abs(dx - mmIdx * pxMm);
+          const isTen = mmIdx % 10 === 0;
+          const isFive = mmIdx % 5 === 0;
+          const tickLen = isTen ? 32 : isFive ? 22 : 14;
+          if (dx >= 12 && dx <= rR - rL - 12 && dTick <= (isTen ? 1.1 : 0.75) && y >= rBot - tickLen) {
+            r = 22; g = 24; b = 28;
+          }
+        } else if (x >= 280 && x <= 620 && y >= rBot + 6 && y <= 500) {
+          // Fair-skinned hand sitting just 6 px below bright silver ruler
+          r = 225; g = 205; b = 190;
+        }
+        const i = (y * sw + x) * 4;
+        silBuf[i] = r; silBuf[i + 1] = g; silBuf[i + 2] = b; silBuf[i + 3] = 255;
+      }
+    }
+    const silRes = detectRulerEdge(silBuf, sw, sh, 100);
+    assert(
+      silRes.edgeDetected && silRes.scaleDetected && silRes.spanFrac > 0.65 && silRes.knownDistMm === 100,
+      `Silver ruler 10 px from top with fair hand 6 px below keeps full span (spanFrac=${silRes.spanFrac?.toFixed(2)}, dist=${silRes.knownDistMm})`,
+    );
+  }
 }
 
 // ---------------------------------------------------------------------------

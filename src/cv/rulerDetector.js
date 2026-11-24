@@ -603,10 +603,18 @@ function locateRulerEnds(rgba, w, h, line, thickSrc, brightRuler) {
     const lIn = sampleRulerBody(s);
     let ox = bx - line.nx * (thickSrc + 12);
     let oy = by - line.ny * (thickSrc + 12);
-    if (ox < 0 || ox >= w || oy < 0 || oy >= h) {
-      // Ruler sits close to the top image border: sample below the bottom edge instead
-      ox = Math.max(0, Math.min(w - 1, bx + line.nx * 12));
-      oy = Math.max(0, Math.min(h - 1, by + line.ny * 12));
+    if (ox < 0 || ox > w - 1 || oy < 0 || oy > h - 1) {
+      // Ruler sits close to the top border: try a tighter clearance above (never occupied by fingers)
+      // before falling back below the bottom edge
+      const oxClose = bx - line.nx * (thickSrc + 4);
+      const oyClose = by - line.ny * (thickSrc + 4);
+      if (oxClose >= 0 && oxClose <= w - 1 && oyClose >= 0 && oyClose <= h - 1) {
+        ox = oxClose;
+        oy = oyClose;
+      } else {
+        ox = Math.max(0, Math.min(w - 1, bx + line.nx * 12));
+        oy = Math.max(0, Math.min(h - 1, by + line.ny * 12));
+      }
     }
     const lOut = sampleGraySrc(rgba, w, h, ox, oy);
     const contrast = brightRuler ? lIn - lOut : lOut - lIn;

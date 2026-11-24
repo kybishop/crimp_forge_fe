@@ -283,7 +283,15 @@ function bindControls() {
       recomputeCombinedAndRender();
     }
   });
-  dom.rulerDistInput.addEventListener('change', () => syncToggleUI());
+  dom.rulerDistInput.addEventListener('change', () => {
+    const shot = getActiveShot();
+    if (shot?.calibration?.mode === 'ruler' && !shot.fingersManuallyEdited) {
+      runFingerDetectionForShot(shot);
+      syncActiveShotToUI();
+    } else {
+      syncToggleUI();
+    }
+  });
   dom.rulerDistInput.addEventListener('blur', () => syncToggleUI());
 
   // Reset markers back to original auto-detected positions
