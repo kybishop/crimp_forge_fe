@@ -656,6 +656,47 @@ function assertClose(actual, expected, tol, label) {
     '1 Right + 1 Left bilateral pair averages both and uses preferredHand=right',
   );
   assertClose(cTieRight.offsetsFromMiddleMm.pinky, -20.0, 1e-6, '1 Right + 1 Left right-view keeps identical average (-20.0)');
+
+  // 6j. Non-bilateral 2R + 1 unreliable L must NOT flip display hand when preferredHand='left'
+  const badLeft = { ...badShot, id: 'badL', hand: 'left' };
+  const cUnanimousR = combineShotMetrics([real3[0], real3[1], badLeft], 'left');
+  assert(
+    cUnanimousR.multiShot.hand === 'right' &&
+      !cUnanimousR.multiShot.isBilateral &&
+      cUnanimousR.multiShot.rightCount === 2 &&
+      cUnanimousR.multiShot.leftCount === 0,
+    'Unanimous reliable Right shots ignore preferredHand=left from excluded unreliable shot',
+  );
+
+  // 6k. Bilateral 2R + 2L with >5 mm L/R asymmetry must NOT falsely flag all shots as outliers
+  const asymBilateral = [
+    mkShot('r1', -9.0, -6.0, -22.0, 83.0, 0.7, 'right'),
+    mkShot('r2', -9.1, -5.9, -21.9, 83.2, 0.7, 'right'),
+    mkShot('l1', -7.2, -4.5, -16.4, 80.5, 0.7, 'left'),
+    mkShot('l2', -7.3, -4.4, -16.5, 80.6, 0.7, 'left'),
+  ];
+  const cAsym = combineShotMetrics(asymBilateral, 'right');
+  assert(
+    cAsym.multiShot.isBilateral &&
+      !cAsym.multiShot.hasOutliers &&
+      cAsym.multiShot.shotStatuses.every((st) => !st.isOutlier),
+    'Bilateral 2R+2L with >5 mm L/R asymmetry does not falsely flag shots as outliers',
+  );
+
+  // 6l. Bilateral 3R + 1L with 1 bumped Right shot flags ONLY the bumped Right shot, not the lone Left shot
+  const bilateralWithRightOutlier = [
+    mkShot('r1', -9.0, -6.0, -21.0, 83.0, 0.7, 'right'),
+    mkShot('r2', -9.1, -5.9, -20.9, 83.1, 0.7, 'right'),
+    mkShot('rBad', -9.0, -6.0, -14.8, 83.0, 0.7, 'right'),
+    mkShot('l1', -7.5, -4.8, -17.8, 81.0, 0.7, 'left'),
+  ];
+  const cBiOut = combineShotMetrics(bilateralWithRightOutlier, 'right');
+  assert(
+    cBiOut.multiShot.hasOutliers &&
+      cBiOut.multiShot.shotStatuses[2].isOutlier &&
+      !cBiOut.multiShot.shotStatuses[3].isOutlier,
+    'Bilateral 3R+1L flags bumped Right shot without falsely flagging lone Left shot',
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -1166,6 +1207,63 @@ function assertClose(actual, expected, tol, label) {
   assert(fRes.detected && fRes.hand === 'right', 'Wide 200 mm ruler ROI detects hand positioned at x=116..188 mm');
   assertClose(fRes.metrics.offsetsFromMiddleMm.index, trueOff.index, 1.5, 'Wide ruler index offset');
   assertClose(fRes.metrics.offsetsFromMiddleMm.pinky, trueOff.pinky, 1.5, 'Wide ruler pinky offset');
+
+  // 12a-ii. 300 mm and 400 mm rulers (exercising physical-mm bg margins & pxPerMm < 5 scaling) with hand near 0 mm
+  for (const rulerMm of [300, 400]) {
+    const rw = 1200;
+    const rh = 720;
+    const rRgba = new Uint8ClampedArray(rw * rh * 4);
+    const rCalib = buildRulerCalibration({ x: 80, y: 200 }, { x: 1120, y: 200 }, rulerMm, rw, rh, 26);
+    const startX0 = 10.0;
+    const specs = [
+      { x0: startX0, w: trueWid.index, topY: midTopY - trueOff.index },
+      { x0: startX0 + trueWid.index, w: trueWid.middle, topY: midTopY - trueOff.middle },
+      { x0: startX0 + trueWid.index + trueWid.middle, w: trueWid.ring, topY: midTopY - trueOff.ring },
+      { x0: startX0 + trueWid.index + trueWid.middle + trueWid.ring, w: trueWid.pinky, topY: midTopY - trueOff.pinky },
+    ];
+    const lastS = specs[3];
+    for (let y = 0; y < rh; y++) {
+      for (let x = 0; x < rw; x++) {
+        const mm = projectPoint(rCalib.H, x, y);
+        let r = 56, g = 40, b = 30;
+        if (x >= 80 && x <= 1120 && y >= 135 && y <= 200) {
+          r = 228; g = 231; b = 236;
+        }
+        let inHand = false;
+        let shade = 1.0;
+        for (let fi = 0; fi < 4; fi++) {
+          const f = specs[fi];
+          if (mm.x >= f.x0 && mm.x <= f.x0 + f.w) {
+            const halfW = f.w * 0.5;
+            const nx = (mm.x - (f.x0 + halfW)) / halfW;
+            const archR = Math.min(halfW * 0.9, 8.0);
+            const archY = f.topY + archR - archR * Math.sqrt(Math.max(0, 1 - nx * nx));
+            if (mm.y >= archY && mm.y <= 185) {
+              inHand = true;
+              shade = 1.0 - 0.14 * nx * nx;
+              if (fi < 3 && mm.x > f.x0 + f.w - 1.4 && mm.y > f.topY + 4 && mm.y < f.topY + 32) shade *= 0.62;
+              if (fi > 0 && mm.x < f.x0 + 1.4 && mm.y > f.topY + 4 && mm.y < f.topY + 32) shade *= 0.62;
+            }
+          }
+        }
+        if (!inHand && mm.x >= startX0 - 2 && mm.x <= lastS.x0 + lastS.w + 2 && mm.y >= midTopY + 34 && mm.y <= 185) {
+          inHand = true;
+          shade = 0.96;
+        }
+        if (inHand) {
+          r = 224 * shade; g = 178 * shade; b = 148 * shade;
+        }
+        const idx = (y * rw + x) * 4;
+        rRgba[idx] = r; rRgba[idx + 1] = g; rRgba[idx + 2] = b; rRgba[idx + 3] = 255;
+      }
+    }
+    const rFingers = detectFingers(rRgba, rw, rh, rCalib, { handPreference: 'auto', fingerHeightMm: 0 });
+    assert(
+      rFingers.detected && rFingers.hand === 'right' && rFingers.labContrast > 20,
+      `${rulerMm} mm ruler detects hand near 0 mm with strong Lab contrast (detected=${rFingers.detected}, contrast=${rFingers.labContrast?.toFixed(1)})`,
+    );
+    assertClose(rFingers.metrics.offsetsFromMiddleMm.pinky, trueOff.pinky, 1.8, `${rulerMm} mm ruler pinky offset`);
+  }
 
   // 12b. Ruler-mode evaluatePhotoQuality diagnostics
   const qRulerGood = evaluatePhotoQuality({
