@@ -289,6 +289,18 @@ body {
   color: var(--text-muted);
 }
 
+.tip-card__bonus {
+  margin-top: 8px !important;
+  color: #cbd5e1 !important;
+}
+
+.tip-card__bonus strong {
+  display: inline;
+  font-size: inherit;
+  margin: 0;
+  color: var(--cyan);
+}
+
 /* Pose Example Pill Trigger & Popover */
 .pose-hint {
   position: relative;
