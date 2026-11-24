@@ -9,12 +9,15 @@ import {
   invert3x3,
   orderQuadCorners,
   projectPoint,
+  warpRegionToMetric,
 } from '../src/cv/homography.js';
 import { detectCalibrationAuto } from '../src/cv/autoDetector.js';
 import { computeFingerMetrics, detectFingers } from '../src/cv/fingerDetector.js';
 import { evaluateLiveCameraFrame, evaluatePhotoQuality } from '../src/cv/qualityScore.js';
 import { combineShotMetrics } from '../src/cv/multiShot.js';
-import { formatOpenScad, formatSpecJson, formatSpecText } from '../src/ui/exporter.js';
+import { formatOpenScad, formatSpecJson, formatSpecText, formatVal } from '../src/ui/exporter.js';
+
+const log = typeof print === 'function' ? print : console.log;
 
 let passed = 0;
 let failed = 0;
@@ -24,7 +27,7 @@ function assert(cond, msg) {
     passed++;
   } else {
     failed++;
-    print(`FAIL: ${msg}`);
+    log(`FAIL: ${msg}`);
   }
 }
 
@@ -82,6 +85,30 @@ function assertClose(actual, expected, tol, label) {
   const corr = applyParallaxCorrection({ x: 100, y: 120 }, { x: 40, y: 60 }, 300, 20);
   assertClose(corr.x, 40 + 60 * (280 / 300), 1e-6, 'Parallax X');
   assertClose(corr.y, 60 + 60 * (280 / 300), 1e-6, 'Parallax Y');
+
+  // Non-convex dart quad must be rejected by buildCardCalibration
+  const concaveQuad = [
+    { x: 200, y: 100 },
+    { x: 600, y: 100 },
+    { x: 400, y: 145 },
+    { x: 400, y: 400 },
+  ];
+  assert(buildCardCalibration(concaveQuad, 1200, 900, 26) === null, 'buildCardCalibration rejects concave quad');
+
+  // Behind-camera horizon pixels (sign flip in projective w) must be skipped, not wrapped
+  const srcSolid = new Uint8ClampedArray(200 * 200 * 4);
+  for (let i = 0; i < srcSolid.length; i += 4) {
+    srcSolid[i] = 255;
+    srcSolid[i + 1] = 128;
+    srcSolid[i + 2] = 64;
+    srcSolid[i + 3] = 255;
+  }
+  // At card center (42.8, 26.99), w = 1 - 0.01*26.99 = +0.73 > 0; at y=120, w = -0.20 < 0 (behind horizon)
+  const horizonHinv = [1, 0, 60, 0, 1, 60, 0, -0.01, 1];
+  const warpedH = warpRegionToMetric(srcSolid, 200, 200, horizonHinv, 0, 0, 10, 140, 1);
+  const frontPxR = warpedH[(10 * 10 + 5) * 4];
+  const behindPxR = warpedH[(130 * 10 + 5) * 4];
+  assert(frontPxR === 255 && behindPxR === 0, `warpRegionToMetric skips behind-horizon pixels (front=${frontPxR}, behind=${behindPxR})`);
 }
 
 // ---------------------------------------------------------------------------
@@ -123,6 +150,39 @@ function assertClose(actual, expected, tol, label) {
   const parsed = parseJpegExif(buf);
   assert(parsed.orientation === 6, `EXIF orientation expected 6, got ${parsed.orientation}`);
   assert(parsed.focalLengthIn35mm === 26, `EXIF focalLengthIn35mm expected 26, got ${parsed.focalLengthIn35mm}`);
+
+  // Big-endian "MM" EXIF preceded by standalone marker (0xFF01) and 0xFF fill padding bytes
+  const bufBE = new ArrayBuffer(144);
+  const vb = new DataView(bufBE);
+  let ob = 0;
+  vb.setUint16(ob, 0xffd8, false); ob += 2; // SOI
+  vb.setUint16(ob, 0xff01, false); ob += 2; // TEM standalone marker
+  vb.setUint8(ob++, 0xff); // legal 0xFF fill bytes before APP1
+  vb.setUint8(ob++, 0xff);
+  vb.setUint16(ob, 0xffe1, false); ob += 2; // APP1
+  vb.setUint16(ob, 80, false); ob += 2;
+  vb.setUint32(ob, 0x45786966, false); ob += 4; // "Exif"
+  vb.setUint16(ob, 0x0000, false); ob += 2;
+  const tiffBE = ob;
+  vb.setUint16(ob, 0x4d4d, false); ob += 2; // "MM" big-endian
+  vb.setUint16(ob, 0x002a, false); ob += 2;
+  vb.setUint32(ob, 8, false); ob += 4;
+  vb.setUint16(ob, 2, false); ob += 2;
+  // Orientation = 3 (big-endian SHORT stored in upper 2 bytes of 4-byte value field)
+  vb.setUint16(ob, 0x0112, false); vb.setUint16(ob + 2, 3, false); vb.setUint32(ob + 4, 1, false); vb.setUint16(ob + 8, 3, false);
+  ob += 12;
+  // ExifIFD pointer = 38
+  vb.setUint16(ob, 0x8769, false); vb.setUint16(ob + 2, 4, false); vb.setUint32(ob + 4, 1, false); vb.setUint32(ob + 8, 38, false);
+  ob += 12;
+  vb.setUint32(ob, 0, false);
+  ob = tiffBE + 38;
+  vb.setUint16(ob, 1, false); ob += 2;
+  // FocalLengthIn35mmFilm = 28
+  vb.setUint16(ob, 0xa405, false); vb.setUint16(ob + 2, 3, false); vb.setUint32(ob + 4, 1, false); vb.setUint16(ob + 8, 28, false);
+
+  const parsedBE = parseJpegExif(bufBE);
+  assert(parsedBE.orientation === 3, `Big-endian EXIF with 0xFF padding orientation expected 3, got ${parsedBE.orientation}`);
+  assert(parsedBE.focalLengthIn35mm === 28, `Big-endian EXIF with 0xFF padding focal35 expected 28, got ${parsedBE.focalLengthIn35mm}`);
 }
 
 // ---------------------------------------------------------------------------
@@ -273,10 +333,10 @@ function assertClose(actual, expected, tol, label) {
 
   const off = fRes.metrics.offsetsFromMiddleMm;
   const wid = fRes.metrics.widthsMm;
-  print(
+  log(
     `Synthetic offsets (mm): I=${off.index.toFixed(1)} (true -7.0), M=${off.middle.toFixed(1)} (0.0), R=${off.ring.toFixed(1)} (-4.5), P=${off.pinky.toFixed(1)} (-21.0)`,
   );
-  print(
+  log(
     `Synthetic widths  (mm): I=${wid.index.toFixed(1)} (18.5), M=${wid.middle.toFixed(1)} (19.5), R=${wid.ring.toFixed(1)} (18.0), P=${wid.pinky.toFixed(1)} (15.5)`,
   );
 
@@ -633,7 +693,307 @@ function assertClose(actual, expected, tol, label) {
   assert(qOffside.unreliable && qOffside.grade === 'poor', 'Fingers detected far outside card zone flagged as unreliable/poor');
 }
 
-print(`\nSummary: ${passed} passed, ${failed} failed.`);
+// ---------------------------------------------------------------------------
+// 8. Metric Ruler Detection & Auto-Selector Tests
+// ---------------------------------------------------------------------------
+{
+  const W = 960;
+  const Himg = 720;
+  const rgba = new Uint8ClampedArray(W * Himg * 4);
+  const truePxPerMm = 6.0;
+  const rLeft = 100;
+  const rRight = 860;
+  const rTop = 140;
+  const rBot = 240;
+
+  for (let y = 0; y < Himg; y++) {
+    for (let x = 0; x < W; x++) {
+      let r = 138;
+      let g = 108;
+      let b = 82;
+
+      if (x >= rLeft && x <= rRight && y >= rTop && y <= rBot) {
+        r = 228;
+        g = 231;
+        b = 236;
+        // Crisp 1 mm / 5 mm / 10 mm metric ticks along bottom edge of ruler
+        const dx = x - rLeft;
+        const mmIdx = Math.round(dx / truePxPerMm);
+        const distToTick = Math.abs(dx - mmIdx * truePxPerMm);
+        const isTen = mmIdx % 10 === 0;
+        const isFive = mmIdx % 5 === 0;
+        const tickHalfW = isTen ? 1.1 : 0.75;
+        const tickLen = isTen ? 36 : isFive ? 26 : 18;
+        if (dx >= 12 && dx <= rRight - rLeft - 12 && distToTick <= tickHalfW && y >= rBot - tickLen) {
+          r = 22;
+          g = 24;
+          b = 28;
+        }
+      }
+
+      const i = (y * W + x) * 4;
+      rgba[i] = r;
+      rgba[i + 1] = g;
+      rgba[i + 2] = b;
+      rgba[i + 3] = 255;
+    }
+  }
+
+  const autoRes = detectCalibrationAuto(rgba, W, Himg, 100);
+  assert(autoRes.mode === 'ruler', `Auto classifier selects 'ruler' on metric ruler image (got ${autoRes.mode})`);
+  assert(autoRes.ruler.edgeDetected, 'Ruler bottom edge detected');
+  assert(autoRes.ruler.scaleDetected, 'Ruler metric tick pitch detected');
+  const measPxPerMm =
+    dist(autoRes.ruler.rulerPtsPx[0], autoRes.ruler.rulerPtsPx[1]) / autoRes.ruler.knownDistMm;
+  assertClose(measPxPerMm, truePxPerMm, truePxPerMm * 0.04, 'Ruler detected pxPerMm accuracy');
+}
+
+// ---------------------------------------------------------------------------
+// 9. Left Hand Auto-Detection & Non-Zero Baseline Angle Trim Tests
+// ---------------------------------------------------------------------------
+{
+  const W = 900;
+  const Himg = 720;
+  const rgba = new Uint8ClampedArray(W * Himg * 4);
+  const cardCorners = [
+    { x: 220, y: 80 },
+    { x: 648, y: 80 },
+    { x: 648, y: 350 },
+    { x: 220, y: 350 },
+  ];
+  const cardMm = [
+    { x: 0, y: 0 },
+    { x: CARD.WIDTH_MM, y: 0 },
+    { x: CARD.WIDTH_MM, y: CARD.HEIGHT_MM },
+    { x: 0, y: CARD.HEIGHT_MM },
+  ];
+  const Htrue = computeHomography(cardCorners, cardMm);
+
+  // Left hand: Pinky -> Ring -> Middle -> Index from left to right
+  const trueOffsets = { pinky: -20.5, ring: -5.0, middle: 0.0, index: -7.5 };
+  const trueWidths = { pinky: 15.5, ring: 18.0, middle: 19.5, index: 18.5 };
+  const startX = 7.0;
+  const midTopY = CARD.HEIGHT_MM + 4.0;
+  const fSpecs = [
+    { x0: startX, w: trueWidths.pinky, topY: midTopY - trueOffsets.pinky },
+    { x0: startX + trueWidths.pinky, w: trueWidths.ring, topY: midTopY - trueOffsets.ring },
+    { x0: startX + trueWidths.pinky + trueWidths.ring, w: trueWidths.middle, topY: midTopY - trueOffsets.middle },
+    {
+      x0: startX + trueWidths.pinky + trueWidths.ring + trueWidths.middle,
+      w: trueWidths.index,
+      topY: midTopY - trueOffsets.index,
+    },
+  ];
+  const lastF = fSpecs[3];
+
+  for (let y = 0; y < Himg; y++) {
+    for (let x = 0; x < W; x++) {
+      const mm = projectPoint(Htrue, x, y);
+      let r = 56;
+      let g = 40;
+      let b = 30;
+      if (mm.x >= 0 && mm.x <= CARD.WIDTH_MM && mm.y >= 0 && mm.y <= CARD.HEIGHT_MM) {
+        r = 222; g = 230; b = 238;
+      }
+      let inHand = false;
+      let shade = 1.0;
+      for (let fi = 0; fi < 4; fi++) {
+        const f = fSpecs[fi];
+        if (mm.x >= f.x0 && mm.x <= f.x0 + f.w) {
+          const halfW = f.w * 0.5;
+          const nx = (mm.x - (f.x0 + halfW)) / halfW;
+          const archR = Math.min(halfW * 0.9, 8.0);
+          const archY = f.topY + archR - archR * Math.sqrt(Math.max(0, 1 - nx * nx));
+          if (mm.y >= archY && mm.y <= 185) {
+            inHand = true;
+            shade = 1.0 - 0.14 * nx * nx;
+            if (fi < 3 && mm.x > f.x0 + f.w - 1.4 && mm.y > f.topY + 4 && mm.y < f.topY + 32) shade *= 0.62;
+            if (fi > 0 && mm.x < f.x0 + 1.4 && mm.y > f.topY + 4 && mm.y < f.topY + 32) shade *= 0.62;
+          }
+        }
+      }
+      if (!inHand && mm.x >= startX - 2 && mm.x <= lastF.x0 + lastF.w + 2 && mm.y >= midTopY + 34 && mm.y <= 185) {
+        inHand = true;
+        shade = 0.96;
+      }
+      if (inHand) {
+        r = 224 * shade; g = 178 * shade; b = 148 * shade;
+      }
+      const idx = (y * W + x) * 4;
+      rgba[idx] = r; rgba[idx + 1] = g; rgba[idx + 2] = b; rgba[idx + 3] = 255;
+    }
+  }
+
+  const calib = buildCardCalibration(cardCorners, W, Himg, 26);
+  const fRes = detectFingers(rgba, W, Himg, calib, { handPreference: 'auto', fingerHeightMm: 0 });
+  assert(fRes.detected && fRes.hand === 'left', `Auto-detected Left Hand (got detected=${fRes.detected}, hand=${fRes.hand})`);
+  assertClose(fRes.metrics.offsetsFromMiddleMm.pinky, trueOffsets.pinky, 1.5, 'Left hand pinky offset mm');
+  assertClose(fRes.metrics.offsetsFromMiddleMm.index, trueOffsets.index, 1.5, 'Left hand index offset mm');
+
+  // Non-zero baselineAngleDeg invariant: 4 collinear peaks tilted at +5 deg should read 0.0 mm when trimmed by +5 deg
+  const tiltCalib = buildRulerCalibration({ x: 100, y: 200 }, { x: 1100, y: 200 }, 100, 1200, 900, 26);
+  const slope = Math.tan((5 * Math.PI) / 180);
+  const mkTilted = (id, mmX) => {
+    const mmY = 70 + (mmX - 40) * slope;
+    return {
+      id,
+      imgPeak: projectPoint(tiltCalib.Hinv, mmX, mmY),
+      imgLeft: projectPoint(tiltCalib.Hinv, mmX - 9, mmY),
+      imgRight: projectPoint(tiltCalib.Hinv, mmX + 9, mmY),
+    };
+  };
+  const tiltedFingers = {
+    index: mkTilted('index', 20),
+    middle: mkTilted('middle', 40),
+    ring: mkTilted('ring', 60),
+    pinky: mkTilted('pinky', 80),
+  };
+  const mTrimmed = computeFingerMetrics(tiltedFingers, tiltCalib, 0, 5.0);
+  for (const id of ['index', 'middle', 'ring', 'pinky']) {
+    assertClose(mTrimmed.offsetsFromMiddleMm[id], 0.0, 1e-4, `Baseline trim +5 deg zeros ${id} offset`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 10. Exporter Edge-Case & Unit-Formatting Regression Tests
+// ---------------------------------------------------------------------------
+{
+  // Inch epsilon: 0.8 mm = 0.0315 in -> must format as +0.03 in (not 0.00 in!)
+  assert(formatVal(0.8, 'in', true) === '+0.03 in', `formatVal(0.8, 'in', true) got ${formatVal(0.8, 'in', true)}`);
+  assert(formatVal(-0.8, 'in', true) === '-0.03 in', `formatVal(-0.8, 'in', true) got ${formatVal(-0.8, 'in', true)}`);
+  assert(formatVal(0.1, 'in', true) === '0.00 in', `formatVal(0.1, 'in', true) got ${formatVal(0.1, 'in', true)}`);
+
+  // Multi-shot with shotCount=2, usedCount=1, repeatabilityMm=null must NOT crash exporters
+  const oneGoodOneBad = combineShotMetrics([
+    {
+      id: 'good',
+      hand: 'right',
+      qualityReport: { estimatedErrorMm: 0.8, grade: 'great', gradeLabel: 'Great' },
+      metrics: {
+        projected: {},
+        offsetsFromMiddleMm: { index: -7.0, middle: 0, ring: -5.0, pinky: -20.0 },
+        offsetsFromLongestMm: { index: -7.0, middle: 0, ring: -5.0, pinky: -20.0 },
+        widthsMm: { index: 19, middle: 21, ring: 19, pinky: 16 },
+        centerSpacingMm: { indexToMiddle: 20, middleToRing: 20, ringToPinky: 18 },
+        totalSpanMm: 75,
+        cameraHeightMm: 300,
+        fingerHeightMm: 16,
+        baselineAngleDeg: 0,
+        parallaxPct: -5.3,
+      },
+    },
+    {
+      id: 'bad',
+      hand: 'right',
+      qualityReport: { estimatedErrorMm: 5.0, grade: 'poor', gradeLabel: 'Low Confidence', unreliable: true },
+      metrics: {
+        projected: {},
+        offsetsFromMiddleMm: { index: -1, middle: 0, ring: 8, pinky: -5 },
+        offsetsFromLongestMm: { index: -9, middle: -8, ring: 0, pinky: -13 },
+        widthsMm: { index: 19, middle: 21, ring: 19, pinky: 16 },
+        centerSpacingMm: { indexToMiddle: 20, middleToRing: 20, ringToPinky: 18 },
+        totalSpanMm: 75,
+        cameraHeightMm: 300,
+        fingerHeightMm: 16,
+        baselineAngleDeg: 0,
+        parallaxPct: -5.3,
+      },
+    },
+  ]);
+  assert(
+    oneGoodOneBad.multiShot.shotCount === 2 &&
+      oneGoodOneBad.multiShot.usedCount === 1 &&
+      oneGoodOneBad.multiShot.repeatabilityMm === null,
+    '1 good + 1 bad shot yields shotCount=2, usedCount=1, repeatabilityMm=null',
+  );
+  const txtNullRep = formatSpecText(oneGoodOneBad, 'right', 'in');
+  const scadNullRep = formatOpenScad(oneGoodOneBad, 'right');
+  assert(
+    txtNullRep.includes('1/2 photos') && !txtNullRep.includes('null') && !txtNullRep.includes('NaN'),
+    'formatSpecText handles null repeatabilityMm cleanly',
+  );
+  assert(
+    scadNullRep.includes('1/2 photos') && !scadNullRep.includes('null') && !scadNullRep.includes('NaN'),
+    'formatOpenScad handles null repeatabilityMm cleanly',
+  );
+
+  // Finger longer than Middle (Ring = +2.5 mm): OpenSCAD must reference longest finger, stepping Middle down by 2.5 mm
+  const ringLongestMetrics = {
+    offsetsFromMiddleMm: { index: -5.0, middle: 0.0, ring: 2.5, pinky: -16.0 },
+    offsetsFromLongestMm: { index: -7.5, middle: -2.5, ring: 0.0, pinky: -18.5 },
+    widthsMm: { index: 19, middle: 21, ring: 20, pinky: 16 },
+    centerSpacingMm: { indexToMiddle: 20, middleToRing: 20.5, ringToPinky: 18 },
+    totalSpanMm: 76,
+    cameraHeightMm: 300,
+    fingerHeightMm: 16,
+    parallaxPct: -5.3,
+  };
+  const scadRingLong = formatOpenScad(ringLongestMetrics, 'right');
+  assert(
+    scadRingLong.includes('finger_drops  = [7.5, 2.5, 0, 18.5];'),
+    `formatOpenScad uses offsetsFromLongestMm when Ring > Middle (got ${scadRingLong.match(/finger_drops.*/)?.[0]})`,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 11. Split Manual-Edit Flags in evaluatePhotoQuality
+// ---------------------------------------------------------------------------
+{
+  const flatCalib = { mode: 'card', pxPerMmApprox: 5.0, cameraHeightMm: 300, skewRatio: 1.04, refWidthMm: 85.6 };
+  const goodMetrics = {
+    offsetsFromMiddleMm: { index: -8.0, middle: 0, ring: -5.0, pinky: -20.0 },
+    widthsMm: { index: 19, middle: 20, ring: 19, pinky: 16 },
+    totalSpanMm: 74,
+    fingerHeightMm: 16,
+    projected: { middle: { peak: { x: 42, y: 66 }, distFromRefMm: 12 } },
+  };
+
+  // Dragging fingers must NOT clear a failed card calibration
+  const qNoCardFingersDragged = evaluatePhotoQuality({
+    calibration: flatCalib,
+    metrics: goodMetrics,
+    cardInfo: { detected: false, confidence: 0.1 },
+    fingerInfo: { detected: true, labContrast: 30, handCreaseAngleDeg: 0 },
+    calibrationManuallyEdited: false,
+    fingersManuallyEdited: true,
+  });
+  assert(qNoCardFingersDragged.unreliable, 'Dragging fingers alone does not clear failed card detection');
+
+  // Dragging card corners DOES clear failed card detection when fingers were detected
+  const qNoCardCornersDragged = evaluatePhotoQuality({
+    calibration: flatCalib,
+    metrics: goodMetrics,
+    cardInfo: { detected: false, confidence: 0.1 },
+    fingerInfo: { detected: true, labContrast: 30, handCreaseAngleDeg: 0 },
+    calibrationManuallyEdited: true,
+    fingersManuallyEdited: false,
+  });
+  assert(!qNoCardCornersDragged.unreliable, 'Dragging card corners clears failed card detection when fingers detected');
+
+  // Dragging card corners must NOT clear undetected fingers
+  const qNoFingersCornersDragged = evaluatePhotoQuality({
+    calibration: flatCalib,
+    metrics: goodMetrics,
+    cardInfo: { detected: true, confidence: 0.95, aspectErrorPct: 2, edgeSharpness: 80 },
+    fingerInfo: { detected: false, labContrast: 6, handCreaseAngleDeg: 0 },
+    calibrationManuallyEdited: true,
+    fingersManuallyEdited: false,
+  });
+  assert(qNoFingersCornersDragged.unreliable, 'Dragging card corners alone does not clear undetected fingers');
+
+  // Dragging fingers DOES clear undetected fingers when card was detected
+  const qNoFingersDragged = evaluatePhotoQuality({
+    calibration: flatCalib,
+    metrics: goodMetrics,
+    cardInfo: { detected: true, confidence: 0.95, aspectErrorPct: 2, edgeSharpness: 80 },
+    fingerInfo: { detected: false, labContrast: 6, handCreaseAngleDeg: 0 },
+    calibrationManuallyEdited: false,
+    fingersManuallyEdited: true,
+  });
+  assert(!qNoFingersDragged.unreliable, 'Dragging fingers clears undetected fingers when card detected');
+}
+
+log(`\nSummary: ${passed} passed, ${failed} failed.`);
 if (failed > 0) {
   throw new Error(`${failed} CV test assertions failed`);
 }
