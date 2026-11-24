@@ -139,6 +139,7 @@ export function renderEdgePreviewSvg(container, metrics, hand = 'right') {
     ? `Left & Right Avg · ${hand === 'left' ? 'Left' : 'Right'} Layout`
     : `${hand === 'left' ? 'Left' : 'Right'} Hand`;
   const spanCaption = `Total 4-Finger Span: ${fmt(metrics.totalSpanMm)} (${handLabel})`;
+  const spanCaptionXml = spanCaption.replace(/&/g, '&amp;');
 
   container.innerHTML = `
     <svg
@@ -197,7 +198,7 @@ export function renderEdgePreviewSvg(container, metrics, hand = 'right') {
         font-size="${Math.min(4.2, (svgW - 8) / (spanCaption.length * 0.62)).toFixed(2)}"
         font-weight="600"
         font-family="ui-monospace, SFMono-Regular, monospace"
-      >${spanCaption}</text>
+      >${spanCaptionXml}</text>
     </svg>
   `;
 }

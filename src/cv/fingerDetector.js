@@ -504,6 +504,45 @@ function estimateBackgroundClusters(L, a, b, valid, w, h, refLineYmm, originY, p
     }
   }
 
+  // Fallback when photo crops tightly around card or edge-to-edge wide ruler (padded outer margins out of bounds)
+  let usedInnerFallback = false;
+  if (samples.length < 10) {
+    let minValidU = w;
+    let maxValidU = -1;
+    for (let v = startV; v < endV; v += 3) {
+      const row = v * w;
+      for (let u = 0; u < w; u += 2) {
+        if (valid[row + u]) {
+          if (u < minValidU) minValidU = u;
+          if (u > maxValidU) maxValidU = u;
+        }
+      }
+    }
+
+    if (maxValidU > minValidU + 16) {
+      usedInnerFallback = true;
+      const validSpan = maxValidU - minValidU;
+      const innerMargin = Math.min(Math.round(validSpan * 0.1), Math.round(10 * pxPerMm));
+      for (let v = startV; v < endV; v += 3) {
+        const row = v * w;
+        for (let u = minValidU + 2; u < minValidU + innerMargin; u += 3) {
+          if (valid[row + u]) samples.push([L[row + u], a[row + u], b[row + u]]);
+        }
+        for (let u = maxValidU - innerMargin; u < maxValidU - 2; u += 3) {
+          if (valid[row + u]) samples.push([L[row + u], a[row + u], b[row + u]]);
+        }
+      }
+      // Also sample the narrow gap strip right below the card/ruler edge across the full valid span
+      const gapEndV = Math.min(h - 1, Math.round((refLineYmm + 5.0 - originY) * pxPerMm));
+      for (let v = startV; v <= gapEndV; v += 2) {
+        const row = v * w;
+        for (let u = minValidU + 2; u < maxValidU - 2; u += 3) {
+          if (valid[row + u]) samples.push([L[row + u], a[row + u], b[row + u]]);
+        }
+      }
+    }
+  }
+
   if (samples.length < 10) {
     return [
       [30, 5, 10],
@@ -513,13 +552,18 @@ function estimateBackgroundClusters(L, a, b, valid, w, h, refLineYmm, originY, p
 
   // Initialize 2 clusters at 25th and 75th luminance percentiles
   samples.sort((p, q) => p[0] - q[0]);
-  let c0 = samples[Math.floor(samples.length * 0.25)].slice();
-  let c1 = samples[Math.floor(samples.length * 0.75)].slice();
+  // In inner-fallback mode, trim extreme 15% luminance tails so any fingertip touching an inner margin cannot steal a bg cluster
+  const clusterSamples =
+    usedInnerFallback && samples.length >= 30
+      ? samples.slice(Math.floor(samples.length * 0.15), Math.ceil(samples.length * 0.85))
+      : samples;
+  let c0 = clusterSamples[Math.floor(clusterSamples.length * 0.25)].slice();
+  let c1 = clusterSamples[Math.floor(clusterSamples.length * 0.75)].slice();
 
   for (let iter = 0; iter < 8; iter++) {
     let s0 = [0, 0, 0, 0];
     let s1 = [0, 0, 0, 0];
-    for (const s of samples) {
+    for (const s of clusterSamples) {
       const d0 = labDistSq(s[0], s[1], s[2], c0[0], c0[1], c0[2]);
       const d1 = labDistSq(s[0], s[1], s[2], c1[0], c1[1], c1[2]);
       if (d0 <= d1) {

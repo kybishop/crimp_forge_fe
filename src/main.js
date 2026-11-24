@@ -376,7 +376,11 @@ function bindControls() {
     if (!state.combinedMetrics) return;
     try {
       const hand = state.combinedMetrics.multiShot?.hand || getActiveShot()?.hand || 'right';
-      downloadTextFile(`measuremycrimp-${hand}-edge.scad`, formatOpenScad(state.combinedMetrics, hand));
+      const isBi = Boolean(state.combinedMetrics.multiShot?.isBilateral);
+      const filename = isBi
+        ? `measuremycrimp-bilateral-${hand}-edge.scad`
+        : `measuremycrimp-${hand}-edge.scad`;
+      downloadTextFile(filename, formatOpenScad(state.combinedMetrics, hand));
       showToast('Downloaded OpenSCAD 3D-print file!');
       trackEvent('export_scad', { shots: state.shots.length });
     } catch {
@@ -610,13 +614,13 @@ function addDecodedCanvasAsShot(canvas, focalLength35mm = null, isDemo = false, 
   return true;
 }
 
-function selectShot(shotId) {
+function selectShot(shotId, { restoreTrayFocus = false } = {}) {
   if (!state.shots.some((s) => s.id === shotId)) return;
   state.activeShotId = shotId;
-  syncActiveShotToUI();
+  syncActiveShotToUI({ restoreTrayFocus });
 }
 
-function removeShot(shotId) {
+function removeShot(shotId, { restoreTrayFocus = false } = {}) {
   const idx = state.shots.findIndex((s) => s.id === shotId);
   if (idx < 0) return;
   const [removed] = state.shots.splice(idx, 1);
@@ -631,7 +635,7 @@ function removeShot(shotId) {
     const nextIdx = Math.min(idx, state.shots.length - 1);
     state.activeShotId = state.shots[nextIdx].id;
   }
-  syncActiveShotToUI();
+  syncActiveShotToUI({ restoreTrayFocus });
 }
 
 function clearAllShots() {
@@ -758,7 +762,7 @@ function computeShotQuality(shot) {
   });
 }
 
-function syncActiveShotToUI() {
+function syncActiveShotToUI({ restoreTrayFocus = false } = {}) {
   const shot = getActiveShot();
   if (!shot) return;
 
@@ -775,10 +779,10 @@ function syncActiveShotToUI() {
     { render: false },
   );
   editor.resizeAndRender();
-  recomputeCombinedAndRender({ skipEditorSync: true });
+  recomputeCombinedAndRender({ skipEditorSync: true, restoreTrayFocus });
 }
 
-function recomputeCombinedAndRender({ skipEditorSync = false } = {}) {
+function recomputeCombinedAndRender({ skipEditorSync = false, restoreTrayFocus = false } = {}) {
   const shot = getActiveShot();
   if (!shot) return;
 
@@ -795,7 +799,7 @@ function recomputeCombinedAndRender({ skipEditorSync = false } = {}) {
     });
   }
 
-  renderShotTray();
+  renderShotTray({ restoreFocus: restoreTrayFocus });
   renderResults();
 }
 
@@ -852,7 +856,7 @@ function updateStatusBanner(shot) {
   dom.statusMeta.textContent = `Processed locally in ${shot.lastElapsedMs} ms · ${shot.sourceW}×${shot.sourceH}px`;
 }
 
-function renderShotTray() {
+function renderShotTray({ restoreFocus = false } = {}) {
   if (!state.shots.length) {
     dom.shotTray.hidden = true;
     return;
@@ -895,7 +899,7 @@ function renderShotTray() {
     })
     .join('');
 
-  const trayHadFocus = dom.shotTrayList.contains(document.activeElement);
+  const trayHadFocus = restoreFocus && dom.shotTrayList.contains(document.activeElement);
   const isDemoOnly = state.shots.length === 1 && state.shots[0].isDemo;
   const canAddMore = state.shots.length < MAX_SHOTS && !isDemoOnly;
   const addLabel =
@@ -912,13 +916,13 @@ function renderShotTray() {
   dom.shotTrayList.querySelectorAll('[data-shot-id]').forEach((el) => {
     el.addEventListener('click', (e) => {
       if (e.target.closest('[data-remove-shot]')) return;
-      selectShot(el.dataset.shotId);
+      selectShot(el.dataset.shotId, { restoreTrayFocus: true });
     });
     el.addEventListener('keydown', (e) => {
       if (e.target.closest('[data-remove-shot]')) return;
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        selectShot(el.dataset.shotId);
+        selectShot(el.dataset.shotId, { restoreTrayFocus: true });
       }
     });
   });
@@ -926,7 +930,7 @@ function renderShotTray() {
   dom.shotTrayList.querySelectorAll('[data-remove-shot]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      removeShot(btn.dataset.removeShot);
+      removeShot(btn.dataset.removeShot, { restoreTrayFocus: true });
     });
   });
 
@@ -936,7 +940,9 @@ function renderShotTray() {
   }
 
   if (trayHadFocus && state.activeShotId) {
-    dom.shotTrayList.querySelector(`[data-shot-id="${state.activeShotId}"]`)?.focus();
+    dom.shotTrayList
+      .querySelector(`[data-shot-id="${state.activeShotId}"]`)
+      ?.focus({ preventScroll: true });
   }
 
   // Nudge bar copy

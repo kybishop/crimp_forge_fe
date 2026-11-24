@@ -18,7 +18,6 @@ export const CARD = {
 
 export const RULER_DEFAULTS = {
   DISTANCE_MM: 100,
-  DISTANCE_IN: 4,
 };
 
 /**
