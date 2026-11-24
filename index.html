@@ -25,7 +25,7 @@
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f1318'/%3E%3Crect x='4' y='13' width='5.2' height='15' rx='1.5' fill='%2338bdf8'/%3E%3Crect x='10.4' y='7' width='5.2' height='21' rx='1.5' fill='%2322c55e'/%3E%3Crect x='16.8' y='10' width='5.2' height='18' rx='1.5' fill='%23f59e0b'/%3E%3Crect x='23.2' y='17' width='4.8' height='11' rx='1.5' fill='%23f43f5e'/%3E%3C/svg%3E"
     />
 
-    <link rel="stylesheet" href="./styles.css?v=14" />
+    <link rel="stylesheet" href="./styles.css?v=15" />
 
     <!-- Structured Data for Search Engines -->
     <script type="application/ld+json">
@@ -63,8 +63,8 @@
 
         <div class="header-controls">
           <div class="seg-group" role="group" aria-label="Display units">
-            <button type="button" class="seg-btn seg-btn--active" data-unit="mm">mm</button>
-            <button type="button" class="seg-btn" data-unit="in">in</button>
+            <button type="button" class="seg-btn seg-btn--active" data-unit="mm" aria-pressed="true">mm</button>
+            <button type="button" class="seg-btn" data-unit="in" aria-pressed="false">in</button>
           </div>
         </div>
       </div>
@@ -129,7 +129,7 @@
             <div>
               <strong>Shoot flat ~1.5 ft up · take 3 shots</strong>
               <p>Use your normal 1× camera, hold your phone flat ~1.5 ft above the table, and lift &amp; re-set your hand between 3 shots to average out pose variation.</p>
-              <p class="tip-card__bonus"><strong>Bonus:</strong> Most people's left and right hands differ slightly, so consider measuring each hand separately for the best fit.</p>
+              <p class="tip-card__bonus"><strong>Bonus:</strong> Most people's left and right hands differ slightly, so consider uploading photos of both hands for a better overall average.</p>
             </div>
           </div>
         </div>
@@ -155,7 +155,7 @@
             </button>
             <button id="demo-btn" type="button" class="btn btn--ghost">Try Sample Demo</button>
           </div>
-          <p class="drop-zone__hint">Select or drag &amp; drop 1–3 photos (3 shots recommended) · Nothing is ever uploaded; all calculations run in your browser.</p>
+          <p class="drop-zone__hint">Select or drag &amp; drop 1–6 photos (3+ shots recommended) · Nothing is ever uploaded; all calculations run in your browser.</p>
         </div>
       </section>
 
@@ -193,13 +193,13 @@
         <div class="toolbar">
           <div class="toolbar__group">
             <div class="seg-group" role="group" aria-label="Canvas view">
-              <button type="button" class="seg-btn seg-btn--active" data-view="original">Original Photo</button>
-              <button type="button" class="seg-btn" data-view="rectified">Rectified Flat Grid</button>
+              <button type="button" class="seg-btn seg-btn--active" data-view="original" aria-pressed="true">Original Photo</button>
+              <button type="button" class="seg-btn" data-view="rectified" aria-pressed="false">Rectified Flat Grid</button>
             </div>
 
             <div class="seg-group" role="group" aria-label="Hand side">
-              <button type="button" class="seg-btn seg-btn--active" data-hand="right">Right Hand</button>
-              <button type="button" class="seg-btn" data-hand="left">Left Hand</button>
+              <button type="button" class="seg-btn seg-btn--active" data-hand="right" aria-pressed="true">Right Hand</button>
+              <button type="button" class="seg-btn" data-hand="left" aria-pressed="false">Left Hand</button>
             </div>
           </div>
 
@@ -370,6 +370,6 @@
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <script type="module" src="./src/main.js?v=11"></script>
+    <script type="module" src="./src/main.js?v=12"></script>
   </body>
 </html>

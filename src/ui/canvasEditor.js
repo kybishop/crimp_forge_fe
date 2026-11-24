@@ -81,6 +81,12 @@ export class CanvasEditor {
     this.sourceRgba = sourceRgba;
     this.sourceW = sourceCanvas.width;
     this.sourceH = sourceCanvas.height;
+    this.dragTarget = null;
+    this.activePointerId = null;
+    this.dragStartPos = null;
+    this.dragMoved = false;
+    this.pointerCanvasPos = null;
+    this.canvas.style.cursor = 'default';
     this._clearRectifiedCache();
     if (render) {
       this.resizeAndRender();

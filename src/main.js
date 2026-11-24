@@ -198,7 +198,7 @@ function bindControls() {
       state.viewMode = btn.dataset.view;
       syncToggleUI();
       if (getActiveShot()) {
-        editor.setState({ viewMode: state.viewMode });
+        editor.setState({ viewMode: state.viewMode }, { render: false });
         editor.resizeAndRender();
       }
     });
@@ -294,10 +294,13 @@ function bindControls() {
       );
       if (!calib) return;
       shot.calibration = calib;
+      shot.calibrationManuallyEdited = true;
       recomputeShotMetrics(shot);
       recomputeCombinedAndRender();
     }
   });
+  dom.rulerDistInput.addEventListener('change', () => syncToggleUI());
+  dom.rulerDistInput.addEventListener('blur', () => syncToggleUI());
 
   // Reset markers back to original auto-detected positions
   dom.resetMarkersBtn?.addEventListener('click', () => {
@@ -305,6 +308,7 @@ function bindControls() {
     if (!shot) return;
     shot.handAuto = true;
     shot.baselineAngleDeg = 0;
+    shot.rulerDistMm = RULER_DEFAULTS.DISTANCE_MM;
     shot.calibrationManuallyEdited = false;
     shot.fingersManuallyEdited = false;
     runFullDetectionForShot(shot);
@@ -403,9 +407,21 @@ function syncToggleUI() {
   const activeHand = shot?.hand || 'right';
   const activeRulerDist = shot?.rulerDistMm ?? RULER_DEFAULTS.DISTANCE_MM;
 
-  dom.unitBtns.forEach((b) => b.classList.toggle('seg-btn--active', b.dataset.unit === state.unit));
-  dom.viewBtns.forEach((b) => b.classList.toggle('seg-btn--active', b.dataset.view === state.viewMode));
-  dom.handBtns.forEach((b) => b.classList.toggle('seg-btn--active', b.dataset.hand === activeHand));
+  dom.unitBtns.forEach((b) => {
+    const active = b.dataset.unit === state.unit;
+    b.classList.toggle('seg-btn--active', active);
+    b.setAttribute('aria-pressed', active ? 'true' : 'false');
+  });
+  dom.viewBtns.forEach((b) => {
+    const active = b.dataset.view === state.viewMode;
+    b.classList.toggle('seg-btn--active', active);
+    b.setAttribute('aria-pressed', active ? 'true' : 'false');
+  });
+  dom.handBtns.forEach((b) => {
+    const active = b.dataset.hand === activeHand;
+    b.classList.toggle('seg-btn--active', active);
+    b.setAttribute('aria-pressed', active ? 'true' : 'false');
+  });
 
   dom.rulerControls.hidden = activeMode !== 'ruler';
   dom.rulerUnitLabel.textContent = state.unit === 'in' ? 'inches' : 'mm';
@@ -889,20 +905,19 @@ function renderShotTray() {
       if (st?.unreliable) {
         warnCls = 'shot-card--bad';
         badgeHtml = `<span class="shot-card__badge shot-card__badge--bad">${state.shots.length > 1 ? 'Low conf. (excluded)' : 'Low confidence'}</span>`;
-      } else if (st?.handMismatch) {
-        warnCls = 'shot-card--warn';
-        badgeHtml = `<span class="shot-card__badge">${shot.hand === 'left' ? 'Left' : 'Right'} hand?</span>`;
       } else if (st?.isOutlier) {
         warnCls = 'shot-card--warn';
         badgeHtml = `<span class="shot-card__badge">Outlier (${formatVal(st.outlierDiffMm, state.unit)})</span>`;
       }
 
+      const handLabel = shot.hand === 'left' ? 'Left' : 'Right';
+
       return `
-        <div class="shot-card ${isActive ? 'shot-card--active' : ''} ${warnCls}" role="listitem" data-shot-id="${shot.id}" tabindex="0">
+        <div class="shot-card ${isActive ? 'shot-card--active' : ''} ${warnCls}" role="listitem" data-shot-id="${shot.id}" tabindex="0"${isActive ? ' aria-current="true"' : ''}>
           <img class="shot-card__thumb" src="${shot.thumbUrl}" alt="Shot ${i + 1}" />
           <div class="shot-card__meta">
             <span class="shot-card__title">Shot ${i + 1}</span>
-            <span class="shot-card__sub">${errLabel} · ${shot.mode === 'ruler' ? 'Ruler' : 'Card'}</span>
+            <span class="shot-card__sub">${errLabel} · ${handLabel} · ${shot.mode === 'ruler' ? 'Ruler' : 'Card'}</span>
             ${badgeHtml}
           </div>
           <button type="button" class="shot-card__remove" data-remove-shot="${shot.id}" aria-label="Remove Shot ${i + 1}" title="Remove photo">×</button>
@@ -960,25 +975,26 @@ function renderShotTray() {
       ? `${usedCount} / ${RECOMMENDED_SHOTS} valid${pillDone ? ' ✓' : ''}`
       : `${count} / ${RECOMMENDED_SHOTS} photos${pillDone ? ' ✓' : ''}`;
 
+  const bilateralLabel = ms?.isBilateral ? ' Left & Right' : '';
   let nudgeMsg;
   if (isDemoOnly) {
-    nudgeMsg = 'Upload 1–3 real photos of your hand to measure your exact offsets.';
+    nudgeMsg = 'Upload 1–6 real photos of your hand (or both hands) to measure your exact offsets.';
   } else if (ms?.unreliable) {
     nudgeMsg = 'Could not reliably detect a card/ruler and 4 fingers. Retake following Steps 1–3, or drag the handles manually.';
-  } else if (count === 1) {
-    nudgeMsg =
-      'Instant result ready! For ~40% tighter accuracy, lift your hand, relax, and add 2 more photos (3 total) to average out pose variation.';
   } else if (ms?.hasUnreliableShots) {
     nudgeMsg = `${ms.usedCount} of ${count} photos used (low-confidence shot excluded). Remove the flagged photo or drag its handles manually.`;
-  } else if (count === 2) {
+  } else if (usedCount === 1) {
     nudgeMsg =
-      '2-photo average active. Lift & re-set your hand for 1 more shot (3 total) so we can verify repeatability and catch any outlier.';
+      'Instant result ready! For ~40% tighter accuracy, lift your hand, relax, and add 2 more photos (or your other hand) to average out variation.';
+  } else if (usedCount === 2) {
+    nudgeMsg =
+      `2-photo${bilateralLabel} average active. Add 1 more photo (3+ total) so we can verify repeatability and catch any outlier.`;
   } else {
     const rep =
       ms?.repeatabilityMm != null
         ? `±${formatVal(ms.repeatabilityMm, state.unit)} measured spread`
         : 'active';
-    nudgeMsg = `${ms?.usedCount || count}-photo consensus (${rep}). Click any shot above to inspect or nudge its handles.`;
+    nudgeMsg = `${usedCount}-photo${bilateralLabel} consensus (${rep}). Click any shot above to inspect or nudge its handles.`;
   }
 
   dom.shotTrayNudge.innerHTML = `
@@ -999,6 +1015,8 @@ function renderResults() {
   if (ms?.unreliable) {
     dom.resultsSubtitle.textContent =
       'Detection confidence is too low to trust these numbers. Verify handles above or retake the photo.';
+  } else if (ms && ms.isBilateral && ms.usedCount > 1) {
+    dom.resultsSubtitle.textContent = `Averaged across ${ms.usedCount} photos (${ms.leftCount} Left, ${ms.rightCount} Right, relative to middle = 0.0 baseline), ready for custom edge orders or 3D printing.`;
   } else if (ms && ms.usedCount > 1) {
     dom.resultsSubtitle.textContent = `Averaged across ${ms.usedCount} photos (relative to middle = 0.0 baseline), ready for custom edge orders or 3D printing.`;
   } else {
@@ -1101,7 +1119,7 @@ function renderQualityReport(shot, ms) {
   dom.qualityTip.textContent = topTip;
 
   const needsAttention =
-    grade === 'poor' || Boolean(ms?.hasOutliers || ms?.hasHandMismatch || ms?.hasUnreliableShots);
+    grade === 'poor' || Boolean(ms?.hasOutliers || ms?.hasUnreliableShots);
   const autoOpenKey = `${shot.id}:${needsAttention ? '1' : '0'}`;
   if (needsAttention && state.lastQualityAutoOpenKey !== autoOpenKey) {
     dom.qualityDrawer.open = true;
@@ -1111,7 +1129,7 @@ function renderQualityReport(shot, ms) {
   const checks = [];
   if (isMulti && ms.repeatabilityMm !== null) {
     const repStatus =
-      ms.hasHandMismatch || ms.hasOutliers || ms.hasUnreliableShots || ms.repeatabilityMm > 1.5
+      ms.hasOutliers || ms.hasUnreliableShots || ms.repeatabilityMm > 1.5
         ? 'warn'
         : 'ok';
     const repStr =
@@ -1119,15 +1137,15 @@ function renderQualityReport(shot, ms) {
         ? `±${(ms.repeatabilityMm / 25.4).toFixed(2)} in`
         : `±${ms.repeatabilityMm.toFixed(1)} mm`;
     checks.push({
-      label: 'Multi-Shot Spread',
+      label: ms.isBilateral ? 'Bilateral Spread' : 'Multi-Shot Spread',
       status: repStatus,
       value: `${repStr} (${ms.usedCount}/${ms.shotCount})`,
       tip: ms.hasUnreliableShots
         ? 'A low-confidence shot was excluded from the average.'
         : ms.hasOutliers
           ? 'One shot differed significantly and was automatically downweighted.'
-          : ms.hasHandMismatch
-            ? 'Opposite-hand shot excluded from average.'
+          : ms.isBilateral
+            ? `Averaging ${ms.leftCount} Left + ${ms.rightCount} Right photos across Index, Ring, and Pinky offsets.`
             : 'Measured cross-photo RMS spread across Index, Ring, and Pinky offsets.',
     });
   }

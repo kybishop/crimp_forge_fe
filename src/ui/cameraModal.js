@@ -42,6 +42,7 @@ export class CameraModal {
     this.el.modal.hidden = false;
     this.el.levelPill.hidden = true;
     this.el.statusText.textContent = 'Starting camera…';
+    this.el.snapBtn.disabled = true;
     this.el.snapBtn.classList.remove('btn--ready');
     if (this.el.hudBadges) this.el.hudBadges.innerHTML = '';
 
@@ -49,6 +50,22 @@ export class CameraModal {
       if (e.key === 'Escape') {
         e.preventDefault();
         this.close();
+        return;
+      }
+      if (e.key === 'Tab') {
+        const focusables = Array.from(
+          this.el.modal.querySelectorAll('button:not([disabled]), [tabindex]:not([tabindex="-1"])'),
+        ).filter((el) => !el.hidden && el.offsetParent !== null);
+        if (!focusables.length) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener('keydown', this._keyHandler);
@@ -87,6 +104,7 @@ export class CameraModal {
         }
         return;
       }
+      this.el.snapBtn.disabled = false;
       this.el.statusText.textContent = 'Hold phone ~1.5 ft directly overhead. Frame card or ruler inside cyan box.';
       this._startLiveQualityLoop();
     } catch (err) {
@@ -98,6 +116,7 @@ export class CameraModal {
         }
       }
       if (sessionId !== this._sessionId) return;
+      this.el.snapBtn.disabled = true;
       this.el.statusText.textContent = `Camera permission denied or unavailable (${err.name}). Use Upload Photos instead.`;
     }
   }
@@ -119,6 +138,7 @@ export class CameraModal {
       this.orientationHandler = null;
     }
     this.el.levelPill.hidden = true;
+    this.el.snapBtn.disabled = true;
     this.el.snapBtn.classList.remove('btn--ready');
     this.el.modal.hidden = true;
     if (this._lastFocused && this._lastFocused.isConnected) {

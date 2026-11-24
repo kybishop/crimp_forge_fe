@@ -22,11 +22,15 @@ export function detectFingers(srcRgba, srcW, srcH, calibration, options = {}) {
     baselineAngleDeg = 0,
   } = options;
 
-  const pxPerMm = METRIC_ROI.PX_PER_MM;
-  const outW = Math.round(METRIC_ROI.WIDTH_MM * pxPerMm);
-  const outH = Math.round(METRIC_ROI.HEIGHT_MM * pxPerMm);
   const originX = METRIC_ROI.ORIGIN_X_MM;
   const originY = METRIC_ROI.ORIGIN_Y_MM;
+  const roiWidthMm = Math.max(
+    METRIC_ROI.WIDTH_MM,
+    Math.min(540, (calibration.refWidthMm || 85.6) + 36 - originX),
+  );
+  const pxPerMm = Math.min(METRIC_ROI.PX_PER_MM, 1600 / roiWidthMm);
+  const outW = Math.round(roiWidthMm * pxPerMm);
+  const outH = Math.round(METRIC_ROI.HEIGHT_MM * pxPerMm);
 
   const warped = warpRegionToMetric(
     srcRgba,

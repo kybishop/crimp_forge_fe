@@ -23,8 +23,12 @@ export function formatSpecText(metrics, hand = 'right', unit = 'mm') {
   const sp = metrics.centerSpacingMm;
   const ms = metrics.multiShot;
 
+  const handTitle = ms?.isBilateral
+    ? 'Left & Right Average'
+    : `${hand === 'left' ? 'Left' : 'Right'} Hand`;
+
   const lines = [
-    `${SITE_CONFIG.APP_NAME} - Finger Spec Sheet (${hand === 'left' ? 'Left' : 'Right'} Hand)`,
+    `${SITE_CONFIG.APP_NAME} - Finger Spec Sheet (${handTitle})`,
     `--------------------------------------------------`,
     `Vertical Offsets (relative to Middle = 0.0):`,
     `  Index:   ${formatVal(off.index, unit, true)}`,
@@ -64,7 +68,7 @@ export function formatSpecJson(metrics, hand = 'right') {
   const payload = {
     generator: SITE_CONFIG.APP_NAME,
     version: SITE_CONFIG.APP_VERSION,
-    hand,
+    hand: ms?.isBilateral ? 'both' : hand,
     units: 'mm',
     offsetsFromMiddleMm: {
       index: r(metrics.offsetsFromMiddleMm.index),
@@ -93,6 +97,9 @@ export function formatSpecJson(metrics, hand = 'right') {
     payload.multiShot = {
       shotCount: ms.shotCount,
       usedCount: ms.usedCount,
+      isBilateral: Boolean(ms.isBilateral),
+      leftCount: ms.leftCount ?? 0,
+      rightCount: ms.rightCount ?? 0,
       repeatabilityMm: ms.repeatabilityMm,
       combinedErrorMm: ms.combinedErrorMm,
       perFingerSpreadMm: ms.perFingerSpreadMm,
@@ -117,7 +124,9 @@ export function formatOpenScad(metrics, hand = 'right') {
         : `\n// Multi-shot consensus: ${ms.usedCount}/${ms.shotCount} photos`
       : '';
 
-  return `// ${SITE_CONFIG.APP_NAME} - Custom Ergonomic Climbing Edge (${hand} hand)${multiNote}
+  const scadHandDesc = ms?.isBilateral ? `Left & Right average, ${hand} hand layout` : `${hand} hand`;
+
+  return `// ${SITE_CONFIG.APP_NAME} - Custom Ergonomic Climbing Edge (${scadHandDesc})${multiNote}
 // Units: millimeters. Print in PETG/PLA+ with >= 5 perimeters & 40% gyroid infill.
 
 edge_depth = 20.0;       // Crimp pad depth (mm)
@@ -207,7 +216,10 @@ export function downloadSpecCardPng(metrics, hand = 'right', unit = 'mm') {
         ? `${ms.usedCount}-PHOTO AVERAGE (±${formatVal(ms.repeatabilityMm, unit).toUpperCase()})`
         : `${ms.usedCount}/${ms.shotCount} PHOTOS USED`
       : '100% ON-DEVICE CALIBRATION';
-  ctx.fillText(`${hand === 'left' ? 'LEFT' : 'RIGHT'} HAND SPEC SHEET · ${subTag}`, 48, 98);
+  const handBanner = ms?.isBilateral
+    ? 'LEFT & RIGHT AVG SPEC SHEET'
+    : `${hand === 'left' ? 'LEFT' : 'RIGHT'} HAND SPEC SHEET`;
+  ctx.fillText(`${handBanner} · ${subTag}`, 48, 98);
 
   // 4 finger stat cards
   const order = hand === 'left' ? ['pinky', 'ring', 'middle', 'index'] : ['index', 'middle', 'ring', 'pinky'];

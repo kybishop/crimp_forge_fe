@@ -1,11 +1,11 @@
 /**
  * Pure multi-shot measurement aggregation, outlier detection, and repeatability analysis.
- * Combines 1–5 photos of the same hand using quality-weighted averaging (1 / err^2)
- * with Huber outlier downweighting when >= 3 shots are present.
+ * Combines 1–6 photos (single hand or bilateral Left + Right average) using quality-weighted
+ * averaging (1 / err^2) with Huber outlier downweighting when >= 3 shots are present.
  */
 
 export const RECOMMENDED_SHOTS = 3;
-export const MAX_SHOTS = 5;
+export const MAX_SHOTS = 6;
 export const OUTLIER_THRESHOLD_MM = 2.5;
 
 const FINGER_IDS = ['index', 'middle', 'ring', 'pinky'];
@@ -67,6 +67,9 @@ export function combineShotMetrics(shots, preferredHand = null) {
         usedCount: isUnreliable ? 0 : 1,
         recommendedShots: RECOMMENDED_SHOTS,
         hand: consensusHand,
+        isBilateral: false,
+        leftCount: isUnreliable ? 0 : consensusHand === 'left' ? 1 : 0,
+        rightCount: isUnreliable ? 0 : consensusHand === 'right' ? 1 : 0,
         repeatabilityMm: null,
         perFingerSpreadMm: null,
         spanSpreadMm: null,
@@ -98,32 +101,33 @@ export function combineShotMetrics(shots, preferredHand = null) {
     };
   }
 
-  // Multi-shot (>= 2): prefer reliable shots for consensus hand & averaging
+  // Multi-shot (>= 2): average all reliable shots across Left and/or Right hands
+  // (every shot maps fingers to anatomical index/middle/ring/pinky IDs)
   const reliablePool = validShots.filter((s) => !s.qualityReport?.unreliable);
+  let rCnt = 0;
+  let lCnt = 0;
   if (reliablePool.length > 0) {
-    let rCnt = 0;
-    let lCnt = 0;
     for (const s of reliablePool) {
       if (s.hand === 'left') lCnt++;
       else rCnt++;
     }
     consensusHand =
-      rCnt === lCnt ? preferredHand || reliablePool[0].hand || 'right' : rCnt > lCnt ? 'right' : 'left';
+      preferredHand ||
+      (rCnt === lCnt ? reliablePool[0].hand || 'right' : rCnt > lCnt ? 'right' : 'left');
   }
+  const isBilateral = rCnt > 0 && lCnt > 0;
 
   const statuses = validShots.map((s, idx) => {
     const isUnreliable = Boolean(s.qualityReport?.unreliable);
-    const handMismatch = !isUnreliable && (s.hand || 'right') !== consensusHand;
     const estErr = s.qualityReport?.estimatedErrorMm ?? 1.2;
-    const excluded = isUnreliable || handMismatch;
-    const baseWeight = excluded ? 0 : 1 / Math.max(0.5, estErr) ** 2;
+    const baseWeight = isUnreliable ? 0 : 1 / Math.max(0.5, estErr) ** 2;
     return {
       shot: s,
       id: s.id,
       index: idx,
-      included: !excluded,
+      included: !isUnreliable,
       unreliable: isUnreliable,
-      handMismatch,
+      handMismatch: false,
       isOutlier: false,
       outlierDiffMm: 0,
       weight: baseWeight,
@@ -145,6 +149,9 @@ export function combineShotMetrics(shots, preferredHand = null) {
         usedCount: 0,
         recommendedShots: RECOMMENDED_SHOTS,
         hand: consensusHand,
+        isBilateral: false,
+        leftCount: 0,
+        rightCount: 0,
         repeatabilityMm: null,
         perFingerSpreadMm: null,
         spanSpreadMm: null,
@@ -164,9 +171,9 @@ export function combineShotMetrics(shots, preferredHand = null) {
     };
   }
 
-  // If only 1 reliable shot remained after excluding unreliable/mismatched ones, pass through its metrics cleanly
+  // If only 1 reliable shot remained after excluding unreliable ones, pass through its metrics cleanly
   const hasUnreliableShots = statuses.some((st) => st.unreliable);
-  const hasHandMismatch = statuses.some((st) => st.handMismatch);
+  const hasHandMismatch = false;
   if (matched.length === 1) {
     const only = matched[0];
     only.weight = 1;
@@ -179,9 +186,6 @@ export function combineShotMetrics(shots, preferredHand = null) {
         .map((st) => `Shot ${st.index + 1}`)
         .join(', ');
       topTip = `${badNums} failed detection and was excluded from the result. Remove it or drag its handles manually.`;
-    } else if (hasHandMismatch) {
-      const mmIdx = statuses.find((st) => st.handMismatch).index + 1;
-      topTip = `Shot ${mmIdx} was detected as the opposite hand (excluded from average). Click it above to toggle Right/Left or remove it.`;
     }
     return {
       ...only.shot.metrics,
@@ -189,7 +193,10 @@ export function combineShotMetrics(shots, preferredHand = null) {
         shotCount: validShots.length,
         usedCount: 1,
         recommendedShots: RECOMMENDED_SHOTS,
-        hand: consensusHand,
+        hand: only.shot.hand || consensusHand,
+        isBilateral: false,
+        leftCount: (only.shot.hand || consensusHand) === 'left' ? 1 : 0,
+        rightCount: (only.shot.hand || consensusHand) === 'right' ? 1 : 0,
         repeatabilityMm: null,
         perFingerSpreadMm: null,
         spanSpreadMm: null,
@@ -301,6 +308,7 @@ export function combineShotMetrics(shots, preferredHand = null) {
   const outlierList = statuses.filter((st) => st.isOutlier);
   const hasOutliers = outlierList.length > 0;
 
+  const bilateralTag = isBilateral ? ' Left & Right' : '';
   let topTip;
   if (hasUnreliableShots) {
     const badNums = statuses
@@ -308,18 +316,15 @@ export function combineShotMetrics(shots, preferredHand = null) {
       .map((st) => `Shot ${st.index + 1}`)
       .join(', ');
     topTip = `${badNums} had low confidence and was excluded from the average (${matched.length} good photos averaged). Remove it or drag its handles manually.`;
-  } else if (hasHandMismatch) {
-    const mmIdx = statuses.find((st) => st.handMismatch).index + 1;
-    topTip = `Shot ${mmIdx} was detected as the opposite hand (excluded from average). Click it above to toggle Right/Left or remove it.`;
   } else if (hasOutliers) {
     const o = outlierList[0];
     topTip = `Shot ${o.index + 1} differs by ${o.outlierDiffMm.toFixed(1)} mm from the others (downweighted automatically). Click it to inspect or remove.`;
   } else if (matched.length < RECOMMENDED_SHOTS) {
-    topTip = `${matched.length}-photo average active (±${repeatabilityMm.toFixed(1)} mm spread). Add 1 more photo (${RECOMMENDED_SHOTS} total) to verify repeatability and catch any outlier.`;
+    topTip = `${matched.length}-photo${bilateralTag} average active (±${repeatabilityMm.toFixed(1)} mm spread). Add 1 more photo (${RECOMMENDED_SHOTS} total) to verify repeatability and catch any outlier.`;
   } else if (repeatabilityMm <= 1.0) {
-    topTip = `${matched.length}-photo consensus locked in (±${repeatabilityMm.toFixed(1)} mm repeatability). Measurements are well within your target tolerance.`;
+    topTip = `${matched.length}-photo${bilateralTag} consensus locked in (±${repeatabilityMm.toFixed(1)} mm repeatability). Measurements are well within your target tolerance.`;
   } else {
-    topTip = `${matched.length}-photo average active (±${repeatabilityMm.toFixed(1)} mm spread). Click through shots above to verify markers or re-shoot keeping the back of your hand level.`;
+    topTip = `${matched.length}-photo${bilateralTag} average active (±${repeatabilityMm.toFixed(1)} mm spread). Click through shots above to verify markers or re-shoot keeping the back of your hand level.`;
   }
 
   return {
@@ -338,6 +343,9 @@ export function combineShotMetrics(shots, preferredHand = null) {
       usedCount: matched.length,
       recommendedShots: RECOMMENDED_SHOTS,
       hand: consensusHand,
+      isBilateral,
+      leftCount: lCnt,
+      rightCount: rCnt,
       repeatabilityMm: Number(repeatabilityMm.toFixed(2)),
       perFingerSpreadMm: {
         index: Number(perFingerSpreadMm.index.toFixed(2)),

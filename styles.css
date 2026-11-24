@@ -164,14 +164,13 @@ body {
   transition: transform 0.08s ease, background 0.15s, border-color 0.15s;
 }
 
-.btn:active {
+.btn:not(:disabled):active {
   transform: translateY(1px);
 }
 
 .btn:disabled {
   opacity: 0.42;
   cursor: not-allowed;
-  pointer-events: none;
 }
 
 .btn--sm {
@@ -184,7 +183,7 @@ body {
   color: #11151b;
 }
 
-.btn--primary:hover {
+.btn--primary:not(:disabled):hover {
   background: var(--accent-hover);
 }
 
@@ -200,7 +199,7 @@ body {
   border-color: #364355;
 }
 
-.btn--secondary:hover {
+.btn--secondary:not(:disabled):hover {
   background: #283342;
 }
 
@@ -210,7 +209,7 @@ body {
   border-color: var(--border);
 }
 
-.btn--ghost:hover {
+.btn--ghost:not(:disabled):hover {
   color: var(--text);
   border-color: #46566c;
 }
@@ -1257,6 +1256,8 @@ body {
 .camera-dialog {
   width: 100%;
   max-width: 640px;
+  max-height: calc(100vh - 28px);
+  max-height: calc(100dvh - 28px);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -1267,6 +1268,7 @@ body {
 
 .camera-dialog__head,
 .camera-dialog__foot {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1287,8 +1289,12 @@ body {
 
 .camera-viewport {
   position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
   width: 100%;
   aspect-ratio: 4 / 3;
+  max-height: 68vh;
+  max-height: 68dvh;
   background: #000;
   overflow: hidden;
 }

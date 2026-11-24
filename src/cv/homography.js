@@ -296,7 +296,7 @@ export function buildRulerCalibration(p1, p2, knownDistMm, imageW, imageH, focal
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const pxDist = Math.hypot(dx, dy);
-  if (pxDist < 10 || knownDistMm <= 0) return null;
+  if (!Number.isFinite(pxDist) || pxDist < 10 || !Number.isFinite(knownDistMm) || knownDistMm <= 0) return null;
 
   const scale = knownDistMm / pxDist; // mm per px
   const angle = Math.atan2(dy, dx);
