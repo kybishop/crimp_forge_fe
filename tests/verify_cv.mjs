@@ -1397,6 +1397,142 @@ function assertClose(actual, expected, tol, label) {
     assertClose(tf.metrics.offsetsFromMiddleMm.pinky, trueOff.pinky, 1.8, 'Tightly-framed white-paper card pinky offset');
   }
 
+  // 12a-iv. Low-gap (2 mm) edge-to-edge 200 mm ruler on light wood & white paper,
+  // tilted 90%-width tight card, and normal card on white paper with outer-margin thumb contamination
+  for (const bgCfg of [
+    { label: '200 mm edge-to-edge light wood (gap=2 mm, hand x=0)', bg: [214, 192, 156], skin: [188, 128, 96] },
+    { label: '200 mm edge-to-edge white paper (gap=2 mm, hand x=0)', bg: [242, 240, 236], skin: [204, 152, 120] },
+  ]) {
+    const rw = 1200;
+    const rh = 720;
+    const rgba2 = new Uint8ClampedArray(rw * rh * 4);
+    const c2 = buildRulerCalibration({ x: 15, y: 200 }, { x: 1185, y: 200 }, 200, rw, rh, 26);
+    const lowTopY = CARD.HEIGHT_MM + 2.0;
+    const specs2 = [
+      { x0: 0, w: trueWid.index, topY: lowTopY - trueOff.index },
+      { x0: trueWid.index, w: trueWid.middle, topY: lowTopY - trueOff.middle },
+      { x0: trueWid.index + trueWid.middle, w: trueWid.ring, topY: lowTopY - trueOff.ring },
+      { x0: trueWid.index + trueWid.middle + trueWid.ring, w: trueWid.pinky, topY: lowTopY - trueOff.pinky },
+    ];
+    const last2 = specs2[3];
+    for (let y = 0; y < rh; y++) {
+      for (let x = 0; x < rw; x++) {
+        const mm = projectPoint(c2.H, x, y);
+        let [r, g, b] = bgCfg.bg;
+        if (x >= 15 && x <= 1185 && y >= 135 && y <= 200) {
+          r = 42; g = 46; b = 52;
+        }
+        let inHand = false;
+        let shade = 1.0;
+        for (let fi = 0; fi < 4; fi++) {
+          const f = specs2[fi];
+          if (mm.x >= f.x0 && mm.x <= f.x0 + f.w) {
+            const halfW = f.w * 0.5;
+            const nx = (mm.x - (f.x0 + halfW)) / halfW;
+            const archR = Math.min(halfW * 0.9, 8.0);
+            const archY = f.topY + archR - archR * Math.sqrt(Math.max(0, 1 - nx * nx));
+            if (mm.y >= archY && mm.y <= 185) {
+              inHand = true;
+              shade = 1.0 - 0.14 * nx * nx;
+              if (fi < 3 && mm.x > f.x0 + f.w - 1.4 && mm.y > f.topY + 4 && mm.y < f.topY + 32) shade *= 0.62;
+              if (fi > 0 && mm.x < f.x0 + 1.4 && mm.y > f.topY + 4 && mm.y < f.topY + 32) shade *= 0.62;
+            }
+          }
+        }
+        if (!inHand && mm.x >= 0 && mm.x <= last2.x0 + last2.w + 2 && mm.y >= lowTopY + 34 && mm.y <= 185) {
+          inHand = true;
+          shade = 0.96;
+        }
+        if (inHand) {
+          r = bgCfg.skin[0] * shade; g = bgCfg.skin[1] * shade; b = bgCfg.skin[2] * shade;
+        }
+        const idx = (y * rw + x) * 4;
+        rgba2[idx] = r; rgba2[idx + 1] = g; rgba2[idx + 2] = b; rgba2[idx + 3] = 255;
+      }
+    }
+    const f2 = detectFingers(rgba2, rw, rh, c2, { handPreference: 'auto', fingerHeightMm: 0 });
+    assert(
+      f2.detected && f2.hand === 'right' && f2.labContrast > 16,
+      `${bgCfg.label} resists bg cluster hijacking (detected=${f2.detected}, contrast=${f2.labContrast?.toFixed(1)})`,
+    );
+    assertClose(f2.metrics.offsetsFromMiddleMm.pinky, trueOff.pinky, 1.8, `${bgCfg.label} pinky offset`);
+  }
+
+  // Normal 45%-width card on white paper where a thumb clips ~1-2% of the outer left bg margin
+  {
+    const nw = 1000;
+    const nh = 800;
+    const nRgba = new Uint8ClampedArray(nw * nh * 4);
+    const cw = nw * 0.45;
+    const ch = cw / CARD.ASPECT_RATIO;
+    const x0 = (nw - cw) * 0.5;
+    const y0 = 60;
+    const nCalib = buildCardCalibration(
+      [
+        { x: x0, y: y0 },
+        { x: x0 + cw, y: y0 },
+        { x: x0 + cw, y: y0 + ch },
+        { x: x0, y: y0 + ch },
+      ],
+      nw,
+      nh,
+      26,
+    );
+    const startX0 = 7.0;
+    const specsN = [
+      { x0: startX0, w: trueWid.index, topY: midTopY - trueOff.index },
+      { x0: startX0 + trueWid.index, w: trueWid.middle, topY: midTopY - trueOff.middle },
+      { x0: startX0 + trueWid.index + trueWid.middle, w: trueWid.ring, topY: midTopY - trueOff.ring },
+      { x0: startX0 + trueWid.index + trueWid.middle + trueWid.ring, w: trueWid.pinky, topY: midTopY - trueOff.pinky },
+    ];
+    const lastN = specsN[3];
+    for (let y = 0; y < nh; y++) {
+      for (let x = 0; x < nw; x++) {
+        const mm = projectPoint(nCalib.H, x, y);
+        let r = 242, g = 240, b = 236;
+        if (mm.x >= 0 && mm.x <= CARD.WIDTH_MM && mm.y >= 0 && mm.y <= CARD.HEIGHT_MM) {
+          r = 40; g = 55; b = 78;
+        }
+        let inHand = false;
+        let shade = 1.0;
+        for (let fi = 0; fi < 4; fi++) {
+          const f = specsN[fi];
+          if (mm.x >= f.x0 && mm.x <= f.x0 + f.w) {
+            const halfW = f.w * 0.5;
+            const nx = (mm.x - (f.x0 + halfW)) / halfW;
+            const archR = Math.min(halfW * 0.9, 8.0);
+            const archY = f.topY + archR - archR * Math.sqrt(Math.max(0, 1 - nx * nx));
+            if (mm.y >= archY && mm.y <= 185) {
+              inHand = true;
+              shade = 1.0 - 0.14 * nx * nx;
+              if (fi < 3 && mm.x > f.x0 + f.w - 1.4 && mm.y > f.topY + 4 && mm.y < f.topY + 32) shade *= 0.62;
+              if (fi > 0 && mm.x < f.x0 + 1.4 && mm.y > f.topY + 4 && mm.y < f.topY + 32) shade *= 0.62;
+            }
+          }
+        }
+        if (!inHand && mm.x >= startX0 - 2 && mm.x <= lastN.x0 + lastN.w + 2 && mm.y >= midTopY + 34 && mm.y <= 185) {
+          inHand = true;
+          shade = 0.96;
+        }
+        // Thumb clipping the outer left background margin (x in [-16, -8], y in [refLine+35, refLine+46])
+        if (!inHand && mm.x >= -16 && mm.x <= -8 && mm.y >= CARD.HEIGHT_MM + 35 && mm.y <= CARD.HEIGHT_MM + 46) {
+          inHand = true;
+          shade = 0.94;
+        }
+        if (inHand) {
+          r = 204 * shade; g = 152 * shade; b = 120 * shade;
+        }
+        const idx = (y * nw + x) * 4;
+        nRgba[idx] = r; nRgba[idx + 1] = g; nRgba[idx + 2] = b; nRgba[idx + 3] = 255;
+      }
+    }
+    const fn = detectFingers(nRgba, nw, nh, nCalib, { handPreference: 'auto', fingerHeightMm: 0 });
+    assert(
+      fn.detected && fn.hand === 'right' && fn.labContrast > 18,
+      `Outer-margin thumb on white paper does not hijack bg cluster (detected=${fn.detected}, contrast=${fn.labContrast?.toFixed(1)})`,
+    );
+  }
+
   // 12b. Ruler-mode evaluatePhotoQuality diagnostics
   const qRulerGood = evaluatePhotoQuality({
     calibration: calib,
