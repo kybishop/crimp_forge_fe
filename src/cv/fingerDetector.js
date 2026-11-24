@@ -9,7 +9,7 @@ import { applyParallaxCorrection, projectPoint, warpRegionToMetric } from './hom
 
 export const METRIC_ROI = {
   ORIGIN_X_MM: -32,
-  WIDTH_MM: 164, // [-32, +132] mm
+  WIDTH_MM: 150, // [-32, +118] mm (symmetric ~32 mm margin on both sides of 85.6 mm card)
   ORIGIN_Y_MM: 52, // Starts ~2 mm above card bottom edge (53.98 mm)
   HEIGHT_MM: 125, // [52, 177] mm
   PX_PER_MM: 5,
@@ -26,7 +26,7 @@ export function detectFingers(srcRgba, srcW, srcH, calibration, options = {}) {
   const originY = METRIC_ROI.ORIGIN_Y_MM;
   const roiWidthMm = Math.max(
     METRIC_ROI.WIDTH_MM,
-    Math.min(540, (calibration.refWidthMm || 85.6) + 36 - originX),
+    Math.min(540, (calibration.refWidthMm || 85.6) + 32 - originX),
   );
   const pxPerMm = Math.min(METRIC_ROI.PX_PER_MM, 1600 / roiWidthMm);
   const outW = Math.round(roiWidthMm * pxPerMm);
@@ -493,29 +493,33 @@ function estimateBackgroundClusters(L, a, b, valid, w, h, refLineYmm, originY, p
   const leftMargin = Math.min(Math.round(w * 0.14), Math.round(24 * pxPerMm));
   const rightMargin = Math.max(Math.round(w * 0.86), w - Math.round(24 * pxPerMm));
 
+  const midV = Math.round((refLineYmm + 20 - originY) * pxPerMm);
   let leftCount = 0;
   let rightCount = 0;
   for (let v = startV; v < endV; v += 3) {
+    const isUpper = v < midV ? 1 : 0;
     for (let u = 4; u < leftMargin; u += 3) {
       const idx = v * w + u;
       if (valid[idx]) {
-        samples.push([L[idx], a[idx], b[idx]]);
+        samples.push([L[idx], a[idx], b[idx], 0, isUpper]);
         leftCount++;
       }
     }
     for (let u = rightMargin; u < w - 4; u += 3) {
       const idx = v * w + u;
       if (valid[idx]) {
-        samples.push([L[idx], a[idx], b[idx]]);
+        samples.push([L[idx], a[idx], b[idx], 1, isUpper]);
         rightCount++;
       }
     }
   }
 
-  // Fallback whenever either outer margin is starved (tightly-framed/tilted/off-center cards or wide rulers)
+  // Fallback whenever either outer margin is starved or severely imbalanced (tight/tilted/off-center cards or wide rulers)
   // so a one-sided outer sliver overlapping a thumb cannot hijack the background clusters
   let usedInnerFallback = false;
-  if (leftCount < 20 || rightCount < 20) {
+  const maxSide = Math.max(leftCount, rightCount);
+  const minSide = Math.min(leftCount, rightCount);
+  if (leftCount < 20 || rightCount < 20 || minSide < maxSide * 0.35) {
     samples.length = 0;
     const gapEndV = Math.min(h - 1, Math.round((refLineYmm + 4.5 - originY) * pxPerMm));
     for (let v = startV; v < endV; v += 3) {
@@ -573,21 +577,30 @@ function estimateBackgroundClusters(L, a, b, valid, w, h, refLineYmm, originY, p
     usedInnerFallback && samples.length >= 40
       ? samples.slice(Math.floor(samples.length * 0.25), Math.ceil(samples.length * 0.75))
       : samples;
-  let c0 = clusterSamples[Math.floor(clusterSamples.length * 0.25)].slice();
-  let c1 = clusterSamples[Math.floor(clusterSamples.length * 0.75)].slice();
+  let c0 = clusterSamples[Math.floor(clusterSamples.length * 0.25)].slice(0, 3);
+  let c1 = clusterSamples[Math.floor(clusterSamples.length * 0.75)].slice(0, 3);
   let lastN0 = 0;
   let lastN1 = 0;
+  let q0 = [0, 0, 0, 0];
+  let q1 = [0, 0, 0, 0];
 
   for (let iter = 0; iter < 8; iter++) {
     let s0 = [0, 0, 0, 0];
     let s1 = [0, 0, 0, 0];
+    const trackQuad = !usedInnerFallback && iter === 7;
+    if (trackQuad) {
+      q0 = [0, 0, 0, 0];
+      q1 = [0, 0, 0, 0];
+    }
     for (const s of clusterSamples) {
       const d0 = labDistSq(s[0], s[1], s[2], c0[0], c0[1], c0[2]);
       const d1 = labDistSq(s[0], s[1], s[2], c1[0], c1[1], c1[2]);
       if (d0 <= d1) {
         s0[0] += s[0]; s0[1] += s[1]; s0[2] += s[2]; s0[3]++;
+        if (trackQuad) q0[s[3] * 2 + s[4]]++;
       } else {
         s1[0] += s[0]; s1[1] += s[1]; s1[2] += s[2]; s1[3]++;
+        if (trackQuad) q1[s[3] * 2 + s[4]]++;
       }
     }
     lastN0 = s0[3];
@@ -596,8 +609,24 @@ function estimateBackgroundClusters(L, a, b, valid, w, h, refLineYmm, originY, p
     if (lastN1 > 0) c1 = [s1[0] / lastN1, s1[1] / lastN1, s1[2] / lastN1];
   }
 
-  // Guard uniform/low-variance surfaces against a tiny minority outlier (e.g. a thumb clipping an outer margin)
-  // hijacking one of the 2 background clusters into skin color
+  // Reject any outer-margin cluster localized purely to one lower quadrant (e.g. a relaxed thumb or sleeve),
+  // while preserving bimodal wood grain, horizontal lighting gradients, and vertical table shading
+  if (!usedInnerFallback && lastN0 > 0 && lastN1 > 0) {
+    const isLowerQuadLocalized = (q, n) => {
+      const leftLowerOnly = q[2] + q[3] < n * 0.05 && q[1] < n * 0.1;
+      const rightLowerOnly = q[0] + q[1] < n * 0.05 && q[3] < n * 0.1;
+      return leftLowerOnly || rightLowerOnly;
+    };
+    const loc0 = isLowerQuadLocalized(q0, lastN0);
+    const loc1 = isLowerQuadLocalized(q1, lastN1);
+    if (loc0 && !loc1) {
+      c0 = c1.slice();
+    } else if (loc1 && !loc0) {
+      c1 = c0.slice();
+    }
+  }
+
+  // Guard uniform/low-variance surfaces against a tiny minority outlier hijacking one of the 2 background clusters
   const minShare = clusterSamples.length * 0.2;
   if (lastN0 < minShare && lastN1 > 0) {
     c0 = c1.slice();
