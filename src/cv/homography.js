@@ -267,7 +267,6 @@ export function buildCardCalibration(cornersPx, imageW, imageH, focalLength35mm 
   );
 
   return {
-    mode: 'card',
     cornersPx: ordered,
     H,
     Hinv,
@@ -277,61 +276,6 @@ export function buildCardCalibration(cornersPx, imageW, imageH, focalLength35mm 
     principalMm,
     skewRatio,
     pxPerMmApprox: (0.5 * (topLen + botLen)) / CARD.WIDTH_MM,
-  };
-}
-
-/**
- * Builds metric similarity transform from 2 ruler tick points (p1 -> p2 = knownDistMm).
- * Maps the ruler edge onto y = CARD.HEIGHT_MM so downstream finger detection & UI match card mode.
- */
-export function buildRulerCalibration(p1, p2, knownDistMm, imageW, imageH, focalLength35mm = null) {
-  // Ensure p1 is left of p2 (or top if vertical)
-  let a = p1;
-  let b = p2;
-  if (b.x < a.x - 1) {
-    a = p2;
-    b = p1;
-  }
-
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const pxDist = Math.hypot(dx, dy);
-  if (!Number.isFinite(pxDist) || pxDist < 10 || !Number.isFinite(knownDistMm) || knownDistMm <= 0) return null;
-
-  const scale = knownDistMm / pxDist; // mm per px
-  const angle = Math.atan2(dy, dx);
-  const cosA = Math.cos(-angle);
-  const sinA = Math.sin(-angle);
-
-  // Rotate by -angle, scale to mm, translate so a -> (0, CARD.HEIGHT_MM)
-  const m00 = cosA * scale;
-  const m01 = -sinA * scale;
-  const m10 = sinA * scale;
-  const m11 = cosA * scale;
-  const tx = -(m00 * a.x + m01 * a.y);
-  const ty = CARD.HEIGHT_MM - (m10 * a.x + m11 * a.y);
-
-  const H = new Float64Array([m00, m01, tx, m10, m11, ty, 0, 0, 1]);
-  const Hinv = invert3x3(H);
-  if (!Hinv) return null;
-
-  const f35 = focalLength35mm || DEFAULT_FOCAL_LENGTH_35MM;
-  const fPx = (f35 / 36) * Math.max(imageW, imageH);
-  const cameraHeightMm = Math.min(2000, Math.max(120, fPx * scale));
-  const principalMm = projectPoint(H, imageW * 0.5, imageH * 0.5);
-
-  return {
-    mode: 'ruler',
-    rulerPtsPx: [a, b],
-    knownDistMm,
-    H,
-    Hinv,
-    refLineYmm: CARD.HEIGHT_MM,
-    refWidthMm: knownDistMm,
-    cameraHeightMm,
-    principalMm,
-    skewRatio: 1,
-    pxPerMmApprox: pxDist / knownDistMm,
   };
 }
 

@@ -110,7 +110,7 @@ export class CameraModal {
         return;
       }
       this.el.snapBtn.disabled = false;
-      this.el.statusText.textContent = 'Hold phone ~1.5 ft directly overhead. Frame card or ruler inside cyan box.';
+      this.el.statusText.textContent = 'Hold phone ~1.5 ft directly overhead. Frame card inside cyan box.';
       this._startLiveQualityLoop();
     } catch (err) {
       if (stream) {

@@ -1,6 +1,6 @@
 # MeasureMyCrimp
 
-**100% client-side, zero-dependency static web app** that automatically measures climbing finger offsets, pad widths, and spacing from a single overhead photo calibrated against any standard ISO/IEC 7810 ID-1 card (`85.60 × 53.98 mm`) or a 2-point ruler.
+**100% client-side, zero-dependency static web app** that automatically measures climbing finger offsets, pad widths, and spacing from a single overhead photo calibrated against any standard ISO/IEC 7810 ID-1 card (`85.60 × 53.98 mm`).
 
 - **Zero uploads & zero server storage:** All computer vision, homography math, parallax correction, and PNG/OpenSCAD exports run locally in the browser using modern ES modules & TypedArrays.
 - **Tiny footprint:** No OpenCV.js, no ML weight blobs, no build step required, ideal for low-cost static hosting (Cloudflare Pages, Netlify, GitHub Pages, S3).
@@ -34,8 +34,6 @@ Then open [http://localhost:8080](http://localhost:8080) and click **Try Sample 
 │   │   ├── exif.js             # Pure-JS JPEG EXIF focal length & orientation parser
 │   │   ├── homography.js       # Normalized DLT 3×3 homography, bilinear warp, parallax math
 │   │   ├── cardDetector.js     # Color Sobel, line-pair + blob quad finder, sub-pixel IRLS fit
-│   │   ├── rulerDetector.js    # Bottom-edge IRLS + FFT/autocorrelation metric tick detector
-│   │   ├── autoDetector.js     # Automatic card vs. metric ruler calibration selector
 │   │   ├── fingerDetector.js   # Metric ROI rectification, CIE Lab bg model, DP 3-valley finder
 │   │   ├── qualityScore.js     # Single-shot & live camera accuracy/reliability diagnostics
 │   │   ├── multiShot.js        # Robust multi-photo Huber consensus & bilateral Left+Right averaging

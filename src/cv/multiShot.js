@@ -208,7 +208,7 @@ export function combineShotMetrics(shots, preferredHand = null) {
         grade: 'poor',
         gradeLabel: 'Low Confidence',
         unreliable: true,
-        unreliableReasons: allReasons.length ? allReasons : ['Could not reliably detect a card/ruler and 4 fingers.'],
+        unreliableReasons: allReasons.length ? allReasons : ['Could not reliably detect a card and 4 fingers.'],
         hasOutliers: false,
         hasHandMismatch: false,
         hasUnreliableShots: true,

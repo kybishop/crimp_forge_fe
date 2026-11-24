@@ -957,7 +957,7 @@ function scoreQuadCandidate(quad, rgba, gx, gy, mag, w, h) {
         else hitsB++;
       }
 
-      // Check color contrast 8px outside vs 6px inside (catches false cuts inside a continuing ruler!)
+      // Check color contrast 8px outside vs 6px inside (catches false internal cuts on longer strips)
       const ox = Math.round(px + nx * 8);
       const oy = Math.round(py + ny * 8);
       const ix = Math.round(px - nx * 6);

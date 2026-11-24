@@ -16,10 +16,6 @@ export const CARD = {
   THICKNESS_MM: 0.76,
 };
 
-export const RULER_DEFAULTS = {
-  DISTANCE_MM: 100,
-};
-
 /**
  * Default Z-height (mm) of curled half-crimp knuckles above the table/card plane
  * used automatically for uniform pinhole parallax compensation.

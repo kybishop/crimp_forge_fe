@@ -7,7 +7,6 @@ export function evaluatePhotoQuality({
   calibration,
   metrics,
   cardInfo = null,
-  rulerInfo = null,
   fingerInfo = null,
   manuallyAdjusted = false,
   calibrationManuallyEdited = null,
@@ -38,8 +37,8 @@ export function evaluatePhotoQuality({
   if (calibEdited) {
     lockErrMm = Math.max(0.25, resErrMm * 1.1);
     lockValue = `${pxPerMm.toFixed(1)} px/mm · Verified`;
-    lockTip = 'Calibration handles manually verified with magnifier.';
-  } else if (calibration.mode === 'card') {
+    lockTip = 'Card corners manually verified with magnifier.';
+  } else {
     const conf = cardInfo?.confidence || 0;
     const aspectErr = cardInfo?.aspectErrorPct || 0;
     if (!cardInfo?.detected || conf < 0.4) {
@@ -47,7 +46,7 @@ export function evaluatePhotoQuality({
       lockStatus = 'bad';
       lockValue = 'Card not found';
       lockTip = 'Drag the 4 blue corners onto your card edges, or use a card that contrasts with the table.';
-      unreliableReasons.push('Could not lock onto a card or ruler in this photo.');
+      unreliableReasons.push('Could not lock onto a card in this photo.');
     } else if (aspectErr > 12 || pxPerMm < 3.2) {
       lockErrMm = 0.9;
       lockStatus = 'warn';
@@ -60,24 +59,6 @@ export function evaluatePhotoQuality({
       lockErrMm = 0.3;
       lockValue = `${pxPerMm.toFixed(1)} px/mm · Card locked`;
     }
-  } else {
-    const lockRate = rulerInfo?.tickLockRate || 0;
-    const scaleOk = Boolean(rulerInfo?.scaleDetected);
-    if (!rulerInfo?.edgeDetected) {
-      lockErrMm = 3.5;
-      lockStatus = 'bad';
-      lockValue = 'Edge not found';
-      lockTip = 'Align A & B manually along the ruler edge on two known tick marks.';
-      unreliableReasons.push('Could not detect a ruler edge in this photo.');
-    } else if (!scaleOk || lockRate < 0.65) {
-      lockErrMm = 1.4;
-      lockStatus = 'warn';
-      lockValue = `${pxPerMm.toFixed(1)} px/mm · Check A–B`;
-      lockTip = 'Tick marks were partially obscured: double-check A & B against exact ruler numbers.';
-    } else {
-      lockErrMm = 0.35;
-      lockValue = `${pxPerMm.toFixed(1)} px/mm · ${Math.round(lockRate * 100)}% tick lock`;
-    }
   }
 
   checks.push({
@@ -89,49 +70,26 @@ export function evaluatePhotoQuality({
   });
 
   // 2. Camera Tilt & Perspective Foreshortening
-  let tiltErrMm = 0.2;
   let tiltStatus = 'ok';
-  let tiltValue = 'Flat overhead';
+  let tiltValue = 'Nearly flat ✓';
   let tiltTip = 'Minimal perspective distortion.';
 
-  if (calibration.mode === 'ruler') {
-    const forePct = Math.abs(rulerInfo?.foreshorteningPct || 0);
-    // Sideways tilt on a 1D ruler cannot be un-warped in 2D (unlike a 4-corner card)
-    tiltErrMm = (forePct / 100) * 8.5;
-    if (forePct >= 16) {
-      tiltStatus = 'bad';
-      tiltValue = `${forePct.toFixed(0)}% foreshortening`;
-      tiltTip = 'Noticeable sideways camera tilt: hold phone parallel to the table, or use a Card for 2D perspective un-warping.';
-    } else if (forePct >= 6) {
-      tiltStatus = 'warn';
-      tiltValue = `${forePct.toFixed(0)}% foreshortening`;
-      tiltTip = 'Mild sideways tilt across the ruler. Shooting flatter overhead (or using a Card) tightens accuracy.';
-    } else if (rulerInfo?.scaleDetected) {
-      tiltValue = `${forePct.toFixed(1)}% skew (flat)`;
-    } else {
-      tiltValue = '1D ruler scale';
-      tiltTip = 'Rulers measure scale along one axis: keep your camera parallel to the table.';
-    }
-  } else {
-    const skew = calibration.skewRatio || 1;
-    const skewPct = (skew - 1) * 100;
-    // Card homography fixes table-plane tilt completely; only secondary knuckle parallax remains
-    tiltErrMm = (skew - 1) * 5.5;
-    if (skew >= 1.24 && !calibEdited) {
-      tiltStatus = 'bad';
-      tiltValue = `${skewPct.toFixed(0)}% perspective`;
-      tiltTip = 'Extreme perspective tilt: hold the camera flat overhead, or verify the blue corners are on a real card.';
-      unreliableReasons.push(`Extreme perspective distortion (${skewPct.toFixed(0)}%): camera was not overhead or wrong rectangle detected.`);
-    } else if (skew >= 1.18) {
-      tiltStatus = 'warn';
-      tiltValue = `${skewPct.toFixed(0)}% perspective`;
-      tiltTip = 'Steep camera angle: homography un-warps the table, but holding the phone flatter reduces knuckle parallax.';
-    } else if (skew >= 1.07) {
-      tiltValue = `${skewPct.toFixed(0)}% un-warped`;
-      tiltTip = 'Mild perspective tilt cleanly un-warped via card homography.';
-    } else {
-      tiltValue = 'Nearly flat ✓';
-    }
+  const skew = calibration.skewRatio || 1;
+  const skewPct = (skew - 1) * 100;
+  // Card homography fixes table-plane tilt completely; only secondary knuckle parallax remains
+  const tiltErrMm = (skew - 1) * 5.5;
+  if (skew >= 1.24 && !calibEdited) {
+    tiltStatus = 'bad';
+    tiltValue = `${skewPct.toFixed(0)}% perspective`;
+    tiltTip = 'Extreme perspective tilt: hold the camera flat overhead, or verify the blue corners are on a real card.';
+    unreliableReasons.push(`Extreme perspective distortion (${skewPct.toFixed(0)}%): camera was not overhead or wrong rectangle detected.`);
+  } else if (skew >= 1.18) {
+    tiltStatus = 'warn';
+    tiltValue = `${skewPct.toFixed(0)}% perspective`;
+    tiltTip = 'Steep camera angle: homography un-warps the table, but holding the phone flatter reduces knuckle parallax.';
+  } else if (skew >= 1.07) {
+    tiltValue = `${skewPct.toFixed(0)}% un-warped`;
+    tiltTip = 'Mild perspective tilt cleanly un-warped via card homography.';
   }
 
   checks.push({
@@ -173,22 +131,19 @@ export function evaluatePhotoQuality({
 
   // 4. Contrast & Focus Sharpness
   const labContrast = fingerInfo?.labContrast ?? 30;
-  const edgeSharp =
-    calibration.mode === 'card'
-      ? (cardInfo?.edgeSharpness ?? 35)
-      : (rulerInfo?.edgeSharpness ?? 35);
+  const edgeSharp = cardInfo?.edgeSharpness ?? 35;
 
   let contrastErrMm = 0.15;
   let contrastStatus = 'ok';
   let contrastValue = 'Crisp edges';
-  let contrastTip = 'Clean separation between fingers, reference, and background.';
+  let contrastTip = 'Clean separation between fingers, card, and background.';
 
   if (!fingerInfo?.detected && !fingersEdited) {
     contrastErrMm = 4.2;
     contrastStatus = 'bad';
     contrastValue = 'Fingers not found';
-    contrastTip = 'Could not detect 4 fingers below the card or ruler. Retake on a plain surface or drag the 4 colored markers manually.';
-    unreliableReasons.push('Could not detect your 4 fingers below the card or ruler.');
+    contrastTip = 'Could not detect 4 fingers below the card. Retake on a plain surface or drag the 4 colored markers manually.';
+    unreliableReasons.push('Could not detect your 4 fingers below the card.');
   } else if (labContrast > 0 && labContrast < 16) {
     contrastErrMm = 1.2;
     contrastStatus = 'warn';
@@ -234,7 +189,7 @@ export function evaluatePhotoQuality({
     minW < 7.0 ||
     maxW > 34.0;
 
-  // Check that detected fingers actually sit underneath the reference card/ruler (not far off to the side or bottom)
+  // Check that detected fingers actually sit underneath the reference card (not far off to the side or bottom)
   const midProj = metrics.projected?.middle;
   const refW = calibration.refWidthMm || 85.6;
   const handOutOfZone =
@@ -252,10 +207,7 @@ export function evaluatePhotoQuality({
     sanityErrMm = 3.5;
     sanityStatus = 'bad';
     sanityValue = `Span ${spanMm.toFixed(0)} mm?`;
-    sanityTip =
-      calibration.mode === 'ruler'
-        ? 'Total 4-finger span looks unusual: verify A–B distance in millimeters!'
-        : 'Total 4-finger span looks unusual: verify the blue corners match a standard ID-1 card.';
+    sanityTip = 'Total 4-finger span looks unusual: verify the blue corners match a standard ID-1 card.';
     unreliableReasons.push(`Measured 4-finger span (${spanMm.toFixed(0)} mm) is outside normal human range.`);
   } else if (degenerateShape && !fingersEdited) {
     sanityErrMm = 3.2;
@@ -266,9 +218,9 @@ export function evaluatePhotoQuality({
   } else if (handOutOfZone && !fingersEdited) {
     sanityErrMm = 3.2;
     sanityStatus = 'bad';
-    sanityValue = 'Not below reference';
-    sanityTip = 'Detected fingers are far away from the card/ruler edge. Verify markers or retake with fingers ~1 cm below the reference.';
-    unreliableReasons.push('Detected fingers are not positioned beneath the card or ruler.');
+    sanityValue = 'Not below card';
+    sanityTip = 'Detected fingers are far away from the card edge. Verify markers or retake with fingers ~1 cm below the card.';
+    unreliableReasons.push('Detected fingers are not positioned beneath the card.');
   } else if (residualHandTilt >= 4.5 && Math.abs(creaseDeg) <= 15) {
     sanityErrMm = Math.min(1.4, Math.sin((residualHandTilt * Math.PI) / 180) * 24);
     sanityStatus = 'warn';
@@ -338,7 +290,7 @@ export function evaluateLiveCameraFrame(rgba, w, h, tiltDeg = null) {
     gray[i] = 0.299 * rgba[i * 4] + 0.587 * rgba[i * 4 + 1] + 0.114 * rgba[i * 4 + 2];
   }
 
-  // Central measurement ROI (where card/ruler + fingers sit inside the guides)
+  // Central measurement ROI (where card + fingers sit inside the guides)
   const x0 = Math.floor(w * 0.16);
   const x1 = Math.floor(w * 0.84);
   const y0 = Math.floor(h * 0.16);
@@ -401,7 +353,7 @@ export function evaluateLiveCameraFrame(rgba, w, h, tiltDeg = null) {
   }
 
   // 2. Framing / Reference Contrast inside the upper guide region
-  // Compare average brightness inside the upper card/ruler zone vs outer border
+  // Compare average brightness inside the upper card zone vs outer border
   const refY0 = Math.floor(h * 0.22);
   const refY1 = Math.floor(h * 0.48);
   const refX0 = Math.floor(w * 0.24);
@@ -441,12 +393,12 @@ export function evaluateLiveCameraFrame(rgba, w, h, tiltDeg = null) {
   const refEdgeDensity = refEdges / Math.max(1, refCnt);
 
   let frameStatus = 'ok';
-  let frameLabel = 'Reference ✓';
+  let frameLabel = 'Card ✓';
   let frameTip = null;
   if (refContrast < 14 && refEdgeDensity < 0.08) {
     frameStatus = 'warn';
     frameLabel = 'Low Contrast';
-    frameTip = 'Place a contrasting card or ruler inside the cyan guide box.';
+    frameTip = 'Place a contrasting card inside the cyan guide box.';
   }
 
   // 3. Phone Level (Gyroscope)

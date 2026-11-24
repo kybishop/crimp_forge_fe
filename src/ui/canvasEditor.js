@@ -3,7 +3,7 @@ import { projectPoint, warpRegionToMetric } from '../cv/homography.js';
 
 /**
  * High-DPI interactive canvas editor with:
- * - Draggable card corners / ruler ticks
+ * - Draggable card corners
  * - Draggable finger peak & width-edge handles
  * - Perspective-rectified top-down metric grid view
  * - Touch/mouse 3x precision magnifier loupe while dragging
@@ -170,8 +170,8 @@ export class CanvasEditor {
       return this._getRectifiedFingerHandles();
     }
 
-    // 1. Calibration handles (Card corners or Ruler ticks)
-    if (this.calibration.mode === 'card' && this.calibration.cornersPx) {
+    // 1. Calibration handles (Card corners)
+    if (this.calibration.cornersPx) {
       this.calibration.cornersPx.forEach((pt, idx) => {
         const c = this._imgToCss(pt);
         handles.push({
@@ -182,19 +182,6 @@ export class CanvasEditor {
           radius: 18,
           color: '#38bdf8',
           label: CORNER_LABELS[idx],
-        });
-      });
-    } else if (this.calibration.mode === 'ruler' && this.calibration.rulerPtsPx) {
-      this.calibration.rulerPtsPx.forEach((pt, idx) => {
-        const c = this._imgToCss(pt);
-        handles.push({
-          type: 'ruler-pt',
-          index: idx,
-          x: c.x,
-          y: c.y,
-          radius: 18,
-          color: '#38bdf8',
-          label: idx === 0 ? 'A' : 'B',
         });
       });
     }
@@ -371,15 +358,6 @@ export class CanvasEditor {
       if (this.calibration && this.calibration !== prevCalib && this.calibration.cornersPx?.length) {
         this.dragTarget.index = this._nearestPointIndex(this.calibration.cornersPx, imgPt);
       }
-    } else if (this.dragTarget.type === 'ruler-pt') {
-      const prevCalib = this.calibration;
-      const next = this.calibration.rulerPtsPx.map((p, i) =>
-        i === this.dragTarget.index ? imgPt : { ...p },
-      );
-      this.callbacks.onRulerPtsChange?.(next, false);
-      if (this.calibration && this.calibration !== prevCalib && this.calibration.rulerPtsPx?.length) {
-        this.dragTarget.index = this._nearestPointIndex(this.calibration.rulerPtsPx, imgPt);
-      }
     } else if (this.dragTarget.type === 'finger-peak') {
       const id = this.dragTarget.fingerId;
       const f = this.fingers[id];
@@ -449,12 +427,8 @@ export class CanvasEditor {
       }
     }
 
-    if (wasMoved) {
-      if (finished.type === 'card-corner' && this.calibration?.cornersPx) {
-        this.callbacks.onCardCornersChange?.(this.calibration.cornersPx, true);
-      } else if (finished.type === 'ruler-pt' && this.calibration?.rulerPtsPx) {
-        this.callbacks.onRulerPtsChange?.(this.calibration.rulerPtsPx, true);
-      }
+    if (wasMoved && finished.type === 'card-corner' && this.calibration?.cornersPx) {
+      this.callbacks.onCardCornersChange?.(this.calibration.cornersPx, true);
     }
 
     this.render();
@@ -522,11 +496,9 @@ export class CanvasEditor {
       this._drawFingersOriginal(ctx);
     }
 
-    // 3. Calibration overlay drawn on top so A/B ruler ticks and card corners are never occluded
-    if (this.calibration.mode === 'card' && this.calibration.cornersPx) {
+    // 3. Card overlay drawn on top so card corners are never occluded
+    if (this.calibration.cornersPx) {
       this._drawCardOverlay(ctx);
-    } else if (this.calibration.mode === 'ruler' && this.calibration.rulerPtsPx) {
-      this._drawRulerOverlay(ctx);
     }
   }
 
@@ -556,47 +528,6 @@ export class CanvasEditor {
     pts.forEach((p, idx) => {
       const active = this.dragTarget?.type === 'card-corner' && this.dragTarget.index === idx;
       this._drawHandle(ctx, p.x, p.y, active ? 11 : 9, '#38bdf8', CORNER_LABELS[idx], active);
-    });
-    ctx.restore();
-  }
-
-  _drawRulerOverlay(ctx) {
-    const [a, b] = this.calibration.rulerPtsPx.map((p) => this._imgToCss(p));
-    const dx = b.x - a.x;
-    const dy = b.y - a.y;
-    const len = Math.hypot(dx, dy) || 1;
-    const ux = dx / len;
-    const uy = dy / len;
-    const angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
-
-    ctx.save();
-    // Extended faint sighting line across the entire canvas so even a 0.5° tilt mismatch against the ruler is obvious
-    ctx.beginPath();
-    ctx.moveTo(a.x - ux * 1200, a.y - uy * 1200);
-    ctx.lineTo(b.x + ux * 1200, b.y + uy * 1200);
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
-    ctx.lineWidth = 1.2;
-    ctx.setLineDash([5, 5]);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(b.x, b.y);
-    ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
-
-    // Place ruler badge slightly above & toward the right third so it doesn't sit directly over the middle finger
-    const badgeX = a.x + dx * 0.68;
-    const badgeY = a.y + dy * 0.68 - 28;
-    const distLabel = `${this.calibration.knownDistMm.toFixed(1)} mm`;
-    const tiltLabel = `${angleDeg >= 0 ? '+' : ''}${angleDeg.toFixed(1)}°`;
-    this._drawBadge(ctx, badgeX, badgeY, `Ruler · ${distLabel} · ${tiltLabel}`, '#0c2738', '#7dd3fc');
-
-    [a, b].forEach((p, idx) => {
-      const active = this.dragTarget?.type === 'ruler-pt' && this.dragTarget.index === idx;
-      this._drawHandle(ctx, p.x, p.y, active ? 11 : 9, '#38bdf8', idx === 0 ? 'A' : 'B', active);
     });
     ctx.restore();
   }
@@ -684,16 +615,12 @@ export class CanvasEditor {
     );
     const compact = minSepPx < 58;
 
-    // Check whether Middle finger is touching the ruler edge (if so, put 0.0 below M so it won't collide with the ruler badge)
-    const midRefGapMm = this.metrics.projected.middle.distFromRefMm;
-    const middleTouchesRef = this.calibration.mode === 'ruler' && midRefGapMm < 6;
-
     for (const { id, p } of peakPositions) {
       const meta = FINGER_META[id];
       const offMm = this.metrics.offsetsFromMiddleMm[id];
       const offText = this._fmt(offMm, true, compact);
-      // Place Middle (0.0) cleanly ABOVE the green baseline unless touching a ruler directly above it
-      let badgeY = id === 'middle' && !middleTouchesRef ? p.y - 23 : p.y + 23;
+      // Place Middle (0.0) cleanly ABOVE the green baseline
+      let badgeY = id === 'middle' ? p.y - 23 : p.y + 23;
       if (compact && id === 'pinky') {
         badgeY = p.y + 25;
       }
@@ -707,13 +634,12 @@ export class CanvasEditor {
     if (this.rectifiedCache) return this.rectifiedCache;
 
     const minX = -22;
-    const maxX = Math.max(108, (this.calibration.refWidthMm || CARD.WIDTH_MM) + 22);
-    const minY = this.calibration.mode === 'card' ? -10 : CARD.HEIGHT_MM - 26;
+    const maxX = 108;
+    const minY = -10;
     const maxY = 148;
-    const spanX = Math.max(1, maxX - minX);
-    const pxPerMm = Math.min(5, 1600 / spanX);
-    const outW = Math.min(1600, Math.max(1, Math.round(spanX * pxPerMm)));
-    const outH = Math.max(1, Math.round((maxY - minY) * pxPerMm));
+    const pxPerMm = 5;
+    const outW = Math.round((maxX - minX) * pxPerMm);
+    const outH = Math.round((maxY - minY) * pxPerMm);
 
     const warped = warpRegionToMetric(
       this.sourceRgba,
@@ -779,22 +705,11 @@ export class CanvasEditor {
     }
 
     // Highlight rectified card footprint
-    if (this.calibration.mode === 'card') {
-      const tl = mmToCss(0, 0);
-      const br = mmToCss(CARD.WIDTH_MM, CARD.HEIGHT_MM);
-      ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y);
-    } else {
-      const r0 = mmToCss(0, this.calibration.refLineYmm);
-      const r1 = mmToCss(this.calibration.refWidthMm, this.calibration.refLineYmm);
-      ctx.beginPath();
-      ctx.moveTo(r0.x, r0.y);
-      ctx.lineTo(r1.x, r1.y);
-      ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-    }
+    const tl = mmToCss(0, 0);
+    const br = mmToCss(CARD.WIDTH_MM, CARD.HEIGHT_MM);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y);
 
     // Draw fingers in rectified coordinates
     if (this.fingers && this.metrics) {

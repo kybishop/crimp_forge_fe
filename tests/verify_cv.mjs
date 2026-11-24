@@ -3,7 +3,6 @@ import { parseJpegExif } from '../src/cv/exif.js';
 import {
   applyParallaxCorrection,
   buildCardCalibration,
-  buildRulerCalibration,
   computeHomography,
   dist,
   invert3x3,
@@ -11,8 +10,7 @@ import {
   projectPoint,
   warpRegionToMetric,
 } from '../src/cv/homography.js';
-import { detectCalibrationAuto } from '../src/cv/autoDetector.js';
-import { detectRulerEdge } from '../src/cv/rulerDetector.js';
+import { detectCardQuad } from '../src/cv/cardDetector.js';
 import { computeFingerMetrics, detectFingers } from '../src/cv/fingerDetector.js';
 import { evaluateLiveCameraFrame, evaluatePhotoQuality } from '../src/cv/qualityScore.js';
 import { combineShotMetrics } from '../src/cv/multiShot.js';
@@ -38,7 +36,7 @@ function assertClose(actual, expected, tol, label) {
 }
 
 // ---------------------------------------------------------------------------
-// 1. Homography, ordering, ruler & parallax math tests
+// 1. Homography, ordering & parallax math tests
 // ---------------------------------------------------------------------------
 {
   const src = [
@@ -72,22 +70,6 @@ function assertClose(actual, expected, tol, label) {
     assertClose(back.x, src[i].x, 1e-4, `Hinv corner ${i} x`);
     assertClose(back.y, src[i].y, 1e-4, `Hinv corner ${i} y`);
   }
-
-  // Ruler calibration rotated by ~4 degrees
-  const rCalib = buildRulerCalibration({ x: 200, y: 300 }, { x: 700, y: 335 }, 100, 1200, 900, 26);
-  const pA = projectPoint(rCalib.H, 200, 300);
-  const pB = projectPoint(rCalib.H, 700, 335);
-  assertClose(pA.x, 0, 1e-4, 'Ruler A x');
-  assertClose(pB.x, 100, 1e-4, 'Ruler B x');
-  assertClose(pA.y, CARD.HEIGHT_MM, 1e-4, 'Ruler A y');
-  assertClose(pB.y, CARD.HEIGHT_MM, 1e-4, 'Ruler B y');
-
-  // Negative & ordering tests for buildRulerCalibration
-  assert(buildRulerCalibration({ x: 200, y: 300 }, { x: 205, y: 300 }, 100, 1200, 900) === null, 'buildRulerCalibration rejects pxDist < 10');
-  assert(buildRulerCalibration({ x: 200, y: 300 }, { x: 700, y: 300 }, 0, 1200, 900) === null, 'buildRulerCalibration rejects knownDistMm <= 0');
-  assert(buildRulerCalibration({ x: 200, y: 300 }, { x: 700, y: 300 }, NaN, 1200, 900) === null, 'buildRulerCalibration rejects NaN knownDistMm');
-  const rSwapped = buildRulerCalibration({ x: 700, y: 300 }, { x: 200, y: 300 }, 100, 1200, 900);
-  assert(rSwapped !== null && rSwapped.rulerPtsPx[0].x === 200 && rSwapped.rulerPtsPx[1].x === 700, 'buildRulerCalibration orders swapped p2.x < p1.x left-to-right');
 
   // Pinhole parallax compensation exactness: h = 300 mm, dz = 20 mm => factor = 280/300
   const corr = applyParallaxCorrection({ x: 100, y: 120 }, { x: 40, y: 60 }, 300, 20);
@@ -319,12 +301,8 @@ function assertClose(actual, expected, tol, label) {
     }
   }
 
-  // Run automatic Card-vs-Ruler classifier & verify it chooses 'card'
-  const autoRes = detectCalibrationAuto(rgba, W, Himg, 100);
-  assert(autoRes.mode === 'card' && autoRes.autoSelected, `Auto classifier picks 'card' on card photo (got ${autoRes.mode})`);
-
   // Run automatic card detector
-  const cardRes = autoRes.card;
+  const cardRes = detectCardQuad(rgba, W, Himg);
   assert(cardRes.detected, `Card detected (conf=${cardRes.confidence.toFixed(2)}, method=${cardRes.method})`);
   let maxCornerErr = 0;
   for (let i = 0; i < 4; i++) {
@@ -430,12 +408,11 @@ function assertClose(actual, expected, tol, label) {
     }
   }
 
-  const autoRes = detectCalibrationAuto(rgba, W, Himg, 100);
-  assert(autoRes.mode === 'card', `Cutting board groove must NOT hijack Auto-Detect as ruler (got ${autoRes.mode})`);
-  assert(autoRes.card.detected, `Glared metallic card detected on bamboo cutting board (conf=${autoRes.card.confidence.toFixed(2)})`);
+  const cardRes = detectCardQuad(rgba, W, Himg);
+  assert(cardRes.detected, `Glared metallic card detected on bamboo cutting board (conf=${cardRes.confidence.toFixed(2)})`);
   let maxErr = 0;
   for (let i = 0; i < 4; i++) {
-    maxErr = Math.max(maxErr, dist(autoRes.card.corners[i], trueCard[i]));
+    maxErr = Math.max(maxErr, dist(cardRes.corners[i], trueCard[i]));
   }
   assert(maxErr <= 3.5, `Glared card corners accurate <= 3.5 px (got ${maxErr.toFixed(2)} px)`);
 }
@@ -444,8 +421,18 @@ function assertClose(actual, expected, tol, label) {
 // 5. Uniform Parallax Compensation & Framing-Position Invariance Tests
 // ---------------------------------------------------------------------------
 {
-  // Build clean 10 px/mm calibration where camera sits at h = 250 mm
-  const calib = buildRulerCalibration({ x: 100, y: 200 }, { x: 1100, y: 200 }, 100, 1200, 900, 26);
+  // Build clean 10 px/mm card calibration where camera sits at h = 250 mm
+  const calib = buildCardCalibration(
+    [
+      { x: 100, y: 100 },
+      { x: 100 + CARD.WIDTH_MM * 10, y: 100 },
+      { x: 100 + CARD.WIDTH_MM * 10, y: 100 + CARD.HEIGHT_MM * 10 },
+      { x: 100, y: 100 + CARD.HEIGHT_MM * 10 },
+    ],
+    1200,
+    900,
+    26,
+  );
   calib.cameraHeightMm = 250;
   calib.principalMm = { x: 50, y: 50 };
 
@@ -637,7 +624,7 @@ function assertClose(actual, expected, tol, label) {
       grade: 'poor',
       gradeLabel: 'Low Confidence',
       unreliable: true,
-      unreliableReasons: ['Could not detect your 4 fingers below the card or ruler.'],
+      unreliableReasons: ['Could not detect your 4 fingers below the card.'],
     },
   };
   const cBadOnly = combineShotMetrics([badShot]);
@@ -741,17 +728,17 @@ function assertClose(actual, expected, tol, label) {
       rgba[i] = r; rgba[i + 1] = g; rgba[i + 2] = b; rgba[i + 3] = 255;
     }
   }
-  const autoRes = detectCalibrationAuto(rgba, W, Himg, 100);
-  assert(!autoRes.card.detected, `Vertical portrait rectangle (window pane) rejected as horizontal card (conf=${autoRes.card.confidence.toFixed(2)})`);
+  const cardRes = detectCardQuad(rgba, W, Himg);
+  assert(!cardRes.detected, `Vertical portrait rectangle (window pane) rejected as horizontal card (conf=${cardRes.confidence.toFixed(2)})`);
 
   // Verify evaluatePhotoQuality flags undetected fingers as unreliable (even if fallback template looks anatomical!)
-  const calib = buildCardCalibration(autoRes.card.corners, W, Himg, null);
+  const calib = buildCardCalibration(cardRes.corners, W, Himg, null);
   const fRes = detectFingers(rgba, W, Himg, calib, { handPreference: 'auto', fingerHeightMm: 16 });
   assert(!fRes.detected, 'Blank scene reports fingers.detected = false');
   const qBad = evaluatePhotoQuality({
     calibration: calib,
     metrics: fRes.metrics,
-    cardInfo: autoRes.card,
+    cardInfo: cardRes,
     fingerInfo: fRes,
     manuallyAdjusted: false,
     hasExifFocal: false,
@@ -762,7 +749,7 @@ function assertClose(actual, expected, tol, label) {
 
   // Verify extreme perspective skew (>= 24%), anatomically impossible offsets (e.g. Ring = +7.1 mm),
   // and fingers far off to the side of the card all trigger unreliable=true even when detected=true!
-  const fakeCalibSkew = { mode: 'card', pxPerMmApprox: 5.0, cameraHeightMm: 300, skewRatio: 1.36, refWidthMm: 85.6 };
+  const fakeCalibSkew = { pxPerMmApprox: 5.0, cameraHeightMm: 300, skewRatio: 1.36, refWidthMm: 85.6 };
   const fakeGoodMetrics = {
     offsetsFromMiddleMm: { index: -8.0, middle: 0, ring: -5.0, pinky: -20.0 },
     widthsMm: { index: 19, middle: 20, ring: 19, pinky: 16 },
@@ -778,7 +765,7 @@ function assertClose(actual, expected, tol, label) {
   });
   assert(qSkew.unreliable && qSkew.grade === 'poor', '36% perspective skew flagged as unreliable/poor');
 
-  const flatCalib = { mode: 'card', pxPerMmApprox: 5.0, cameraHeightMm: 300, skewRatio: 1.04, refWidthMm: 85.6 };
+  const flatCalib = { pxPerMmApprox: 5.0, cameraHeightMm: 300, skewRatio: 1.04, refWidthMm: 85.6 };
   const feetMetrics = {
     ...fakeGoodMetrics,
     offsetsFromMiddleMm: { index: -0.1, middle: 0, ring: 7.1, pinky: -9.9 },
@@ -805,197 +792,7 @@ function assertClose(actual, expected, tol, label) {
 }
 
 // ---------------------------------------------------------------------------
-// 8. Metric Ruler Detection & Auto-Selector Tests
-// ---------------------------------------------------------------------------
-{
-  const W = 960;
-  const Himg = 720;
-  const rgba = new Uint8ClampedArray(W * Himg * 4);
-  const truePxPerMm = 6.0;
-  const rLeft = 100;
-  const rRight = 860;
-  const rTop = 140;
-  const rBot = 240;
-
-  for (let y = 0; y < Himg; y++) {
-    for (let x = 0; x < W; x++) {
-      let r = 138;
-      let g = 108;
-      let b = 82;
-
-      if (x >= rLeft && x <= rRight && y >= rTop && y <= rBot) {
-        r = 228;
-        g = 231;
-        b = 236;
-        // Crisp 1 mm / 5 mm / 10 mm metric ticks along bottom edge of ruler
-        const dx = x - rLeft;
-        const mmIdx = Math.round(dx / truePxPerMm);
-        const distToTick = Math.abs(dx - mmIdx * truePxPerMm);
-        const isTen = mmIdx % 10 === 0;
-        const isFive = mmIdx % 5 === 0;
-        const tickHalfW = isTen ? 1.1 : 0.75;
-        const tickLen = isTen ? 36 : isFive ? 26 : 18;
-        if (dx >= 12 && dx <= rRight - rLeft - 12 && distToTick <= tickHalfW && y >= rBot - tickLen) {
-          r = 22;
-          g = 24;
-          b = 28;
-        }
-      }
-
-      const i = (y * W + x) * 4;
-      rgba[i] = r;
-      rgba[i + 1] = g;
-      rgba[i + 2] = b;
-      rgba[i + 3] = 255;
-    }
-  }
-
-  const autoRes = detectCalibrationAuto(rgba, W, Himg, 100);
-  assert(autoRes.mode === 'ruler', `Auto classifier selects 'ruler' on metric ruler image (got ${autoRes.mode})`);
-  assert(autoRes.ruler.edgeDetected, 'Ruler bottom edge detected');
-  assert(autoRes.ruler.scaleDetected, 'Ruler metric tick pitch detected');
-  const measPxPerMm =
-    dist(autoRes.ruler.rulerPtsPx[0], autoRes.ruler.rulerPtsPx[1]) / autoRes.ruler.knownDistMm;
-  assertClose(measPxPerMm, truePxPerMm, truePxPerMm * 0.04, 'Ruler detected pxPerMm accuracy');
-
-  // 8b. Blank scene must return fallback ruler (detected=false, non-zero span, never pA===pB)
-  const blankBuf = new Uint8ClampedArray(640 * 480 * 4).fill(180);
-  const blankRuler = detectRulerEdge(blankBuf, 640, 480, 100);
-  assert(
-    !blankRuler.detected &&
-      !blankRuler.edgeDetected &&
-      dist(blankRuler.rulerPtsPx[0], blankRuler.rulerPtsPx[1]) > 100,
-    'detectRulerEdge returns non-degenerate fallback on blank scene',
-  );
-
-  // 8c. Tilted (+6 deg) dark-on-light ruler (brightRuler=false) with white metric ticks
-  const tiltDeg = 6.0;
-  const tiltRad = (tiltDeg * Math.PI) / 180;
-  const ux = Math.cos(tiltRad);
-  const uy = Math.sin(tiltRad);
-  const nx = -uy;
-  const ny = ux;
-  const cxR = W * 0.5;
-  const cyR = 230;
-  const halfLen = 360;
-  const rulerThick = 92;
-  const darkPxPerMm = 5.5;
-  const darkRgba = new Uint8ClampedArray(W * Himg * 4);
-  for (let y = 0; y < Himg; y++) {
-    for (let x = 0; x < W; x++) {
-      let r = 238;
-      let g = 236;
-      let b = 232;
-      const dx = x - cxR;
-      const dy = y - cyR;
-      const s = dx * ux + dy * uy;
-      const n = dx * nx + dy * ny; // bottom edge at n=0, ruler body at n in [-rulerThick, 0]
-      if (s >= -halfLen && s <= halfLen && n >= -rulerThick && n <= 0) {
-        r = 32;
-        g = 36;
-        b = 42;
-        const fromLeft = s + halfLen;
-        const mmIdx = Math.round(fromLeft / darkPxPerMm);
-        const dTick = Math.abs(fromLeft - mmIdx * darkPxPerMm);
-        const isTen = mmIdx % 10 === 0;
-        const isFive = mmIdx % 5 === 0;
-        const tickHalfW = isTen ? 1.1 : 0.75;
-        const tickLen = isTen ? 34 : isFive ? 24 : 16;
-        if (fromLeft >= 12 && fromLeft <= halfLen * 2 - 12 && dTick <= tickHalfW && n >= -tickLen) {
-          r = 235;
-          g = 238;
-          b = 242;
-        }
-      }
-      const i = (y * W + x) * 4;
-      darkRgba[i] = r;
-      darkRgba[i + 1] = g;
-      darkRgba[i + 2] = b;
-      darkRgba[i + 3] = 255;
-    }
-  }
-  const darkRulerRes = detectRulerEdge(darkRgba, W, Himg, 100);
-  assert(darkRulerRes.edgeDetected && darkRulerRes.scaleDetected, 'Tilted dark-on-light ruler edge & ticks detected');
-  assertClose(darkRulerRes.angleDeg, tiltDeg, 1.2, 'Tilted dark ruler angleDeg');
-  const darkMeasPxPerMm =
-    dist(darkRulerRes.rulerPtsPx[0], darkRulerRes.rulerPtsPx[1]) / darkRulerRes.knownDistMm;
-  assertClose(darkMeasPxPerMm, darkPxPerMm, darkPxPerMm * 0.04, 'Tilted dark ruler pxPerMm accuracy');
-
-  // 8d. Dark ruler placed within 10 px of top photo border on a 900x700 image still resolves ends & ticks
-  {
-    const tw = 900;
-    const th = 700;
-    const topBuf = new Uint8ClampedArray(tw * th * 4);
-    const rTop = 10;
-    const rBot = 94;
-    const rL = 100;
-    const rR = 800;
-    const pxMm = 5.5;
-    for (let y = 0; y < th; y++) {
-      for (let x = 0; x < tw; x++) {
-        let r = 238, g = 236, b = 232;
-        if (x >= rL && x <= rR && y >= rTop && y <= rBot) {
-          r = 32; g = 36; b = 42;
-          const dx = x - rL;
-          const mmIdx = Math.round(dx / pxMm);
-          const dTick = Math.abs(dx - mmIdx * pxMm);
-          const isTen = mmIdx % 10 === 0;
-          const isFive = mmIdx % 5 === 0;
-          const tickLen = isTen ? 32 : isFive ? 22 : 14;
-          if (dx >= 12 && dx <= rR - rL - 12 && dTick <= (isTen ? 1.1 : 0.75) && y >= rBot - tickLen) {
-            r = 235; g = 238; b = 242;
-          }
-        }
-        const i = (y * tw + x) * 4;
-        topBuf[i] = r; topBuf[i + 1] = g; topBuf[i + 2] = b; topBuf[i + 3] = 255;
-      }
-    }
-    const topRes = detectRulerEdge(topBuf, tw, th, 100);
-    assert(topRes.edgeDetected && topRes.scaleDetected, 'Dark ruler 10 px from top border detects edge & metric ticks');
-  }
-
-  // 8e. Bright silver ruler 10 px from top border with fair-skinned hand 6 px below must NOT split ruler run
-  {
-    const sw = 900;
-    const sh = 700;
-    const silBuf = new Uint8ClampedArray(sw * sh * 4);
-    const rTop = 10;
-    const rBot = 94;
-    const rL = 100;
-    const rR = 800;
-    const pxMm = 5.5;
-    for (let y = 0; y < sh; y++) {
-      for (let x = 0; x < sw; x++) {
-        let r = 68, g = 52, b = 40;
-        if (x >= rL && x <= rR && y >= rTop && y <= rBot) {
-          r = 215; g = 215; b = 215;
-          const dx = x - rL;
-          const mmIdx = Math.round(dx / pxMm);
-          const dTick = Math.abs(dx - mmIdx * pxMm);
-          const isTen = mmIdx % 10 === 0;
-          const isFive = mmIdx % 5 === 0;
-          const tickLen = isTen ? 32 : isFive ? 22 : 14;
-          if (dx >= 12 && dx <= rR - rL - 12 && dTick <= (isTen ? 1.1 : 0.75) && y >= rBot - tickLen) {
-            r = 22; g = 24; b = 28;
-          }
-        } else if (x >= 280 && x <= 620 && y >= rBot + 6 && y <= 500) {
-          // Fair-skinned hand sitting just 6 px below bright silver ruler
-          r = 225; g = 205; b = 190;
-        }
-        const i = (y * sw + x) * 4;
-        silBuf[i] = r; silBuf[i + 1] = g; silBuf[i + 2] = b; silBuf[i + 3] = 255;
-      }
-    }
-    const silRes = detectRulerEdge(silBuf, sw, sh, 100);
-    assert(
-      silRes.edgeDetected && silRes.scaleDetected && silRes.spanFrac > 0.65 && silRes.knownDistMm === 100,
-      `Silver ruler 10 px from top with fair hand 6 px below keeps full span (spanFrac=${silRes.spanFrac?.toFixed(2)}, dist=${silRes.knownDistMm})`,
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// 9. Left Hand Auto-Detection & Non-Zero Baseline Angle Trim Tests
+// 8. Left Hand Auto-Detection & Non-Zero Baseline Angle Trim Tests
 // ---------------------------------------------------------------------------
 {
   const W = 900;
@@ -1077,7 +874,17 @@ function assertClose(actual, expected, tol, label) {
   assertClose(fRes.metrics.offsetsFromMiddleMm.index, trueOffsets.index, 1.5, 'Left hand index offset mm');
 
   // Non-zero baselineAngleDeg invariant: 4 collinear peaks tilted at +5 deg should read 0.0 mm when trimmed by +5 deg
-  const tiltCalib = buildRulerCalibration({ x: 100, y: 200 }, { x: 1100, y: 200 }, 100, 1200, 900, 26);
+  const tiltCalib = buildCardCalibration(
+    [
+      { x: 100, y: 100 },
+      { x: 100 + CARD.WIDTH_MM * 10, y: 100 },
+      { x: 100 + CARD.WIDTH_MM * 10, y: 100 + CARD.HEIGHT_MM * 10 },
+      { x: 100, y: 100 + CARD.HEIGHT_MM * 10 },
+    ],
+    1200,
+    900,
+    26,
+  );
   const slope = Math.tan((5 * Math.PI) / 180);
   const mkTilted = (id, mmX) => {
     const mmY = 70 + (mmX - 40) * slope;
@@ -1101,7 +908,7 @@ function assertClose(actual, expected, tol, label) {
 }
 
 // ---------------------------------------------------------------------------
-// 10. Exporter Edge-Case & Unit-Formatting Regression Tests
+// 9. Exporter Edge-Case & Unit-Formatting Regression Tests
 // ---------------------------------------------------------------------------
 {
   // Millimeter formatting epsilon: small offsets stay visible, tiny sub-0.05 mm values zero cleanly
@@ -1182,10 +989,10 @@ function assertClose(actual, expected, tol, label) {
 }
 
 // ---------------------------------------------------------------------------
-// 11. Split Manual-Edit Flags in evaluatePhotoQuality
+// 10. Split Manual-Edit Flags in evaluatePhotoQuality
 // ---------------------------------------------------------------------------
 {
-  const flatCalib = { mode: 'card', pxPerMmApprox: 5.0, cameraHeightMm: 300, skewRatio: 1.04, refWidthMm: 85.6 };
+  const flatCalib = { pxPerMmApprox: 5.0, cameraHeightMm: 300, skewRatio: 1.04, refWidthMm: 85.6 };
   const goodMetrics = {
     offsetsFromMiddleMm: { index: -8.0, middle: 0, ring: -5.0, pinky: -20.0 },
     widthsMm: { index: 19, middle: 20, ring: 19, pinky: 16 },
@@ -1240,186 +1047,12 @@ function assertClose(actual, expected, tol, label) {
 }
 
 // ---------------------------------------------------------------------------
-// 12. End-to-End Wide Ruler (200 mm) + Hand Pipeline, Ruler Quality & Striped-Card Disambiguation
+// 11. Tight/Tilted/Off-Center Cards, Outer-Margin Thumb Guards & Striped-Card Detection
 // ---------------------------------------------------------------------------
 {
-  // 12a. Wide 200 mm ruler with hand positioned around x_mm in [115, 190] (past old 132 mm ROI cap!)
-  const W = 1100;
-  const Himg = 760;
-  const rgba = new Uint8ClampedArray(W * Himg * 4);
-  const pA = { x: 50, y: 220 };
-  const pB = { x: 1050, y: 220 }; // 1000 px = 200 mm -> 5 px/mm
-  const calib = buildRulerCalibration(pA, pB, 200, W, Himg, 26);
   const trueOff = { index: -7.5, middle: 0.0, ring: -5.0, pinky: -20.5 };
   const trueWid = { index: 18.5, middle: 19.5, ring: 18.0, pinky: 15.5 };
-  const handStartX = 116.0; // Entirely beyond 116..187.5 mm!
   const midTopY = CARD.HEIGHT_MM + 5.0;
-  const fSpecs = [
-    { x0: handStartX, w: trueWid.index, topY: midTopY - trueOff.index },
-    { x0: handStartX + trueWid.index, w: trueWid.middle, topY: midTopY - trueOff.middle },
-    { x0: handStartX + trueWid.index + trueWid.middle, w: trueWid.ring, topY: midTopY - trueOff.ring },
-    { x0: handStartX + trueWid.index + trueWid.middle + trueWid.ring, w: trueWid.pinky, topY: midTopY - trueOff.pinky },
-  ];
-  const lastF = fSpecs[3];
-
-  for (let y = 0; y < Himg; y++) {
-    for (let x = 0; x < W; x++) {
-      const mm = projectPoint(calib.H, x, y);
-      let r = 58, g = 42, b = 32;
-      if (x >= 50 && x <= 1050 && y >= 135 && y <= 220) {
-        r = 228; g = 231; b = 236;
-      }
-      let inHand = false;
-      let shade = 1.0;
-      for (let fi = 0; fi < 4; fi++) {
-        const f = fSpecs[fi];
-        if (mm.x >= f.x0 && mm.x <= f.x0 + f.w) {
-          const halfW = f.w * 0.5;
-          const nx = (mm.x - (f.x0 + halfW)) / halfW;
-          const archR = Math.min(halfW * 0.9, 8.0);
-          const archY = f.topY + archR - archR * Math.sqrt(Math.max(0, 1 - nx * nx));
-          if (mm.y >= archY && mm.y <= 185) {
-            inHand = true;
-            shade = 1.0 - 0.14 * nx * nx;
-            if (fi < 3 && mm.x > f.x0 + f.w - 1.4 && mm.y > f.topY + 4 && mm.y < f.topY + 32) shade *= 0.62;
-            if (fi > 0 && mm.x < f.x0 + 1.4 && mm.y > f.topY + 4 && mm.y < f.topY + 32) shade *= 0.62;
-          }
-        }
-      }
-      if (!inHand && mm.x >= handStartX - 2 && mm.x <= lastF.x0 + lastF.w + 2 && mm.y >= midTopY + 34 && mm.y <= 185) {
-        inHand = true;
-        shade = 0.96;
-      }
-      if (inHand) {
-        r = 224 * shade; g = 178 * shade; b = 148 * shade;
-      }
-      const idx = (y * W + x) * 4;
-      rgba[idx] = r; rgba[idx + 1] = g; rgba[idx + 2] = b; rgba[idx + 3] = 255;
-    }
-  }
-
-  const fRes = detectFingers(rgba, W, Himg, calib, { handPreference: 'auto', fingerHeightMm: 0 });
-  assert(fRes.detected && fRes.hand === 'right', 'Wide 200 mm ruler ROI detects hand positioned at x=116..188 mm');
-  assertClose(fRes.metrics.offsetsFromMiddleMm.index, trueOff.index, 1.5, 'Wide ruler index offset');
-  assertClose(fRes.metrics.offsetsFromMiddleMm.pinky, trueOff.pinky, 1.5, 'Wide ruler pinky offset');
-
-  // 12a-ii. 300 mm and 400 mm rulers (exercising physical-mm bg margins & pxPerMm < 5 scaling) with hand near 0 mm
-  for (const rulerMm of [300, 400]) {
-    const rw = 1200;
-    const rh = 720;
-    const rRgba = new Uint8ClampedArray(rw * rh * 4);
-    const rCalib = buildRulerCalibration({ x: 80, y: 200 }, { x: 1120, y: 200 }, rulerMm, rw, rh, 26);
-    const startX0 = 10.0;
-    const specs = [
-      { x0: startX0, w: trueWid.index, topY: midTopY - trueOff.index },
-      { x0: startX0 + trueWid.index, w: trueWid.middle, topY: midTopY - trueOff.middle },
-      { x0: startX0 + trueWid.index + trueWid.middle, w: trueWid.ring, topY: midTopY - trueOff.ring },
-      { x0: startX0 + trueWid.index + trueWid.middle + trueWid.ring, w: trueWid.pinky, topY: midTopY - trueOff.pinky },
-    ];
-    const lastS = specs[3];
-    for (let y = 0; y < rh; y++) {
-      for (let x = 0; x < rw; x++) {
-        const mm = projectPoint(rCalib.H, x, y);
-        let r = 56, g = 40, b = 30;
-        if (x >= 80 && x <= 1120 && y >= 135 && y <= 200) {
-          r = 228; g = 231; b = 236;
-        }
-        let inHand = false;
-        let shade = 1.0;
-        for (let fi = 0; fi < 4; fi++) {
-          const f = specs[fi];
-          if (mm.x >= f.x0 && mm.x <= f.x0 + f.w) {
-            const halfW = f.w * 0.5;
-            const nx = (mm.x - (f.x0 + halfW)) / halfW;
-            const archR = Math.min(halfW * 0.9, 8.0);
-            const archY = f.topY + archR - archR * Math.sqrt(Math.max(0, 1 - nx * nx));
-            if (mm.y >= archY && mm.y <= 185) {
-              inHand = true;
-              shade = 1.0 - 0.14 * nx * nx;
-              if (fi < 3 && mm.x > f.x0 + f.w - 1.4 && mm.y > f.topY + 4 && mm.y < f.topY + 32) shade *= 0.62;
-              if (fi > 0 && mm.x < f.x0 + 1.4 && mm.y > f.topY + 4 && mm.y < f.topY + 32) shade *= 0.62;
-            }
-          }
-        }
-        if (!inHand && mm.x >= startX0 - 2 && mm.x <= lastS.x0 + lastS.w + 2 && mm.y >= midTopY + 34 && mm.y <= 185) {
-          inHand = true;
-          shade = 0.96;
-        }
-        if (inHand) {
-          r = 224 * shade; g = 178 * shade; b = 148 * shade;
-        }
-        const idx = (y * rw + x) * 4;
-        rRgba[idx] = r; rRgba[idx + 1] = g; rRgba[idx + 2] = b; rRgba[idx + 3] = 255;
-      }
-    }
-    const rFingers = detectFingers(rRgba, rw, rh, rCalib, { handPreference: 'auto', fingerHeightMm: 0 });
-    assert(
-      rFingers.detected && rFingers.hand === 'right' && rFingers.labContrast > 20,
-      `${rulerMm} mm ruler detects hand near 0 mm with strong Lab contrast (detected=${rFingers.detected}, contrast=${rFingers.labContrast?.toFixed(1)})`,
-    );
-    assertClose(rFingers.metrics.offsetsFromMiddleMm.pinky, trueOff.pinky, 1.8, `${rulerMm} mm ruler pinky offset`);
-  }
-
-  // 12a-iii. White-paper edge-to-edge wide rulers (200/300/400 mm, hand at 0 mm & far right end)
-  // and tightly-framed card (85% of image width) on white paper (padded outer margins out of bounds!)
-  for (const cfg of [
-    { label: '200 mm edge-to-edge white paper (hand x=0)', rulerMm: 200, startX0: 0.0 },
-    { label: '300 mm edge-to-edge white paper (hand x=220)', rulerMm: 300, startX0: 220.0 },
-    { label: '400 mm edge-to-edge white paper (hand x=0)', rulerMm: 400, startX0: 0.0 },
-  ]) {
-    const rw = 1200;
-    const rh = 720;
-    const wRgba = new Uint8ClampedArray(rw * rh * 4);
-    const wCalib = buildRulerCalibration({ x: 15, y: 200 }, { x: 1185, y: 200 }, cfg.rulerMm, rw, rh, 26);
-    const specs = [
-      { x0: cfg.startX0, w: trueWid.index, topY: midTopY - trueOff.index },
-      { x0: cfg.startX0 + trueWid.index, w: trueWid.middle, topY: midTopY - trueOff.middle },
-      { x0: cfg.startX0 + trueWid.index + trueWid.middle, w: trueWid.ring, topY: midTopY - trueOff.ring },
-      { x0: cfg.startX0 + trueWid.index + trueWid.middle + trueWid.ring, w: trueWid.pinky, topY: midTopY - trueOff.pinky },
-    ];
-    const lastS = specs[3];
-    for (let y = 0; y < rh; y++) {
-      for (let x = 0; x < rw; x++) {
-        const mm = projectPoint(wCalib.H, x, y);
-        let r = 242, g = 240, b = 236; // Crisp white paper background
-        if (x >= 15 && x <= 1185 && y >= 135 && y <= 200) {
-          r = 42; g = 46; b = 52; // Dark anodized ruler
-        }
-        let inHand = false;
-        let shade = 1.0;
-        for (let fi = 0; fi < 4; fi++) {
-          const f = specs[fi];
-          if (mm.x >= f.x0 && mm.x <= f.x0 + f.w) {
-            const halfW = f.w * 0.5;
-            const nx = (mm.x - (f.x0 + halfW)) / halfW;
-            const archR = Math.min(halfW * 0.9, 8.0);
-            const archY = f.topY + archR - archR * Math.sqrt(Math.max(0, 1 - nx * nx));
-            if (mm.y >= archY && mm.y <= 185) {
-              inHand = true;
-              shade = 1.0 - 0.14 * nx * nx;
-              if (fi < 3 && mm.x > f.x0 + f.w - 1.4 && mm.y > f.topY + 4 && mm.y < f.topY + 32) shade *= 0.62;
-              if (fi > 0 && mm.x < f.x0 + 1.4 && mm.y > f.topY + 4 && mm.y < f.topY + 32) shade *= 0.62;
-            }
-          }
-        }
-        if (!inHand && mm.x >= cfg.startX0 - 2 && mm.x <= lastS.x0 + lastS.w + 2 && mm.y >= midTopY + 34 && mm.y <= 185) {
-          inHand = true;
-          shade = 0.96;
-        }
-        if (inHand) {
-          r = 212 * shade; g = 160 * shade; b = 128 * shade;
-        }
-        const idx = (y * rw + x) * 4;
-        wRgba[idx] = r; wRgba[idx + 1] = g; wRgba[idx + 2] = b; wRgba[idx + 3] = 255;
-      }
-    }
-    const wf = detectFingers(wRgba, rw, rh, wCalib, { handPreference: 'auto', fingerHeightMm: 0 });
-    assert(
-      wf.detected && wf.hand === 'right' && wf.labContrast > 18,
-      `${cfg.label} detected cleanly on white paper (detected=${wf.detected}, contrast=${wf.labContrast?.toFixed(1)})`,
-    );
-    assertClose(wf.metrics.offsetsFromMiddleMm.pinky, trueOff.pinky, 1.8, `${cfg.label} pinky offset`);
-  }
 
   // Tightly-framed ID-1 card (86% of photo width) on white paper
   {
@@ -1490,67 +1123,6 @@ function assertClose(actual, expected, tol, label) {
       `Tightly-framed 86%-width card on white paper detects hand cleanly (detected=${tf.detected}, contrast=${tf.labContrast?.toFixed(1)})`,
     );
     assertClose(tf.metrics.offsetsFromMiddleMm.pinky, trueOff.pinky, 1.8, 'Tightly-framed white-paper card pinky offset');
-  }
-
-  // 12a-iv. Low-gap (2 mm) edge-to-edge 200 mm ruler on light wood & white paper,
-  // tilted 90%-width tight card, and normal card on white paper with outer-margin thumb contamination
-  for (const bgCfg of [
-    { label: '200 mm edge-to-edge light wood (gap=2 mm, hand x=0)', bg: [214, 192, 156], skin: [188, 128, 96] },
-    { label: '200 mm edge-to-edge white paper (gap=2 mm, hand x=0)', bg: [242, 240, 236], skin: [204, 152, 120] },
-  ]) {
-    const rw = 1200;
-    const rh = 720;
-    const rgba2 = new Uint8ClampedArray(rw * rh * 4);
-    const c2 = buildRulerCalibration({ x: 15, y: 200 }, { x: 1185, y: 200 }, 200, rw, rh, 26);
-    const lowTopY = CARD.HEIGHT_MM + 2.0;
-    const specs2 = [
-      { x0: 0, w: trueWid.index, topY: lowTopY - trueOff.index },
-      { x0: trueWid.index, w: trueWid.middle, topY: lowTopY - trueOff.middle },
-      { x0: trueWid.index + trueWid.middle, w: trueWid.ring, topY: lowTopY - trueOff.ring },
-      { x0: trueWid.index + trueWid.middle + trueWid.ring, w: trueWid.pinky, topY: lowTopY - trueOff.pinky },
-    ];
-    const last2 = specs2[3];
-    for (let y = 0; y < rh; y++) {
-      for (let x = 0; x < rw; x++) {
-        const mm = projectPoint(c2.H, x, y);
-        let [r, g, b] = bgCfg.bg;
-        if (x >= 15 && x <= 1185 && y >= 135 && y <= 200) {
-          r = 42; g = 46; b = 52;
-        }
-        let inHand = false;
-        let shade = 1.0;
-        for (let fi = 0; fi < 4; fi++) {
-          const f = specs2[fi];
-          if (mm.x >= f.x0 && mm.x <= f.x0 + f.w) {
-            const halfW = f.w * 0.5;
-            const nx = (mm.x - (f.x0 + halfW)) / halfW;
-            const archR = Math.min(halfW * 0.9, 8.0);
-            const archY = f.topY + archR - archR * Math.sqrt(Math.max(0, 1 - nx * nx));
-            if (mm.y >= archY && mm.y <= 185) {
-              inHand = true;
-              shade = 1.0 - 0.14 * nx * nx;
-              if (fi < 3 && mm.x > f.x0 + f.w - 1.4 && mm.y > f.topY + 4 && mm.y < f.topY + 32) shade *= 0.62;
-              if (fi > 0 && mm.x < f.x0 + 1.4 && mm.y > f.topY + 4 && mm.y < f.topY + 32) shade *= 0.62;
-            }
-          }
-        }
-        if (!inHand && mm.x >= 0 && mm.x <= last2.x0 + last2.w + 2 && mm.y >= lowTopY + 34 && mm.y <= 185) {
-          inHand = true;
-          shade = 0.96;
-        }
-        if (inHand) {
-          r = bgCfg.skin[0] * shade; g = bgCfg.skin[1] * shade; b = bgCfg.skin[2] * shade;
-        }
-        const idx = (y * rw + x) * 4;
-        rgba2[idx] = r; rgba2[idx + 1] = g; rgba2[idx + 2] = b; rgba2[idx + 3] = 255;
-      }
-    }
-    const f2 = detectFingers(rgba2, rw, rh, c2, { handPreference: 'auto', fingerHeightMm: 0 });
-    assert(
-      f2.detected && f2.hand === 'right' && f2.labContrast > 16,
-      `${bgCfg.label} resists bg cluster hijacking (detected=${f2.detected}, contrast=${f2.labContrast?.toFixed(1)})`,
-    );
-    assertClose(f2.metrics.offsetsFromMiddleMm.pinky, trueOff.pinky, 1.8, `${bgCfg.label} pinky offset`);
   }
 
   // Normal 45%-width card on white paper where a thumb clips ~1-2% of the outer left bg margin
@@ -1714,7 +1286,7 @@ function assertClose(actual, expected, tol, label) {
     assertClose(ft.metrics.offsetsFromMiddleMm.pinky, trueOff.pinky, 1.8, `${tc.label} pinky offset`);
   }
 
-  // 12a-v. Guided-camera 56%/60% cards, off-center left-hand card, and 45% card with larger relaxed thumb
+  // Guided-camera 56%/60% cards, off-center left-hand card, and 45% card with larger relaxed thumb
   for (const gc of [
     { label: '56% guided-camera card on wood grain + R thumb', wFrac: 0.56, xShift: 0, hand: 'right', wood: true, thumb: [-24, -6, 24, 48] },
     { label: '60% centered card on wood grain + R thumb', wFrac: 0.60, xShift: 0, hand: 'right', wood: true, thumb: [-24, -6, 24, 48] },
@@ -1818,54 +1390,7 @@ function assertClose(actual, expected, tol, label) {
     assertClose(fg.metrics.offsetsFromMiddleMm.pinky, trueOff.pinky, 1.8, `${gc.label} pinky offset`);
   }
 
-  // 12b. Ruler-mode evaluatePhotoQuality diagnostics
-  const qRulerGood = evaluatePhotoQuality({
-    calibration: calib,
-    metrics: fRes.metrics,
-    rulerInfo: { edgeDetected: true, scaleDetected: true, tickLockRate: 0.9, foreshorteningPct: 2, edgeSharpness: 70 },
-    fingerInfo: fRes,
-    calibrationManuallyEdited: false,
-    fingersManuallyEdited: false,
-    hasExifFocal: true,
-    baselineAngleDeg: 0,
-  });
-  assert(!qRulerGood.unreliable && (qRulerGood.grade === 'great' || qRulerGood.grade === 'good'), `Ruler-mode quality good/great (got ${qRulerGood.grade})`);
-
-  const qRulerNoEdge = evaluatePhotoQuality({
-    calibration: calib,
-    metrics: fRes.metrics,
-    rulerInfo: { edgeDetected: false, scaleDetected: false, tickLockRate: 0, foreshorteningPct: 0 },
-    fingerInfo: fRes,
-    calibrationManuallyEdited: false,
-    fingersManuallyEdited: false,
-  });
-  assert(qRulerNoEdge.unreliable, 'Ruler-mode !edgeDetected flags unreliable');
-
-  const qRulerManualOk = evaluatePhotoQuality({
-    calibration: calib,
-    metrics: fRes.metrics,
-    rulerInfo: { edgeDetected: false, scaleDetected: false, tickLockRate: 0, foreshorteningPct: 0 },
-    fingerInfo: fRes,
-    calibrationManuallyEdited: true,
-    fingersManuallyEdited: false,
-  });
-  assert(!qRulerManualOk.unreliable, 'Ruler-mode calibrationManuallyEdited clears !edgeDetected');
-
-  const qRulerForeshortened = evaluatePhotoQuality({
-    calibration: calib,
-    metrics: fRes.metrics,
-    rulerInfo: { edgeDetected: true, scaleDetected: true, tickLockRate: 0.7, foreshorteningPct: 18, edgeSharpness: 60 },
-    fingerInfo: fRes,
-    calibrationManuallyEdited: false,
-    fingersManuallyEdited: false,
-  });
-  const tiltCheck = qRulerForeshortened.checks.find((c) => c.id === 'tilt');
-  assert(
-    tiltCheck?.status === 'bad' && qRulerForeshortened.estimatedErrorMm > qRulerGood.estimatedErrorMm,
-    `Ruler-mode foreshorteningPct >= 16% flags bad tilt check & raises error (status=${tiltCheck?.status}, err=${qRulerForeshortened.estimatedErrorMm})`,
-  );
-
-  // 12c. Adversarial card with dark magnetic stripe + periodic barcode ticks must stay mode='card'
+  // Adversarial card with dark magnetic stripe + periodic barcode ticks must still detect cleanly
   const cW = 900;
   const cH = 700;
   const cardStripeRgba = new Uint8ClampedArray(cW * cH * 4);
@@ -1887,10 +1412,10 @@ function assertClose(actual, expected, tol, label) {
       cardStripeRgba[idx] = r; cardStripeRgba[idx + 1] = g; cardStripeRgba[idx + 2] = b; cardStripeRgba[idx + 3] = 255;
     }
   }
-  const stripedAuto = detectCalibrationAuto(cardStripeRgba, cW, cH, 100);
+  const stripedCard = detectCardQuad(cardStripeRgba, cW, cH);
   assert(
-    stripedAuto.mode === 'card' && stripedAuto.card.detected,
-    `Striped/barcode ID-1 card stays mode='card' (got mode=${stripedAuto.mode}, cardDetected=${stripedAuto.card.detected})`,
+    stripedCard.detected,
+    `Striped/barcode ID-1 card detected cleanly (cardDetected=${stripedCard.detected}, conf=${stripedCard.confidence.toFixed(2)})`,
   );
 }
 

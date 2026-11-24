@@ -1,8 +1,8 @@
-import { DEFAULT_FINGER_HEIGHT_MM, FINGER_META, RULER_DEFAULTS } from './config.js';
+import { CARD, DEFAULT_FINGER_HEIGHT_MM, FINGER_META } from './config.js';
 import { initAdSlots, trackEvent } from './analytics.js';
 import { parseJpegExif } from './cv/exif.js';
-import { buildCardCalibration, buildRulerCalibration } from './cv/homography.js';
-import { detectCalibrationAuto } from './cv/autoDetector.js';
+import { buildCardCalibration } from './cv/homography.js';
+import { detectCardQuad } from './cv/cardDetector.js';
 import { computeFingerMetrics, detectFingers } from './cv/fingerDetector.js';
 import { evaluatePhotoQuality } from './cv/qualityScore.js';
 import { combineShotMetrics, MAX_SHOTS, RECOMMENDED_SHOTS } from './cv/multiShot.js';
@@ -21,7 +21,7 @@ import {
 
 /**
  * MeasureMyCrimp: Main application controller.
- * 100% client-side static web app: photo decoding, card/ruler calibration,
+ * 100% client-side static web app: photo decoding, ID-1 card calibration,
  * hand silhouette detection, uniform parallax correction, multi-photo consensus,
  * and spec exports.
  */
@@ -65,9 +65,6 @@ const dom = {
   statusBanner: document.getElementById('status-banner'),
   statusText: document.getElementById('status-text'),
   statusMeta: document.getElementById('status-meta'),
-
-  rulerControls: document.getElementById('ruler-controls'),
-  rulerDistInput: document.getElementById('ruler-dist-input'),
 
   resetMarkersBtn: document.getElementById('reset-markers-btn'),
 
@@ -119,29 +116,6 @@ const editor = new CanvasEditor(dom.editorCanvas, {
     const shot = getActiveShot();
     if (!shot) return;
     const calib = buildCardCalibration(cornersPx, shot.sourceW, shot.sourceH, shot.focalLength35mm);
-    if (!calib) return;
-    shot.calibration = calib;
-    shot.calibrationManuallyEdited = true;
-
-    if (committed && !shot.fingersManuallyEdited) {
-      runFingerDetectionForShot(shot);
-      syncActiveShotToUI();
-    } else {
-      recomputeShotMetrics(shot);
-      recomputeCombinedAndRender();
-    }
-  },
-  onRulerPtsChange: (ptsPx, committed) => {
-    const shot = getActiveShot();
-    if (!shot) return;
-    const calib = buildRulerCalibration(
-      ptsPx[0],
-      ptsPx[1],
-      shot.rulerDistMm,
-      shot.sourceW,
-      shot.sourceH,
-      shot.focalLength35mm,
-    );
     if (!calib) return;
     shot.calibration = calib;
     shot.calibrationManuallyEdited = true;
@@ -260,47 +234,12 @@ function bindControls() {
     addDecodedCanvasAsShot(canvas, focalLength35mm, true, true);
   });
 
-  // Ruler distance input
-  dom.rulerDistInput.addEventListener('input', () => {
-    const shot = getActiveShot();
-    if (!shot) return;
-    const val = parseFloat(dom.rulerDistInput.value);
-    if (!Number.isFinite(val) || val <= 0) return;
-    shot.rulerDistMm = Math.max(10, Math.min(500, val));
-    if (shot.calibration?.mode === 'ruler') {
-      const calib = buildRulerCalibration(
-        shot.calibration.rulerPtsPx[0],
-        shot.calibration.rulerPtsPx[1],
-        shot.rulerDistMm,
-        shot.sourceW,
-        shot.sourceH,
-        shot.focalLength35mm,
-      );
-      if (!calib) return;
-      shot.calibration = calib;
-      shot.calibrationManuallyEdited = true;
-      recomputeShotMetrics(shot);
-      recomputeCombinedAndRender();
-    }
-  });
-  dom.rulerDistInput.addEventListener('change', () => {
-    const shot = getActiveShot();
-    if (shot?.calibration?.mode === 'ruler' && !shot.fingersManuallyEdited) {
-      runFingerDetectionForShot(shot);
-      syncActiveShotToUI();
-    } else {
-      syncToggleUI();
-    }
-  });
-  dom.rulerDistInput.addEventListener('blur', () => syncToggleUI());
-
   // Reset markers back to original auto-detected positions
   dom.resetMarkersBtn?.addEventListener('click', () => {
     const shot = getActiveShot();
     if (!shot) return;
     shot.handAuto = true;
     shot.baselineAngleDeg = 0;
-    shot.rulerDistMm = RULER_DEFAULTS.DISTANCE_MM;
     shot.calibrationManuallyEdited = false;
     shot.fingersManuallyEdited = false;
     runFullDetectionForShot(shot);
@@ -399,9 +338,7 @@ function bindControls() {
 
 function syncToggleUI() {
   const shot = getActiveShot();
-  const activeMode = shot?.mode || 'card';
   const activeHand = shot?.hand || 'right';
-  const activeRulerDist = shot?.rulerDistMm ?? RULER_DEFAULTS.DISTANCE_MM;
 
   dom.viewBtns.forEach((b) => {
     const active = b.dataset.view === state.viewMode;
@@ -413,9 +350,6 @@ function syncToggleUI() {
     b.classList.toggle('seg-btn--active', active);
     b.setAttribute('aria-pressed', active ? 'true' : 'false');
   });
-
-  dom.rulerControls.hidden = activeMode !== 'ruler';
-  dom.rulerDistInput.value = Number(activeRulerDist.toFixed(1)).toString();
 
   if (shot) {
     dom.baselineSlider.value = String(shot.baselineAngleDeg);
@@ -579,10 +513,8 @@ function addDecodedCanvasAsShot(canvas, focalLength35mm = null, isDemo = false, 
     sourceH: canvas.height,
     focalLength35mm,
 
-    mode: 'card',
     hand: 'right',
     handAuto: true,
-    rulerDistMm: RULER_DEFAULTS.DISTANCE_MM,
     // For synthetic planar demo, default Z=0 so user sees exact ground-truth match immediately
     fingerHeightMm: isDemo ? 0 : DEFAULT_FINGER_HEIGHT_MM,
     baselineAngleDeg: 0,
@@ -591,9 +523,6 @@ function addDecodedCanvasAsShot(canvas, focalLength35mm = null, isDemo = false, 
     cardDetected: false,
     cardConfidence: 0,
     cardInfo: null,
-    rulerEdgeDetected: false,
-    rulerScaleDetected: false,
-    rulerInfo: null,
     fingerInfo: null,
     calibrationManuallyEdited: false,
 
@@ -665,52 +594,27 @@ function clearAllShots() {
 function runFullDetectionForShot(shot) {
   const t0 = performance.now();
 
-  const auto = detectCalibrationAuto(shot.sourceRgba, shot.sourceW, shot.sourceH, shot.rulerDistMm);
-  shot.mode = auto.mode;
-  const cardRes = auto.card;
-  const rulerRes = auto.ruler;
+  const cardRes = detectCardQuad(shot.sourceRgba, shot.sourceW, shot.sourceH);
 
   shot.calibrationManuallyEdited = false;
   shot.fingersManuallyEdited = false;
   shot.cardInfo = cardRes;
-  shot.rulerInfo = rulerRes;
+  shot.cardDetected = cardRes.detected;
+  shot.cardConfidence = cardRes.confidence;
+  shot.calibration = buildCardCalibration(
+    cardRes.corners,
+    shot.sourceW,
+    shot.sourceH,
+    shot.focalLength35mm,
+  );
 
-  if (shot.mode === 'card') {
-    shot.cardDetected = cardRes.detected;
-    shot.cardConfidence = cardRes.confidence;
-    shot.rulerEdgeDetected = false;
-    shot.rulerScaleDetected = false;
-    shot.calibration = buildCardCalibration(
-      cardRes.corners,
-      shot.sourceW,
-      shot.sourceH,
-      shot.focalLength35mm,
-    );
-  } else {
-    shot.cardDetected = false;
-    shot.cardConfidence = 0;
-    shot.rulerEdgeDetected = rulerRes.edgeDetected;
-    shot.rulerScaleDetected = rulerRes.scaleDetected;
-    shot.rulerDistMm = rulerRes.knownDistMm;
-    shot.calibration = buildRulerCalibration(
-      rulerRes.rulerPtsPx[0],
-      rulerRes.rulerPtsPx[1],
-      rulerRes.knownDistMm,
-      shot.sourceW,
-      shot.sourceH,
-      shot.focalLength35mm,
-    );
-  }
-
-  // Fallback guard so calibration/metrics are never left uninitialized if a detector returns degenerate geometry
+  // Fallback guard so calibration/metrics are never left uninitialized if detector returns degenerate geometry
   if (!shot.calibration) {
-    shot.mode = 'card';
     shot.cardDetected = false;
     shot.cardConfidence = 0;
-    shot.rulerEdgeDetected = false;
-    shot.rulerScaleDetected = false;
+    shot.cardInfo = { ...cardRes, detected: false, confidence: 0, method: 'fallback' };
     const cw = shot.sourceW * 0.45;
-    const ch = cw / 1.5858;
+    const ch = cw / CARD.ASPECT_RATIO;
     const x0 = (shot.sourceW - cw) * 0.5;
     const y0 = shot.sourceH * 0.14;
     shot.calibration = buildCardCalibration(
@@ -763,7 +667,6 @@ function computeShotQuality(shot) {
     calibration: shot.calibration,
     metrics: shot.metrics,
     cardInfo: shot.cardInfo,
-    rulerInfo: shot.rulerInfo,
     fingerInfo: shot.fingerInfo,
     calibrationManuallyEdited: shot.calibrationManuallyEdited,
     fingersManuallyEdited: shot.fingersManuallyEdited,
@@ -831,36 +734,33 @@ function updateStatusBanner(shot) {
   const shotIdx = state.shots.findIndex((s) => s.id === shot.id) + 1;
   const shotTag = state.shots.length > 1 ? `Shot ${shotIdx}/${state.shots.length} · ` : '';
 
+  const cardReady = shot.cardDetected || shot.calibrationManuallyEdited;
+  const fingersReady = Boolean(shot.fingerInfo?.detected) || shot.fingersManuallyEdited;
+
   if (shot.qualityReport?.unreliable || shot.qualityReport?.grade === 'poor') {
     dom.statusBanner.classList.add('status-banner--bad');
     const reason =
       shot.qualityReport.unreliableReasons?.[0] ||
       shot.qualityReport.topTip ||
-      'Could not reliably detect a card/ruler and 4 fingers.';
+      'Could not reliably detect a card and 4 fingers.';
     dom.statusText.textContent = `${shotTag}Low confidence: ${reason} Retake a clearer photo or drag the handles manually.`;
   } else if (shot.qualityReport?.grade === 'fair') {
     dom.statusBanner.classList.add('status-banner--warn');
     dom.statusText.textContent = `${shotTag}Verify alignment: ${shot.qualityReport.topTip}`;
-  } else if (shot.mode === 'ruler') {
-    if (shot.rulerEdgeDetected && shot.rulerScaleDetected && shot.fingerInfo?.detected) {
-      dom.statusBanner.classList.add('status-banner--ok');
-      dom.statusText.textContent = `${shotTag}Ruler edge, metric tick scale & fingers detected! Verify A–B matches the distance shown and nudge any handle if needed.`;
-    } else if (shot.rulerEdgeDetected) {
-      dom.statusBanner.classList.add('status-banner--warn');
-      dom.statusText.textContent = `${shotTag}Ruler bottom edge aligned! Slide A & B along the edge onto two exact tick marks (e.g. 10 & 110 mm) to lock in scale.`;
-    } else {
-      dom.statusBanner.classList.add('status-banner--warn');
-      dom.statusText.textContent = `${shotTag}Ruler Mode: Drag A & B onto two known tick marks (e.g. 0 and 100 mm) along the bottom ruler edge.`;
-    }
-  } else if (shot.cardDetected && shot.fingerInfo?.detected) {
+  } else if (cardReady && fingersReady) {
     dom.statusBanner.classList.add('status-banner--ok');
-    dom.statusText.textContent = `${shotTag}ID-1 card & fingers detected! Nudge any handle if needed, or switch to Rectified Grid to verify alignment.`;
-  } else if (shot.cardDetected) {
+    const manuallyVerified =
+      (!shot.cardDetected && shot.calibrationManuallyEdited) ||
+      (!shot.fingerInfo?.detected && shot.fingersManuallyEdited);
+    dom.statusText.textContent = manuallyVerified
+      ? `${shotTag}Card & fingers verified! Nudge any handle if needed, or switch to Rectified Grid to verify alignment.`
+      : `${shotTag}ID-1 card & fingers detected! Nudge any handle if needed, or switch to Rectified Grid to verify alignment.`;
+  } else if (cardReady) {
     dom.statusBanner.classList.add('status-banner--warn');
-    dom.statusText.textContent = `${shotTag}Card detected, but finger contrast was low. Drag the 4 colored markers onto your finger tips.`;
+    dom.statusText.textContent = `${shotTag}Card ready, but finger contrast was low. Drag the 4 colored markers onto your finger tips.`;
   } else {
     dom.statusBanner.classList.add('status-banner--warn');
-    dom.statusText.textContent = `${shotTag}Low reference contrast: drag the 4 blue corners onto your card edges, or retake with a contrasting card or metric ruler.`;
+    dom.statusText.textContent = `${shotTag}Low card contrast: drag the 4 blue corners onto your card edges, or retake with a contrasting card.`;
   }
 
   dom.statusMeta.textContent = `Processed locally in ${shot.lastElapsedMs} ms · ${shot.sourceW}×${shot.sourceH}px`;
@@ -892,7 +792,7 @@ function renderShotTray({ restoreFocus = false } = {}) {
     const errMm = shot.qualityReport?.estimatedErrorMm ?? 1.2;
     const errLabel = `±${errMm.toFixed(1)} mm`;
     const handLabel = shot.hand === 'left' ? 'Left' : 'Right';
-    const subText = `${errLabel} · ${handLabel} · ${shot.mode === 'ruler' ? 'Ruler' : 'Card'}`;
+    const subText = `${errLabel} · ${handLabel}`;
 
     let warnCls = '';
     let badgeText = '';
@@ -1019,7 +919,7 @@ function renderShotTray({ restoreFocus = false } = {}) {
   if (isDemoOnly) {
     nudgeMsg = 'Select 1–6 real photos of your hand (or both hands) to measure your exact offsets.';
   } else if (ms?.unreliable) {
-    nudgeMsg = 'Could not reliably detect a card/ruler and 4 fingers. Retake following Steps 1–3, or drag the handles manually.';
+    nudgeMsg = 'Could not reliably detect a card and 4 fingers. Retake following Steps 1–3, or drag the handles manually.';
   } else if (ms?.hasUnreliableShots) {
     nudgeMsg = `${ms.usedCount} of ${count} photos used (low-confidence shot excluded). Remove the flagged photo or drag its handles manually.`;
   } else if (usedCount === 1) {

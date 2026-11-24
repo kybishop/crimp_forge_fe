@@ -24,12 +24,8 @@ export function detectFingers(srcRgba, srcW, srcH, calibration, options = {}) {
 
   const originX = METRIC_ROI.ORIGIN_X_MM;
   const originY = METRIC_ROI.ORIGIN_Y_MM;
-  const roiWidthMm = Math.max(
-    METRIC_ROI.WIDTH_MM,
-    Math.min(540, (calibration.refWidthMm || 85.6) + 32 - originX),
-  );
-  const pxPerMm = Math.min(METRIC_ROI.PX_PER_MM, 1600 / roiWidthMm);
-  const outW = Math.round(roiWidthMm * pxPerMm);
+  const pxPerMm = METRIC_ROI.PX_PER_MM;
+  const outW = Math.round(METRIC_ROI.WIDTH_MM * pxPerMm);
   const outH = Math.round(METRIC_ROI.HEIGHT_MM * pxPerMm);
 
   const warped = warpRegionToMetric(
@@ -121,7 +117,7 @@ export function detectFingers(srcRgba, srcW, srcH, calibration, options = {}) {
     { leftU: valleys[2], rightU: span.rightU },
   ];
 
-  // Extract peak (highest point closest to card/ruler) inside the central 52% of each band
+  // Extract peak (highest point closest to card) inside the central 52% of each band
   // so adjacent taller fingers (e.g. Ring next to Pinky) never pull a peak onto the side shoulder
   const rawFingers = bands.map((band, bandIdx) => {
     const bw = band.rightU - band.leftU;
@@ -214,7 +210,7 @@ export function detectFingers(srcRgba, srcW, srcH, calibration, options = {}) {
     ),
   );
 
-  // Estimate angle of the 3 dark inter-finger creases relative to vertical (detects hand rotation vs card/ruler!)
+  // Estimate angle of the 3 dark inter-finger creases relative to vertical (detects hand rotation vs card)
   const handCreaseAngleDeg = estimateFingerCreaseAngle(L, outW, outH, yTopPx, valleys, pxPerMm);
 
   const metrics = computeFingerMetrics(
@@ -489,7 +485,7 @@ function estimateBackgroundClusters(L, a, b, valid, w, h, refLineYmm, originY, p
   const startV = Math.max(0, Math.round((refLineYmm + 2 - originY) * pxPerMm));
   const endV = Math.min(h - 1, Math.round((refLineYmm + 45 - originY) * pxPerMm));
 
-  // Sample outer left & right margins (capped in physical mm so wide rulers never include the hand)
+  // Sample outer left & right margins (capped in physical mm so the hand is excluded)
   const leftMargin = Math.min(Math.round(w * 0.14), Math.round(24 * pxPerMm));
   const rightMargin = Math.max(Math.round(w * 0.86), w - Math.round(24 * pxPerMm));
 
@@ -514,7 +510,7 @@ function estimateBackgroundClusters(L, a, b, valid, w, h, refLineYmm, originY, p
     }
   }
 
-  // Fallback whenever either outer margin is starved or severely imbalanced (tight/tilted/off-center cards or wide rulers)
+  // Fallback whenever either outer margin is starved or severely imbalanced (tight/tilted/off-center cards)
   // so a one-sided outer sliver overlapping a thumb cannot hijack the background clusters
   let usedInnerFallback = false;
   const maxSide = Math.max(leftCount, rightCount);
@@ -544,7 +540,7 @@ function estimateBackgroundClusters(L, a, b, valid, w, h, refLineYmm, originY, p
         if (valid[row + u]) samples.push([L[row + u], a[row + u], b[row + u]]);
       }
     }
-    // Also sample the narrow gap strip right below the card/ruler edge across each row's valid span
+    // Also sample the narrow gap strip right below the card edge across each row's valid span
     for (let v = startV; v <= gapEndV; v += 2) {
       const row = v * w;
       let rowMinU = w;
@@ -638,7 +634,7 @@ function estimateBackgroundClusters(L, a, b, valid, w, h, refLineYmm, originY, p
 }
 
 function estimateHandPrototype(L, a, b, valid, w, h, maxValidV, bgClusters, originX = -32, pxPerMm = 5) {
-  // Sample lower valid area across the full reference span so hands near either end of a wide ruler are included
+  // Sample lower valid area across the central card span where the hand sits
   const uStart = Math.min(Math.round(w * 0.22), Math.round(Math.max(0, -originX - 2) * pxPerMm));
   const uEnd = Math.max(Math.round(w * 0.78), w - Math.round(30 * pxPerMm));
   const effH = Math.max(40, maxValidV);
@@ -662,7 +658,7 @@ function estimateHandPrototype(L, a, b, valid, w, h, maxValidV, bgClusters, orig
 
   if (candidates.length < 10) return [65, 14, 18];
 
-  // Scale top fraction inversely with band width so a ~75 mm hand inside a wide 300-500 mm ruler isn't diluted by background
+  // Select top high-contrast foreground samples proportional to band width
   candidates.sort((p, q) => q.dBg - p.dBg);
   const bandWidthMm = Math.max(1, (uEnd - uStart) / pxPerMm);
   const topFrac = Math.min(0.35, Math.max(0.08, 45 / bandWidthMm));
@@ -941,7 +937,7 @@ function extractUpperSilhouette(mask, L, a, b, w, h, bgClusters, fgProto, refLin
       );
 
       // Sample local background color 3.0..5.5 mm above the mask boundary when there's room
-      // (falls back to nearest global table cluster when the middle finger touches the card/ruler!)
+      // (falls back to nearest global table cluster when the middle finger touches the card)
       let bgLoc;
       if (found - minV >= Math.round(4.0 * pxPerMm)) {
         bgLoc = avgLab(

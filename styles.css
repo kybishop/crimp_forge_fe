@@ -697,33 +697,6 @@ body {
   gap: 8px;
 }
 
-.ruler-input-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 4px 10px;
-  font-size: 0.82rem;
-  color: var(--text-muted);
-}
-
-.ruler-input-wrap[hidden] {
-  display: none;
-}
-
-.ruler-input-wrap input {
-  width: 68px;
-  background: var(--surface-2);
-  border: 1px solid #384556;
-  color: var(--text);
-  border-radius: 5px;
-  padding: 3px 6px;
-  font-family: var(--mono);
-  font-size: 0.84rem;
-}
-
 /* Interactive Canvas Stage */
 .canvas-stage {
   width: 100%;
