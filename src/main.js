@@ -491,7 +491,8 @@ async function handleUploadedFiles(files) {
   if (added > 0) {
     trackEvent('photo_uploaded', { count: added, totalShots: state.shots.length });
     if (added > 1) {
-      showToast(`Added ${added} photos (averaging ${state.shots.length} shots).`);
+      const used = state.combinedMetrics?.multiShot?.usedCount ?? state.shots.length;
+      showToast(used > 1 ? `Added ${added} photos (averaging ${used} valid shots).` : `Added ${added} photos.`);
     }
   }
 }
@@ -879,10 +880,13 @@ function renderShotTray() {
 
   // Nudge bar copy
   const count = state.shots.length;
-  const pillDone = count >= RECOMMENDED_SHOTS;
+  const usedCount = ms?.usedCount ?? count;
+  const pillDone = usedCount >= RECOMMENDED_SHOTS;
   const pillText = isDemoOnly
     ? 'Sample Demo'
-    : `${count} / ${RECOMMENDED_SHOTS} photos${pillDone ? ' ✓' : ''}`;
+    : ms?.hasUnreliableShots
+      ? `${usedCount} / ${RECOMMENDED_SHOTS} valid${pillDone ? ' ✓' : ''}`
+      : `${count} / ${RECOMMENDED_SHOTS} photos${pillDone ? ' ✓' : ''}`;
 
   let nudgeMsg;
   if (isDemoOnly) {
