@@ -1089,6 +1089,11 @@ body {
   color: var(--text);
 }
 
+.metric-pill small {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
 /* Edge SVG Preview */
 .edge-preview-card {
   margin-top: 16px;

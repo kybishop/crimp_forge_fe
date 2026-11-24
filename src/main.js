@@ -948,18 +948,22 @@ function renderResults() {
     <div class="metric-pill">
       <span>Total 4-Finger Span</span>
       <strong>${formatVal(m.totalSpanMm, state.unit)}</strong>
+      <small>Outer edge to outer edge</small>
     </div>
     <div class="metric-pill">
       <span>Index – Middle</span>
       <strong>${formatVal(sp.indexToMiddle, state.unit)}</strong>
+      <small>Center-to-center spacing</small>
     </div>
     <div class="metric-pill">
       <span>Middle – Ring</span>
       <strong>${formatVal(sp.middleToRing, state.unit)}</strong>
+      <small>Center-to-center spacing</small>
     </div>
     <div class="metric-pill">
       <span>Ring – Pinky</span>
       <strong>${formatVal(sp.ringToPinky, state.unit)}</strong>
+      <small>Center-to-center spacing</small>
     </div>
   `;
 
