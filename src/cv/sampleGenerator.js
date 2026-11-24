@@ -257,63 +257,26 @@ export function renderSampleDemoCanvas(width = 1200, height = 1440) {
     ctx.stroke();
   }
 
-  // Subtle MCP knuckle shading & dorsal tendon modeling on the flat back of the hand
+  // Subtle MCP knuckle shading & dorsal modeling on the flat back of the hand
   for (const f of fingerSpecs) {
     const mcp = mmToPx(f.x0 + f.w * 0.5, middleTopY + 52);
     const kGrad = ctx.createRadialGradient(mcp.x, mcp.y, 4, mcp.x, mcp.y, 32);
-    kGrad.addColorStop(0, 'rgba(255, 232, 215, 0.15)');
+    kGrad.addColorStop(0, 'rgba(255, 232, 215, 0.14)');
     kGrad.addColorStop(1, 'rgba(255, 232, 215, 0)');
     ctx.fillStyle = kGrad;
     ctx.fillRect(mcp.x - 36, mcp.y - 36, 72, 72);
   }
 
-  // Subtle thumb cylindrical shading (softly blurred so it blends seamlessly into the palm)
-  const first = fingerSpecs[0];
-  ctx.save();
-  ctx.filter = 'blur(5px)';
-  const thSh0 = mmToPx(first.x0 - 28, first.topY + 62);
-  const thSh1 = mmToPx(first.x0 - 16, first.topY + 49);
-  const thGrad = ctx.createLinearGradient(thSh0.x, thSh0.y, thSh1.x, thSh1.y);
-  thGrad.addColorStop(0, 'rgba(92, 46, 30, 0.18)');
-  thGrad.addColorStop(0.5, 'rgba(255, 232, 215, 0.14)');
-  thGrad.addColorStop(1, 'rgba(92, 46, 30, 0.14)');
-  ctx.fillStyle = thGrad;
-  ctx.beginPath();
-  const thA = mmToPx(first.x0 - 9, first.topY + 82);
-  const thB = mmToPx(first.x0 - 38, first.topY + 56);
-  const thC = mmToPx(first.x0 - 28, first.topY + 42);
-  const thD = mmToPx(first.x0 - 8, first.topY + 62);
-  ctx.moveTo(thA.x, thA.y);
-  ctx.lineTo(thB.x, thB.y);
-  ctx.lineTo(thC.x, thC.y);
-  ctx.lineTo(thD.x, thD.y);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-
-  // Subtle oval thumbnail angled along the thumb tip
-  const nailC = mmToPx(first.x0 - 31, first.topY + 50.5);
-  ctx.save();
-  ctx.translate(nailC.x, nailC.y);
-  ctx.rotate((-38 * Math.PI) / 180);
-  ctx.beginPath();
-  ctx.ellipse(0, 0, 14, 21, 0, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(246, 214, 198, 0.55)';
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(130, 76, 56, 0.25)';
-  ctx.lineWidth = 1.2;
-  ctx.stroke();
-  ctx.restore();
-
-  // Subtle thumb web crease
-  const web0 = mmToPx(first.x0 - 3, first.topY + 58);
-  const web1 = mmToPx(first.x0 - 11, first.topY + 67);
-  ctx.beginPath();
-  ctx.moveTo(web0.x, web0.y);
-  ctx.quadraticCurveTo(web0.x - 14, web0.y + 8, web1.x, web1.y);
-  ctx.strokeStyle = 'rgba(105, 58, 40, 0.22)';
-  ctx.lineWidth = 1.8;
-  ctx.stroke();
+  // Gentle side-edge hand shading so the back of the hand & wrist feel naturally contoured
+  const handL = mmToPx(fingerSpecs[0].x0 - 2, middleTopY + 75);
+  const handR = mmToPx(fingerSpecs[3].x0 + fingerSpecs[3].w + 2, middleTopY + 75);
+  const backGrad = ctx.createLinearGradient(handL.x, 0, handR.x, 0);
+  backGrad.addColorStop(0, 'rgba(92, 46, 30, 0.12)');
+  backGrad.addColorStop(0.22, 'rgba(255, 232, 215, 0.06)');
+  backGrad.addColorStop(0.75, 'rgba(255, 232, 215, 0.04)');
+  backGrad.addColorStop(1, 'rgba(84, 40, 26, 0.16)');
+  ctx.fillStyle = backGrad;
+  ctx.fillRect(0, handTopPx.y + 120, width, height);
 
   ctx.restore();
 
@@ -333,21 +296,21 @@ function drawHandShape(ctx, mmToPx, fingerSpecs, dxPx, dyPx) {
   const wristBottomY = 260;
 
   ctx.beginPath();
-  // Left wrist rising toward thumb base
-  const wristL = mmToPx(first.x0 + 6, wristBottomY);
-  ctx.moveTo(wristL.x + dxPx, wristL.y + dyPx);
-
-  const palmLowL = mmToPx(first.x0 - 5, first.topY + 102);
-  ctx.lineTo(palmLowL.x + dxPx, palmLowL.y + dyPx);
+  // Trimmer left forearm tapering smoothly into wrist and thumb base
+  const forearmL = mmToPx(first.x0 + 16, wristBottomY);
+  const wristL = mmToPx(first.x0 + 11, first.topY + 132);
+  const palmLowL = mmToPx(first.x0 - 3, first.topY + 98);
+  ctx.moveTo(forearmL.x + dxPx, forearmL.y + dyPx);
+  ctx.quadraticCurveTo(wristL.x + dxPx, wristL.y + dyPx, palmLowL.x + dxPx, palmLowL.y + dyPx);
 
   // Anatomical relaxed thumb angled up-left (~40 deg) with rounded tip and natural web curve
-  const thBaseOut = mmToPx(first.x0 - 18, first.topY + 86);
-  const thShaftOut = mmToPx(first.x0 - 34, first.topY + 66);
-  const thTipOut = mmToPx(first.x0 - 41, first.topY + 56);
-  const thTipApex = mmToPx(first.x0 - 37, first.topY + 46);
-  const thTipIn = mmToPx(first.x0 - 28, first.topY + 44);
-  const thShaftIn = mmToPx(first.x0 - 16, first.topY + 53);
-  const thWeb = mmToPx(first.x0 - 5, first.topY + 58);
+  const thBaseOut = mmToPx(first.x0 - 17, first.topY + 84);
+  const thShaftOut = mmToPx(first.x0 - 32, first.topY + 66);
+  const thTipOut = mmToPx(first.x0 - 38, first.topY + 57);
+  const thTipApex = mmToPx(first.x0 - 34, first.topY + 47);
+  const thTipIn = mmToPx(first.x0 - 26, first.topY + 46);
+  const thShaftIn = mmToPx(first.x0 - 14, first.topY + 55);
+  const thWeb = mmToPx(first.x0 - 4, first.topY + 59);
   const idxSideLow = mmToPx(first.x0 - 1, first.topY + 40);
   const idxSideMid = mmToPx(first.x0, first.topY + 24);
 
@@ -368,10 +331,13 @@ function drawHandShape(ctx, mmToPx, fingerSpecs, dxPx, dyPx) {
     traceFingerArch(ctx, mmToPx, fingerSpecs[i], dxPx, dyPx, false);
   }
 
-  // Right outer edge of hand tapering naturally into wrist
-  const palmSideR = mmToPx(last.x0 + last.w + 4, last.topY + 58);
-  const wristR = mmToPx(last.x0 + last.w - 4, wristBottomY);
-  ctx.quadraticCurveTo(palmSideR.x + dxPx, palmSideR.y + dyPx, wristR.x + dxPx, wristR.y + dyPx);
+  // Right outer edge of hand curving cleanly inward to a natural trim wrist & forearm
+  const palmUpperR = mmToPx(last.x0 + last.w + 3, last.topY + 42);
+  const palmLowerR = mmToPx(last.x0 + last.w + 1, last.topY + 78);
+  const wristR = mmToPx(last.x0 + last.w - 11, first.topY + 130);
+  const forearmR = mmToPx(last.x0 + last.w - 10, wristBottomY);
+  ctx.quadraticCurveTo(palmUpperR.x + dxPx, palmUpperR.y + dyPx, palmLowerR.x + dxPx, palmLowerR.y + dyPx);
+  ctx.quadraticCurveTo(wristR.x + dxPx, wristR.y + dyPx, forearmR.x + dxPx, forearmR.y + dyPx);
   ctx.closePath();
 }
 
