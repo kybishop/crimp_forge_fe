@@ -12,6 +12,7 @@ import {
   warpRegionToMetric,
 } from '../src/cv/homography.js';
 import { detectCalibrationAuto } from '../src/cv/autoDetector.js';
+import { detectRulerEdge } from '../src/cv/rulerDetector.js';
 import { computeFingerMetrics, detectFingers } from '../src/cv/fingerDetector.js';
 import { evaluateLiveCameraFrame, evaluatePhotoQuality } from '../src/cv/qualityScore.js';
 import { combineShotMetrics } from '../src/cv/multiShot.js';
@@ -80,6 +81,12 @@ function assertClose(actual, expected, tol, label) {
   assertClose(pB.x, 100, 1e-4, 'Ruler B x');
   assertClose(pA.y, CARD.HEIGHT_MM, 1e-4, 'Ruler A y');
   assertClose(pB.y, CARD.HEIGHT_MM, 1e-4, 'Ruler B y');
+
+  // Negative & ordering tests for buildRulerCalibration
+  assert(buildRulerCalibration({ x: 200, y: 300 }, { x: 205, y: 300 }, 100, 1200, 900) === null, 'buildRulerCalibration rejects pxDist < 10');
+  assert(buildRulerCalibration({ x: 200, y: 300 }, { x: 700, y: 300 }, 0, 1200, 900) === null, 'buildRulerCalibration rejects knownDistMm <= 0');
+  const rSwapped = buildRulerCalibration({ x: 700, y: 300 }, { x: 200, y: 300 }, 100, 1200, 900);
+  assert(rSwapped !== null && rSwapped.rulerPtsPx[0].x === 200 && rSwapped.rulerPtsPx[1].x === 700, 'buildRulerCalibration orders swapped p2.x < p1.x left-to-right');
 
   // Pinhole parallax compensation exactness: h = 300 mm, dz = 20 mm => factor = 280/300
   const corr = applyParallaxCorrection({ x: 100, y: 120 }, { x: 40, y: 60 }, 300, 20);
@@ -609,6 +616,26 @@ function assertClose(actual, expected, tol, label) {
     'Unreliable photo excluded from multi-shot consensus when good shots exist',
   );
   assertClose(cMixed.offsetsFromMiddleMm.pinky, (-20.9 - 21.7) / 2, 1e-4, 'Excluded bad shot does not alter consensus pinky');
+
+  // 6h. All shots unreliable in a multi-shot set -> usedCount=0, unreliable=true, repeatabilityMm=null
+  const badShot2 = { ...badShot, id: 'dog2' };
+  const cAllBad = combineShotMetrics([badShot, badShot2]);
+  assert(
+    cAllBad.multiShot.unreliable &&
+      cAllBad.multiShot.usedCount === 0 &&
+      cAllBad.multiShot.repeatabilityMm === null,
+    'Multi-shot with all unreliable shots reports usedCount=0, unreliable=true, repeatabilityMm=null',
+  );
+
+  // 6i. 1-vs-1 hand tie breaks cleanly via preferredHand
+  const oneR = mkShot('tieR', -9.0, -6.0, -21.0, 83.0, 0.7, 'right');
+  const oneL = mkShot('tieL', -8.0, -5.0, -19.0, 81.0, 0.7, 'left');
+  const cTieLeft = combineShotMetrics([oneR, oneL], 'left');
+  const cTieRight = combineShotMetrics([oneR, oneL], 'right');
+  assert(cTieLeft.multiShot.hand === 'left' && cTieLeft.multiShot.usedCount === 1, '1-vs-1 hand tie respects preferredHand=left');
+  assertClose(cTieLeft.offsetsFromMiddleMm.pinky, -19.0, 1e-6, '1-vs-1 tie picks left shot metrics');
+  assert(cTieRight.multiShot.hand === 'right' && cTieRight.multiShot.usedCount === 1, '1-vs-1 hand tie respects preferredHand=right');
+  assertClose(cTieRight.offsetsFromMiddleMm.pinky, -21.0, 1e-6, '1-vs-1 tie picks right shot metrics');
 }
 
 // ---------------------------------------------------------------------------
@@ -746,6 +773,69 @@ function assertClose(actual, expected, tol, label) {
   const measPxPerMm =
     dist(autoRes.ruler.rulerPtsPx[0], autoRes.ruler.rulerPtsPx[1]) / autoRes.ruler.knownDistMm;
   assertClose(measPxPerMm, truePxPerMm, truePxPerMm * 0.04, 'Ruler detected pxPerMm accuracy');
+
+  // 8b. Blank scene must return fallback ruler (detected=false, non-zero span, never pA===pB)
+  const blankBuf = new Uint8ClampedArray(640 * 480 * 4).fill(180);
+  const blankRuler = detectRulerEdge(blankBuf, 640, 480, 100);
+  assert(
+    !blankRuler.detected &&
+      !blankRuler.edgeDetected &&
+      dist(blankRuler.rulerPtsPx[0], blankRuler.rulerPtsPx[1]) > 100,
+    'detectRulerEdge returns non-degenerate fallback on blank scene',
+  );
+
+  // 8c. Tilted (+6 deg) dark-on-light ruler (brightRuler=false) with white metric ticks
+  const tiltDeg = 6.0;
+  const tiltRad = (tiltDeg * Math.PI) / 180;
+  const ux = Math.cos(tiltRad);
+  const uy = Math.sin(tiltRad);
+  const nx = -uy;
+  const ny = ux;
+  const cxR = W * 0.5;
+  const cyR = 230;
+  const halfLen = 360;
+  const rulerThick = 92;
+  const darkPxPerMm = 5.5;
+  const darkRgba = new Uint8ClampedArray(W * Himg * 4);
+  for (let y = 0; y < Himg; y++) {
+    for (let x = 0; x < W; x++) {
+      let r = 238;
+      let g = 236;
+      let b = 232;
+      const dx = x - cxR;
+      const dy = y - cyR;
+      const s = dx * ux + dy * uy;
+      const n = dx * nx + dy * ny; // bottom edge at n=0, ruler body at n in [-rulerThick, 0]
+      if (s >= -halfLen && s <= halfLen && n >= -rulerThick && n <= 0) {
+        r = 32;
+        g = 36;
+        b = 42;
+        const fromLeft = s + halfLen;
+        const mmIdx = Math.round(fromLeft / darkPxPerMm);
+        const dTick = Math.abs(fromLeft - mmIdx * darkPxPerMm);
+        const isTen = mmIdx % 10 === 0;
+        const isFive = mmIdx % 5 === 0;
+        const tickHalfW = isTen ? 1.1 : 0.75;
+        const tickLen = isTen ? 34 : isFive ? 24 : 16;
+        if (fromLeft >= 12 && fromLeft <= halfLen * 2 - 12 && dTick <= tickHalfW && n >= -tickLen) {
+          r = 235;
+          g = 238;
+          b = 242;
+        }
+      }
+      const i = (y * W + x) * 4;
+      darkRgba[i] = r;
+      darkRgba[i + 1] = g;
+      darkRgba[i + 2] = b;
+      darkRgba[i + 3] = 255;
+    }
+  }
+  const darkRulerRes = detectRulerEdge(darkRgba, W, Himg, 100);
+  assert(darkRulerRes.edgeDetected && darkRulerRes.scaleDetected, 'Tilted dark-on-light ruler edge & ticks detected');
+  assertClose(darkRulerRes.angleDeg, tiltDeg, 1.2, 'Tilted dark ruler angleDeg');
+  const darkMeasPxPerMm =
+    dist(darkRulerRes.rulerPtsPx[0], darkRulerRes.rulerPtsPx[1]) / darkRulerRes.knownDistMm;
+  assertClose(darkMeasPxPerMm, darkPxPerMm, darkPxPerMm * 0.04, 'Tilted dark ruler pxPerMm accuracy');
 }
 
 // ---------------------------------------------------------------------------
