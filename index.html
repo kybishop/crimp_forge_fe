@@ -100,7 +100,7 @@
 
         <!-- Upload / Camera Drop Zone -->
         <div id="drop-zone" class="drop-zone">
-          <input id="file-input" type="file" accept="image/*" hidden />
+          <input id="file-input" type="file" accept="image/*" multiple hidden />
           <div class="drop-zone__actions">
             <button id="camera-btn" type="button" class="btn btn--primary">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
@@ -115,11 +115,11 @@
                 <polyline points="17 8 12 3 7 8" />
                 <line x1="12" y1="3" x2="12" y2="15" />
               </svg>
-              Upload Photo
+              Upload Photos
             </button>
             <button id="demo-btn" type="button" class="btn btn--ghost">Try Sample Demo</button>
           </div>
-          <p class="drop-zone__hint">Or drag &amp; drop a photo here · JPG, PNG, WebP</p>
+          <p class="drop-zone__hint">Select or drag &amp; drop 1–3 photos here · JPG, PNG, WebP (3 shots recommended for ±0.5 mm accuracy)</p>
         </div>
 
         <!-- 3-Tip Accuracy Strip -->
@@ -141,8 +141,8 @@
           <div class="tip-card">
             <span class="tip-card__num">3</span>
             <div>
-              <strong>Shoot flat &amp; ~45 cm up</strong>
-              <p>Hold your phone parallel to the table at arm's length (or use 2× zoom) to keep parallax error under ±1 mm.</p>
+              <strong>Shoot flat ~45 cm up · take 3 shots</strong>
+              <p>Hold your phone parallel to the table at arm's length (or 2× zoom). For best accuracy, lift &amp; re-set your hand between 3 photos to average out pose variation.</p>
             </div>
           </div>
         </div>
@@ -160,7 +160,17 @@
             <h2>1. Verify Calibration &amp; Finger Markers</h2>
             <p class="panel-sub">Drag any blue calibration corner or colored finger marker — a 3× magnifier pops up automatically.</p>
           </div>
-          <button id="new-photo-btn" type="button" class="btn btn--ghost btn--sm">Load Another Photo</button>
+          <div class="panel-header__actions">
+            <button id="add-photo-btn" type="button" class="btn btn--primary btn--sm">+ Add Photo</button>
+            <button id="add-camera-btn" type="button" class="btn btn--secondary btn--sm">Snap Another</button>
+            <button id="clear-shots-btn" type="button" class="btn btn--ghost btn--sm">Start Over</button>
+          </div>
+        </div>
+
+        <!-- Multi-Photo Shot Tray -->
+        <div id="shot-tray" class="shot-tray" hidden>
+          <div id="shot-tray-list" class="shot-tray__list" role="list" aria-label="Captured photos"></div>
+          <div id="shot-tray-nudge" class="shot-tray__nudge"></div>
         </div>
 
         <div id="status-banner" class="status-banner">
@@ -248,7 +258,7 @@
         <div class="panel-header">
           <div>
             <h2>2. Your Crimp Spec Sheet</h2>
-            <p class="panel-sub">Offsets are measured relative to your middle finger (0.0 baseline) — ready for custom edge orders or 3D printing.</p>
+            <p id="results-subtitle" class="panel-sub">Offsets are measured relative to your middle finger (0.0 baseline) — ready for custom edge orders or 3D printing.</p>
           </div>
           <div id="quality-badge" class="quality-badge quality-badge--great">
             <span class="quality-badge__dot"></span>

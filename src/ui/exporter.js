@@ -20,8 +20,9 @@ export function formatSpecText(metrics, hand = 'right', unit = 'mm') {
   const off = metrics.offsetsFromMiddleMm;
   const w = metrics.widthsMm;
   const sp = metrics.centerSpacingMm;
+  const ms = metrics.multiShot;
 
-  return [
+  const lines = [
     `${SITE_CONFIG.APP_NAME} — Finger Spec Sheet (${hand === 'left' ? 'Left' : 'Right'} Hand)`,
     `--------------------------------------------------`,
     `Vertical Offsets (relative to Middle = 0.0):`,
@@ -43,11 +44,20 @@ export function formatSpecText(metrics, hand = 'right', unit = 'mm') {
     `  Ring–Pinky:   ${formatVal(sp.ringToPinky, unit)}`,
     ``,
     `Calibration: Est. camera height ${Math.round(metrics.cameraHeightMm / 10)} cm · Parallax Z=${metrics.fingerHeightMm} mm (${metrics.parallaxPct.toFixed(1)}%)`,
-  ].join('\n');
+  ];
+
+  if (ms && ms.shotCount > 1) {
+    lines.push(
+      `Multi-Shot Consensus: ${ms.usedCount}/${ms.shotCount} photos · Measured repeatability ±${ms.repeatabilityMm.toFixed(1)} mm`,
+    );
+  }
+
+  return lines.join('\n');
 }
 
 export function formatSpecJson(metrics, hand = 'right') {
   const r = (n) => Number(n.toFixed(2));
+  const ms = metrics.multiShot;
   const payload = {
     generator: SITE_CONFIG.APP_NAME,
     version: SITE_CONFIG.APP_VERSION,
@@ -76,6 +86,15 @@ export function formatSpecJson(metrics, hand = 'right') {
       fingerHeightMm: metrics.fingerHeightMm,
     },
   };
+  if (ms && ms.shotCount > 1) {
+    payload.multiShot = {
+      shotCount: ms.shotCount,
+      usedCount: ms.usedCount,
+      repeatabilityMm: ms.repeatabilityMm,
+      combinedErrorMm: ms.combinedErrorMm,
+      perFingerSpreadMm: ms.perFingerSpreadMm,
+    };
+  }
   return JSON.stringify(payload, null, 2);
 }
 
@@ -83,8 +102,13 @@ export function formatOpenScad(metrics, hand = 'right') {
   const order = hand === 'left' ? ['pinky', 'ring', 'middle', 'index'] : ['index', 'middle', 'ring', 'pinky'];
   const widths = order.map((id) => Number(metrics.widthsMm[id].toFixed(1)));
   const drops = order.map((id) => Number(Math.max(0, -metrics.offsetsFromMiddleMm[id]).toFixed(1)));
+  const ms = metrics.multiShot;
+  const multiNote =
+    ms && ms.shotCount > 1
+      ? `\n// Multi-shot consensus: ${ms.usedCount}/${ms.shotCount} photos (±${ms.repeatabilityMm.toFixed(1)} mm repeatability)`
+      : '';
 
-  return `// ${SITE_CONFIG.APP_NAME} — Custom Ergonomic Climbing Edge (${hand} hand)
+  return `// ${SITE_CONFIG.APP_NAME} — Custom Ergonomic Climbing Edge (${hand} hand)${multiNote}
 // Units: millimeters. Print in PETG/PLA+ with >= 5 perimeters & 40% gyroid infill.
 
 edge_depth = 20.0;       // Crimp pad depth (mm)
@@ -167,11 +191,12 @@ export function downloadSpecCardPng(metrics, hand = 'right', unit = 'mm') {
 
   ctx.fillStyle = '#94a3b8';
   ctx.font = '500 18px ui-monospace, SFMono-Regular, monospace';
-  ctx.fillText(
-    `${hand === 'left' ? 'LEFT' : 'RIGHT'} HAND SPEC SHEET · 100% ON-DEVICE CALIBRATION`,
-    48,
-    98,
-  );
+  const ms = metrics.multiShot;
+  const subTag =
+    ms && ms.shotCount > 1
+      ? `${ms.usedCount}-PHOTO AVERAGE (±${ms.repeatabilityMm.toFixed(1)} MM)`
+      : '100% ON-DEVICE CALIBRATION';
+  ctx.fillText(`${hand === 'left' ? 'LEFT' : 'RIGHT'} HAND SPEC SHEET · ${subTag}`, 48, 98);
 
   // 4 finger stat cards
   const order = hand === 'left' ? ['pinky', 'ring', 'middle', 'index'] : ['index', 'middle', 'ring', 'pinky'];

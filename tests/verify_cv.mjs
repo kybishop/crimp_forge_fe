@@ -14,6 +14,7 @@ import { detectCardQuad } from '../src/cv/cardDetector.js';
 import { detectCalibrationAuto } from '../src/cv/autoDetector.js';
 import { computeFingerMetrics, detectFingers } from '../src/cv/fingerDetector.js';
 import { evaluateLiveCameraFrame, evaluatePhotoQuality } from '../src/cv/qualityScore.js';
+import { combineShotMetrics } from '../src/cv/multiShot.js';
 import { formatOpenScad, formatSpecJson, formatSpecText } from '../src/ui/exporter.js';
 
 let passed = 0;
@@ -441,6 +442,89 @@ function assertClose(actual, expected, tol, label) {
       !('perFingerZProfile' in jsonOut.parallaxCalibration),
     'Spec JSON reports clean uniform parallax calibration',
   );
+}
+
+// ---------------------------------------------------------------------------
+// 6. Multi-Shot Averaging, Outlier Downweighting & Hand-Mismatch Tests
+// ---------------------------------------------------------------------------
+{
+  const mkShot = (id, offI, offR, offP, span, errMm = 0.7, hand = 'right') => ({
+    id,
+    hand,
+    qualityReport: { estimatedErrorMm: errMm, grade: errMm <= 0.9 ? 'great' : 'good', gradeLabel: 'Great' },
+    metrics: {
+      projected: {},
+      offsetsFromMiddleMm: { index: offI, middle: 0, ring: offR, pinky: offP },
+      offsetsFromLongestMm: { index: offI, middle: 0, ring: offR, pinky: offP },
+      widthsMm: { index: 20, middle: 24.5, ring: 21, pinky: 17 },
+      centerSpacingMm: { indexToMiddle: 22.5, middleToRing: 23.0, ringToPinky: 19.2 },
+      totalSpanMm: span,
+      cameraHeightMm: 300,
+      fingerHeightMm: 16,
+      baselineAngleDeg: 0,
+      parallaxPct: -5.3,
+    },
+  });
+
+  // 6a. Single-shot passthrough
+  const s1 = mkShot('s1', -8.8, -6.2, -20.9, 83.1, 0.7);
+  const c1 = combineShotMetrics([s1]);
+  assert(c1.multiShot.shotCount === 1 && c1.multiShot.repeatabilityMm === null, '1-shot passthrough sets shotCount=1');
+  assertClose(c1.offsetsFromMiddleMm.pinky, -20.9, 1e-6, '1-shot pinky passthrough');
+
+  // 6b. 2-shot quality-weighted average (0.7 mm shot gets > 4x weight of 2.0 mm shot)
+  const sGood = mkShot('g', -9.0, -6.0, -21.0, 83.0, 0.7);
+  const sNoisy = mkShot('n', -11.0, -8.0, -23.0, 87.0, 2.0);
+  const c2 = combineShotMetrics([sGood, sNoisy]);
+  assert(c2.multiShot.shotCount === 2 && c2.multiShot.usedCount === 2, '2-shot uses both shots');
+  assert(
+    c2.offsetsFromMiddleMm.pinky > -21.4 && c2.offsetsFromMiddleMm.pinky < -21.0,
+    `Quality-weighted 2-shot stays close to cleaner shot (got ${c2.offsetsFromMiddleMm.pinky.toFixed(2)})`,
+  );
+
+  // 6c. 3-shot consensus across realistic 3-surface spread (matches real bamboo/white/stone measurements!)
+  const real3 = [
+    mkShot('bamboo', -8.8, -6.2, -20.9, 83.1, 0.7),
+    mkShot('white', -9.0, -6.3, -21.7, 82.3, 0.7),
+    mkShot('stone', -9.7, -5.0, -19.9, 85.5, 0.7),
+  ];
+  const c3 = combineShotMetrics(real3);
+  assert(c3.multiShot.shotCount === 3 && c3.multiShot.usedCount === 3 && !c3.multiShot.hasOutliers, '3 clean shots -> no outliers');
+  assertClose(c3.offsetsFromMiddleMm.index, (-8.8 - 9.0 - 9.7) / 3, 1e-4, '3-shot mean index');
+  assertClose(c3.offsetsFromMiddleMm.pinky, (-20.9 - 21.7 - 19.9) / 3, 1e-4, '3-shot mean pinky');
+  assert(c3.multiShot.repeatabilityMm > 0.3 && c3.multiShot.repeatabilityMm < 1.0, `3-shot repeatability reasonable (${c3.multiShot.repeatabilityMm})`);
+  assert(c3.multiShot.combinedErrorMm <= 0.6 && c3.multiShot.grade === 'great', `3-shot tightens combinedErrorMm (got ±${c3.multiShot.combinedErrorMm} mm)`);
+
+  // 6d. 3-shot with 1 bad outlier (+6 mm off on pinky) -> flagged & downweighted!
+  const withOutlier = [
+    mkShot('a', -9.0, -6.0, -21.0, 83.0, 0.7),
+    mkShot('b', -9.2, -5.8, -20.8, 83.4, 0.7),
+    mkShot('bad', -9.1, -6.1, -14.8, 83.2, 0.7),
+  ];
+  const cOut = combineShotMetrics(withOutlier);
+  assert(cOut.multiShot.hasOutliers && cOut.multiShot.shotStatuses[2].isOutlier, 'Outlier shot flagged in 3-shot set');
+  assert(
+    Math.abs(cOut.offsetsFromMiddleMm.pinky - -20.9) < 0.7,
+    `Outlier downweighted cleanly (pinky=${cOut.offsetsFromMiddleMm.pinky.toFixed(2)}, naive would be -18.87)`,
+  );
+
+  // 6e. Hand-mismatch guard (1 Left shot mixed with 2 Right shots is excluded from average)
+  const withMismatch = [
+    mkShot('r1', -9.0, -6.0, -21.0, 83.0, 0.7, 'right'),
+    mkShot('r2', -9.2, -6.2, -20.8, 83.4, 0.7, 'right'),
+    mkShot('l1', -21.0, -6.0, -9.0, 83.0, 0.7, 'left'),
+  ];
+  const cMis = combineShotMetrics(withMismatch);
+  assert(cMis.multiShot.hasHandMismatch && cMis.multiShot.usedCount === 2, 'Opposite-hand shot excluded from consensus');
+  assertClose(cMis.offsetsFromMiddleMm.pinky, -20.9, 1e-4, 'Consensus unaffected by excluded opposite-hand shot');
+
+  // 6f. Exporters include multi-shot consensus metadata
+  const msText = formatSpecText(c3, 'right', 'mm');
+  const msJson = JSON.parse(formatSpecJson(c3, 'right'));
+  const msScad = formatOpenScad(c3, 'right');
+  assert(msText.includes('Multi-Shot Consensus: 3/3 photos'), 'Spec text includes multi-shot consensus line');
+  assert(msJson.multiShot?.shotCount === 3 && msJson.multiShot?.usedCount === 3, 'Spec JSON includes multiShot block');
+  assert(msScad.includes('Multi-shot consensus: 3/3 photos'), 'OpenSCAD includes multi-shot comment');
 }
 
 print(`\nSummary: ${passed} passed, ${failed} failed.`);

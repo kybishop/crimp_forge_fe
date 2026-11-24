@@ -1,4 +1,4 @@
-import { CARD, FINGER_META, PARALLAX_PRESETS, RULER_DEFAULTS } from './config.js';
+import { FINGER_META, PARALLAX_PRESETS, RULER_DEFAULTS } from './config.js';
 import { initAdSlots, trackEvent } from './analytics.js';
 import { parseJpegExif } from './cv/exif.js';
 import { buildCardCalibration, buildRulerCalibration } from './cv/homography.js';
@@ -7,6 +7,7 @@ import { detectRulerEdge } from './cv/rulerDetector.js';
 import { detectCalibrationAuto } from './cv/autoDetector.js';
 import { computeFingerMetrics, detectFingers } from './cv/fingerDetector.js';
 import { evaluatePhotoQuality } from './cv/qualityScore.js';
+import { combineShotMetrics, MAX_SHOTS, RECOMMENDED_SHOTS } from './cv/multiShot.js';
 import { renderSampleDemoCanvas } from './cv/sampleGenerator.js';
 import { CanvasEditor } from './ui/canvasEditor.js';
 import { CameraModal } from './ui/cameraModal.js';
@@ -23,43 +24,20 @@ import {
 /**
  * MeasureMyCrimp — Main application controller.
  * 100% client-side static web app: photo decoding, card/ruler calibration,
- * hand silhouette detection, parallax correction, and spec exports.
+ * hand silhouette detection, uniform parallax correction, multi-photo consensus,
+ * and spec exports.
  */
 
 const state = {
   modePreference: 'auto', // 'auto' | 'card' | 'ruler'
-  mode: 'card', // active resolved mode: 'card' | 'ruler'
-  autoDetectedMode: false,
   unit: 'mm', // 'mm' | 'in'
   viewMode: 'original', // 'original' | 'rectified'
-  hand: 'right', // 'right' | 'left'
-  handAuto: true,
 
-  rulerDistMm: RULER_DEFAULTS.DISTANCE_MM,
-  fingerHeightMm: PARALLAX_PRESETS['half-crimp'].heightMm,
-  baselineAngleDeg: 0,
-  focalLength35mm: null,
+  shots: [],
+  activeShotId: null,
+  nextShotSeq: 1,
 
-  sourceCanvas: null,
-  sourceRgba: null,
-  sourceW: 0,
-  sourceH: 0,
-
-  calibration: null,
-  cardDetected: false,
-  cardConfidence: 0,
-  cardInfo: null,
-  rulerEdgeDetected: false,
-  rulerScaleDetected: false,
-  rulerInfo: null,
-  fingerInfo: null,
-  calibrationManuallyEdited: false,
-
-  fingers: null,
-  fingersManuallyEdited: false,
-  silhouetteImg: [],
-  metrics: null,
-  lastElapsedMs: 0,
+  combinedMetrics: null,
 };
 
 // DOM references
@@ -74,11 +52,19 @@ const dom = {
   uploadBtn: document.getElementById('upload-btn'),
   cameraBtn: document.getElementById('camera-btn'),
   demoBtn: document.getElementById('demo-btn'),
-  newPhotoBtn: document.getElementById('new-photo-btn'),
+
+  addPhotoBtn: document.getElementById('add-photo-btn'),
+  addCameraBtn: document.getElementById('add-camera-btn'),
+  clearShotsBtn: document.getElementById('clear-shots-btn'),
+
+  shotTray: document.getElementById('shot-tray'),
+  shotTrayList: document.getElementById('shot-tray-list'),
+  shotTrayNudge: document.getElementById('shot-tray-nudge'),
 
   captureSection: document.getElementById('capture-section'),
   workspaceSection: document.getElementById('workspace-section'),
   resultsSection: document.getElementById('results-section'),
+  resultsSubtitle: document.getElementById('results-subtitle'),
 
   statusBanner: document.getElementById('status-banner'),
   statusText: document.getElementById('status-text'),
@@ -133,48 +119,63 @@ const dom = {
   },
 };
 
+function getActiveShot() {
+  return state.shots.find((s) => s.id === state.activeShotId) || null;
+}
+
 const editor = new CanvasEditor(dom.editorCanvas, {
   onCardCornersChange: (cornersPx, committed) => {
-    const calib = buildCardCalibration(cornersPx, state.sourceW, state.sourceH, state.focalLength35mm);
+    const shot = getActiveShot();
+    if (!shot) return;
+    const calib = buildCardCalibration(cornersPx, shot.sourceW, shot.sourceH, shot.focalLength35mm);
     if (!calib) return;
-    state.calibration = calib;
-    state.calibrationManuallyEdited = true;
+    shot.calibration = calib;
+    shot.calibrationManuallyEdited = true;
 
-    if (committed && !state.fingersManuallyEdited) {
-      runFingerDetection();
+    if (committed && !shot.fingersManuallyEdited) {
+      runFingerDetectionForShot(shot);
+      syncActiveShotToUI();
     } else {
-      recomputeMetricsAndRender();
+      recomputeShotMetrics(shot);
+      recomputeCombinedAndRender();
     }
   },
   onRulerPtsChange: (ptsPx, committed) => {
+    const shot = getActiveShot();
+    if (!shot) return;
     const calib = buildRulerCalibration(
       ptsPx[0],
       ptsPx[1],
-      state.rulerDistMm,
-      state.sourceW,
-      state.sourceH,
-      state.focalLength35mm,
+      shot.rulerDistMm,
+      shot.sourceW,
+      shot.sourceH,
+      shot.focalLength35mm,
     );
     if (!calib) return;
-    state.calibration = calib;
-    state.calibrationManuallyEdited = true;
+    shot.calibration = calib;
+    shot.calibrationManuallyEdited = true;
 
-    if (committed && !state.fingersManuallyEdited) {
-      runFingerDetection();
+    if (committed && !shot.fingersManuallyEdited) {
+      runFingerDetectionForShot(shot);
+      syncActiveShotToUI();
     } else {
-      recomputeMetricsAndRender();
+      recomputeShotMetrics(shot);
+      recomputeCombinedAndRender();
     }
   },
   onFingerChange: (id, updatedFinger) => {
-    state.fingersManuallyEdited = true;
-    state.fingers = { ...state.fingers, [id]: updatedFinger };
-    recomputeMetricsAndRender();
+    const shot = getActiveShot();
+    if (!shot) return;
+    shot.fingersManuallyEdited = true;
+    shot.fingers = { ...shot.fingers, [id]: updatedFinger };
+    recomputeShotMetrics(shot);
+    recomputeCombinedAndRender();
   },
 });
 
 const cameraModal = new CameraModal(dom.cameraModal, (capturedCanvas) => {
-  trackEvent('photo_captured_camera', { mode: state.mode });
-  processDecodedCanvas(capturedCanvas, null);
+  trackEvent('photo_captured_camera', { mode: state.modePreference, shotCount: state.shots.length + 1 });
+  addDecodedCanvasAsShot(capturedCanvas, null, false, true);
 });
 
 function init() {
@@ -189,8 +190,9 @@ function bindControls() {
     btn.addEventListener('click', () => {
       state.unit = btn.dataset.unit;
       syncToggleUI();
-      if (state.metrics) {
+      if (state.combinedMetrics) {
         editor.setState({ unit: state.unit });
+        renderShotTray();
         renderResults();
       }
     });
@@ -202,10 +204,11 @@ function bindControls() {
       const nextPref = btn.dataset.mode;
       if (nextPref === state.modePreference) return;
       state.modePreference = nextPref;
-      if (nextPref !== 'auto') state.mode = nextPref;
       syncToggleUI();
-      if (state.sourceCanvas) {
-        runFullDetectionPipeline();
+      const shot = getActiveShot();
+      if (shot) {
+        runFullDetectionForShot(shot);
+        syncActiveShotToUI();
       }
     });
   });
@@ -215,32 +218,51 @@ function bindControls() {
     btn.addEventListener('click', () => {
       state.viewMode = btn.dataset.view;
       syncToggleUI();
-      if (state.sourceCanvas) {
+      if (getActiveShot()) {
         editor.setState({ viewMode: state.viewMode });
         editor.resizeAndRender();
       }
     });
   });
 
-  // Hand side toggle
+  // Hand side toggle (applies to active shot)
   dom.handBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
+      const shot = getActiveShot();
       const nextHand = btn.dataset.hand;
-      if (nextHand === state.hand) return;
-      state.hand = nextHand;
-      state.handAuto = false;
-      swapFingerLabels();
+      if (!shot || nextHand === shot.hand) return;
+      shot.hand = nextHand;
+      shot.handAuto = false;
+      swapFingerLabels(shot);
+      recomputeShotMetrics(shot);
       syncToggleUI();
-      recomputeMetricsAndRender();
+      recomputeCombinedAndRender();
     });
   });
 
-  // File upload + drag & drop
-  dom.uploadBtn.addEventListener('click', () => dom.fileInput.click());
-  dom.newPhotoBtn.addEventListener('click', () => dom.fileInput.click());
+  // File upload + drag & drop (supports 1–5 photos)
+  const triggerFilePicker = () => {
+    if (state.shots.length >= MAX_SHOTS && !(state.shots.length === 1 && state.shots[0].isDemo)) {
+      showToast(`Maximum of ${MAX_SHOTS} photos reached — remove a shot to add another.`);
+      return;
+    }
+    dom.fileInput.click();
+  };
+
+  dom.uploadBtn.addEventListener('click', triggerFilePicker);
+  dom.addPhotoBtn.addEventListener('click', triggerFilePicker);
+  dom.addCameraBtn.addEventListener('click', () => {
+    if (state.shots.length >= MAX_SHOTS && !(state.shots.length === 1 && state.shots[0].isDemo)) {
+      showToast(`Maximum of ${MAX_SHOTS} photos reached — remove a shot to snap another.`);
+      return;
+    }
+    cameraModal.open(state.modePreference === 'ruler' ? 'ruler' : 'card');
+  });
+  dom.clearShotsBtn.addEventListener('click', clearAllShots);
+
   dom.fileInput.addEventListener('change', (e) => {
-    const file = e.target.files?.[0];
-    if (file) handleUploadedFile(file);
+    const files = Array.from(e.target.files || []);
+    if (files.length) handleUploadedFiles(files);
     e.target.value = '';
   });
 
@@ -257,9 +279,9 @@ function bindControls() {
     });
   });
   dom.dropZone.addEventListener('drop', (e) => {
-    const file = e.dataTransfer?.files?.[0];
-    if (file && file.type.startsWith('image/')) {
-      handleUploadedFile(file);
+    const files = Array.from(e.dataTransfer?.files || []).filter((f) => f.type.startsWith('image/'));
+    if (files.length) {
+      handleUploadedFiles(files);
     }
   });
 
@@ -274,142 +296,213 @@ function bindControls() {
     state.modePreference = 'auto';
     syncToggleUI();
     const { canvas } = renderSampleDemoCanvas(1200, 960);
-    processDecodedCanvas(canvas, 28, true);
+    addDecodedCanvasAsShot(canvas, 28, true, true);
   });
 
   // Ruler distance input
   dom.rulerDistInput.addEventListener('input', () => {
+    const shot = getActiveShot();
+    if (!shot) return;
     const val = parseFloat(dom.rulerDistInput.value);
     if (!Number.isFinite(val) || val <= 0) return;
-    state.rulerDistMm = state.unit === 'in' ? val * 25.4 : val;
-    if (state.calibration?.mode === 'ruler') {
-      state.calibration = buildRulerCalibration(
-        state.calibration.rulerPtsPx[0],
-        state.calibration.rulerPtsPx[1],
-        state.rulerDistMm,
-        state.sourceW,
-        state.sourceH,
-        state.focalLength35mm,
+    shot.rulerDistMm = state.unit === 'in' ? val * 25.4 : val;
+    if (shot.calibration?.mode === 'ruler') {
+      shot.calibration = buildRulerCalibration(
+        shot.calibration.rulerPtsPx[0],
+        shot.calibration.rulerPtsPx[1],
+        shot.rulerDistMm,
+        shot.sourceW,
+        shot.sourceH,
+        shot.focalLength35mm,
       );
-      recomputeMetricsAndRender();
+      recomputeShotMetrics(shot);
+      recomputeCombinedAndRender();
     }
   });
 
   // Re-detect buttons
   dom.redetectCardBtn.addEventListener('click', () => {
-    if (state.sourceCanvas) runFullDetectionPipeline();
+    const shot = getActiveShot();
+    if (shot) {
+      runFullDetectionForShot(shot);
+      syncActiveShotToUI();
+    }
   });
   dom.redetectFingersBtn.addEventListener('click', () => {
-    if (state.sourceCanvas && state.calibration) {
-      state.fingersManuallyEdited = false;
-      runFingerDetection();
+    const shot = getActiveShot();
+    if (shot && shot.calibration) {
+      shot.fingersManuallyEdited = false;
+      runFingerDetectionForShot(shot);
+      syncActiveShotToUI();
     }
   });
 
-  // Parallax preset & slider
+  // Parallax preset & slider (applies to active shot)
   dom.poseSelect.addEventListener('change', () => {
+    const shot = getActiveShot();
     const preset = PARALLAX_PRESETS[dom.poseSelect.value];
-    if (preset) {
-      state.fingerHeightMm = preset.heightMm;
+    if (shot && preset) {
+      shot.fingerHeightMm = preset.heightMm;
       dom.parallaxSlider.value = String(preset.heightMm);
       dom.parallaxVal.textContent = `${preset.heightMm} mm`;
-      recomputeMetricsAndRender();
+      recomputeShotMetrics(shot);
+      recomputeCombinedAndRender();
     }
   });
   dom.parallaxSlider.addEventListener('input', () => {
+    const shot = getActiveShot();
+    if (!shot) return;
     const v = parseInt(dom.parallaxSlider.value, 10) || 0;
-    state.fingerHeightMm = v;
+    shot.fingerHeightMm = v;
     dom.parallaxVal.textContent = `${v} mm`;
-    recomputeMetricsAndRender();
+    recomputeShotMetrics(shot);
+    recomputeCombinedAndRender();
   });
 
-  // Hand baseline angle trim
+  // Hand baseline angle trim (applies to active shot)
   dom.baselineSlider.addEventListener('input', () => {
+    const shot = getActiveShot();
+    if (!shot) return;
     const deg = parseFloat(dom.baselineSlider.value) || 0;
-    state.baselineAngleDeg = deg;
+    shot.baselineAngleDeg = deg;
     dom.baselineVal.textContent = `${deg >= 0 ? '+' : ''}${deg.toFixed(1)}°`;
-    recomputeMetricsAndRender();
+    recomputeShotMetrics(shot);
+    recomputeCombinedAndRender();
   });
   dom.baselineResetBtn.addEventListener('click', () => {
-    state.baselineAngleDeg = 0;
+    const shot = getActiveShot();
+    if (!shot) return;
+    shot.baselineAngleDeg = 0;
     dom.baselineSlider.value = '0';
     dom.baselineVal.textContent = '0.0°';
-    recomputeMetricsAndRender();
+    recomputeShotMetrics(shot);
+    recomputeCombinedAndRender();
   });
 
-  // Export actions
+  // Export actions (always export the combined multi-shot spec sheet)
   dom.copyTextBtn.addEventListener('click', async () => {
-    if (!state.metrics) return;
-    await copyToClipboard(formatSpecText(state.metrics, state.hand, state.unit));
+    if (!state.combinedMetrics) return;
+    const hand = state.combinedMetrics.multiShot?.hand || getActiveShot()?.hand || 'right';
+    await copyToClipboard(formatSpecText(state.combinedMetrics, hand, state.unit));
     showToast('Copied spec sheet to clipboard!');
-    trackEvent('export_copy_text');
+    trackEvent('export_copy_text', { shots: state.shots.length });
   });
   dom.copyJsonBtn.addEventListener('click', async () => {
-    if (!state.metrics) return;
-    await copyToClipboard(formatSpecJson(state.metrics, state.hand));
+    if (!state.combinedMetrics) return;
+    const hand = state.combinedMetrics.multiShot?.hand || getActiveShot()?.hand || 'right';
+    await copyToClipboard(formatSpecJson(state.combinedMetrics, hand));
     showToast('Copied JSON specs to clipboard!');
-    trackEvent('export_copy_json');
+    trackEvent('export_copy_json', { shots: state.shots.length });
   });
   dom.downloadPngBtn.addEventListener('click', () => {
-    if (!state.metrics) return;
-    downloadSpecCardPng(state.metrics, state.hand, state.unit);
+    if (!state.combinedMetrics) return;
+    const hand = state.combinedMetrics.multiShot?.hand || getActiveShot()?.hand || 'right';
+    downloadSpecCardPng(state.combinedMetrics, hand, state.unit);
     showToast('Downloaded PNG spec card!');
-    trackEvent('export_png');
+    trackEvent('export_png', { shots: state.shots.length });
   });
   dom.downloadScadBtn.addEventListener('click', () => {
-    if (!state.metrics) return;
-    downloadTextFile(`measuremycrimp-${state.hand}-edge.scad`, formatOpenScad(state.metrics, state.hand));
+    if (!state.combinedMetrics) return;
+    const hand = state.combinedMetrics.multiShot?.hand || getActiveShot()?.hand || 'right';
+    downloadTextFile(`measuremycrimp-${hand}-edge.scad`, formatOpenScad(state.combinedMetrics, hand));
     showToast('Downloaded OpenSCAD 3D-print file!');
-    trackEvent('export_scad');
+    trackEvent('export_scad', { shots: state.shots.length });
   });
 }
 
 function syncToggleUI() {
+  const shot = getActiveShot();
+  const activeMode = shot?.mode || (state.modePreference === 'ruler' ? 'ruler' : 'card');
+  const activeHand = shot?.hand || 'right';
+  const activeRulerDist = shot?.rulerDistMm ?? RULER_DEFAULTS.DISTANCE_MM;
+
   dom.unitBtns.forEach((b) => b.classList.toggle('seg-btn--active', b.dataset.unit === state.unit));
   dom.modeBtns.forEach((b) => b.classList.toggle('seg-btn--active', b.dataset.mode === state.modePreference));
   dom.viewBtns.forEach((b) => b.classList.toggle('seg-btn--active', b.dataset.view === state.viewMode));
-  dom.handBtns.forEach((b) => b.classList.toggle('seg-btn--active', b.dataset.hand === state.hand));
+  dom.handBtns.forEach((b) => b.classList.toggle('seg-btn--active', b.dataset.hand === activeHand));
 
-  dom.rulerControls.hidden = state.mode !== 'ruler';
+  dom.rulerControls.hidden = activeMode !== 'ruler';
   dom.redetectCardBtn.textContent =
     state.modePreference === 'auto'
       ? 'Re-run Auto-Detect'
-      : state.mode === 'card'
+      : activeMode === 'card'
         ? 'Auto-Detect Card'
         : 'Auto-Detect Ruler';
   dom.rulerUnitLabel.textContent = state.unit === 'in' ? 'inches' : 'mm';
   dom.rulerDistInput.value =
-    state.unit === 'in'
-      ? (state.rulerDistMm / 25.4).toFixed(2)
-      : Math.round(state.rulerDistMm).toString();
+    state.unit === 'in' ? (activeRulerDist / 25.4).toFixed(2) : Math.round(activeRulerDist).toString();
+
+  if (shot) {
+    dom.baselineSlider.value = String(shot.baselineAngleDeg);
+    dom.baselineVal.textContent =
+      Math.abs(shot.baselineAngleDeg) < 0.05
+        ? '0.0°'
+        : `${shot.baselineAngleDeg > 0 ? '+' : ''}${shot.baselineAngleDeg.toFixed(1)}°`;
+    dom.parallaxSlider.value = String(shot.fingerHeightMm);
+    dom.parallaxVal.textContent = `${shot.fingerHeightMm} mm`;
+
+    const matchingPreset = Object.values(PARALLAX_PRESETS).find((p) => p.heightMm === shot.fingerHeightMm);
+    if (matchingPreset) {
+      dom.poseSelect.value = matchingPreset.id;
+    }
+  }
 }
 
-async function handleUploadedFile(file) {
-  trackEvent('photo_uploaded', { mode: state.mode });
-  try {
-    const buf = await file.arrayBuffer();
-    const exif = parseJpegExif(buf);
-    const focal35 = exif.focalLengthIn35mm || null;
+async function handleUploadedFiles(files) {
+  const wasEmpty = state.shots.length === 0 || (state.shots.length === 1 && state.shots[0].isDemo);
+  if (state.shots.length === 1 && state.shots[0].isDemo) {
+    state.shots = [];
+    state.activeShotId = null;
+  }
 
-    const blobUrl = URL.createObjectURL(file);
-    const img = await loadImageElement(blobUrl);
-    URL.revokeObjectURL(blobUrl);
+  const remaining = Math.max(0, MAX_SHOTS - state.shots.length);
+  if (remaining === 0) {
+    showToast(`Maximum of ${MAX_SHOTS} photos reached — remove a shot to add more.`);
+    return;
+  }
 
-    // Cap working canvas at 1800 px max dimension for crisp accuracy + instant mobile speed
-    const maxDim = 1800;
-    const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
-    const w = Math.round(img.naturalWidth * scale);
-    const h = Math.round(img.naturalHeight * scale);
+  const toLoad = files.slice(0, remaining);
+  if (files.length > remaining) {
+    showToast(`Added first ${remaining} photo${remaining > 1 ? 's' : ''} (max ${MAX_SHOTS} per session).`);
+  }
 
-    const canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    ctx.drawImage(img, 0, 0, w, h);
+  let added = 0;
+  for (let i = 0; i < toLoad.length; i++) {
+    const file = toLoad[i];
+    try {
+      const buf = await file.arrayBuffer();
+      const exif = parseJpegExif(buf);
+      const focal35 = exif.focalLengthIn35mm || null;
 
-    processDecodedCanvas(canvas, focal35, false);
-  } catch (err) {
-    showToast(`Could not load image: ${err.message}`);
+      const blobUrl = URL.createObjectURL(file);
+      const img = await loadImageElement(blobUrl);
+      URL.revokeObjectURL(blobUrl);
+
+      // Cap working canvas at 1800 px max dimension for crisp accuracy + instant mobile speed
+      const maxDim = 1800;
+      const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+      const w = Math.round(img.naturalWidth * scale);
+      const h = Math.round(img.naturalHeight * scale);
+
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0, w, h);
+
+      const shouldScroll = wasEmpty && i === toLoad.length - 1;
+      addDecodedCanvasAsShot(canvas, focal35, false, shouldScroll);
+      added++;
+    } catch (err) {
+      showToast(`Could not load ${file.name}: ${err.message}`);
+    }
+  }
+
+  if (added > 0) {
+    trackEvent('photo_uploaded', { count: added, totalShots: state.shots.length, mode: state.modePreference });
+    if (added > 1) {
+      showToast(`Added ${added} photos — averaging ${state.shots.length} shots!`);
+    }
   }
 }
 
@@ -422,149 +515,268 @@ function loadImageElement(src) {
   });
 }
 
-function processDecodedCanvas(canvas, focalLength35mm = null, isDemo = false) {
+function createThumbnailDataUrl(srcCanvas) {
+  const size = 96;
+  const tc = document.createElement('canvas');
+  tc.width = size;
+  tc.height = size;
+  const ctx = tc.getContext('2d');
+  const sw = srcCanvas.width;
+  const sh = srcCanvas.height;
+  const minSide = Math.min(sw, sh);
+  const sx = Math.round((sw - minSide) * 0.5);
+  const sy = Math.round((sh - minSide) * 0.5);
+  ctx.drawImage(srcCanvas, sx, sy, minSide, minSide, 0, 0, size, size);
+  try {
+    return tc.toDataURL('image/jpeg', 0.72);
+  } catch {
+    return '';
+  }
+}
+
+function addDecodedCanvasAsShot(canvas, focalLength35mm = null, isDemo = false, shouldScroll = false) {
+  if (isDemo) {
+    state.shots = [];
+    state.activeShotId = null;
+  } else if (state.shots.length === 1 && state.shots[0].isDemo) {
+    state.shots = [];
+    state.activeShotId = null;
+  }
+
+  if (state.shots.length >= MAX_SHOTS) {
+    showToast(`Maximum of ${MAX_SHOTS} photos reached.`);
+    return;
+  }
+
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
 
-  state.sourceCanvas = canvas;
-  state.sourceRgba = imgData.data;
-  state.sourceW = canvas.width;
-  state.sourceH = canvas.height;
-  state.focalLength35mm = focalLength35mm;
-  state.fingersManuallyEdited = false;
-  state.calibrationManuallyEdited = false;
-  state.handAuto = true;
-  state.viewMode = 'original';
-  state.baselineAngleDeg = 0;
-  dom.baselineSlider.value = '0';
-  dom.baselineVal.textContent = '0.0°';
+  const shot = {
+    id: `shot-${state.nextShotSeq++}`,
+    isDemo,
+    thumbUrl: createThumbnailDataUrl(canvas),
+    sourceCanvas: canvas,
+    sourceRgba: imgData.data,
+    sourceW: canvas.width,
+    sourceH: canvas.height,
+    focalLength35mm,
 
-  // For synthetic planar demo, default Z=0 so user sees exact ground-truth match immediately
-  if (isDemo) {
-    state.fingerHeightMm = 0;
-    dom.poseSelect.value = 'flat';
-    dom.parallaxSlider.value = '0';
-    dom.parallaxVal.textContent = '0 mm';
-  }
+    mode: 'card',
+    autoDetectedMode: false,
+    hand: 'right',
+    handAuto: true,
+    rulerDistMm: RULER_DEFAULTS.DISTANCE_MM,
+    // For synthetic planar demo, default Z=0 so user sees exact ground-truth match immediately
+    fingerHeightMm: isDemo ? 0 : PARALLAX_PRESETS['half-crimp'].heightMm,
+    baselineAngleDeg: 0,
+
+    calibration: null,
+    cardDetected: false,
+    cardConfidence: 0,
+    cardInfo: null,
+    rulerEdgeDetected: false,
+    rulerScaleDetected: false,
+    rulerInfo: null,
+    fingerInfo: null,
+    calibrationManuallyEdited: false,
+
+    fingers: null,
+    fingersManuallyEdited: false,
+    silhouetteImg: [],
+    metrics: null,
+    qualityReport: null,
+    lastElapsedMs: 0,
+  };
+
+  runFullDetectionForShot(shot);
+
+  state.shots.push(shot);
+  state.activeShotId = shot.id;
+  state.viewMode = 'original';
 
   dom.workspaceSection.hidden = false;
   dom.resultsSection.hidden = false;
-  editor.setImage(canvas, imgData.data);
 
-  runFullDetectionPipeline();
-  dom.workspaceSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  syncActiveShotToUI();
+
+  if (shouldScroll) {
+    dom.workspaceSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 }
 
-function runFullDetectionPipeline() {
+function selectShot(shotId) {
+  if (!state.shots.some((s) => s.id === shotId)) return;
+  state.activeShotId = shotId;
+  syncActiveShotToUI();
+}
+
+function removeShot(shotId) {
+  const idx = state.shots.findIndex((s) => s.id === shotId);
+  if (idx < 0) return;
+  state.shots.splice(idx, 1);
+
+  if (state.shots.length === 0) {
+    clearAllShots();
+    return;
+  }
+
+  if (state.activeShotId === shotId) {
+    const nextIdx = Math.min(idx, state.shots.length - 1);
+    state.activeShotId = state.shots[nextIdx].id;
+  }
+  syncActiveShotToUI();
+}
+
+function clearAllShots() {
+  state.shots = [];
+  state.activeShotId = null;
+  state.combinedMetrics = null;
+  dom.workspaceSection.hidden = true;
+  dom.resultsSection.hidden = true;
+  dom.shotTray.hidden = true;
+  dom.captureSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function runFullDetectionForShot(shot) {
   const t0 = performance.now();
 
   let cardRes = null;
   let rulerRes = null;
 
   if (state.modePreference === 'auto') {
-    const auto = detectCalibrationAuto(state.sourceRgba, state.sourceW, state.sourceH, state.rulerDistMm);
-    state.mode = auto.mode;
-    state.autoDetectedMode = auto.autoSelected;
+    const auto = detectCalibrationAuto(shot.sourceRgba, shot.sourceW, shot.sourceH, shot.rulerDistMm);
+    shot.mode = auto.mode;
+    shot.autoDetectedMode = auto.autoSelected;
     cardRes = auto.card;
     rulerRes = auto.ruler;
   } else {
-    state.mode = state.modePreference;
-    state.autoDetectedMode = false;
-    if (state.mode === 'card') {
-      cardRes = detectCardQuad(state.sourceRgba, state.sourceW, state.sourceH);
+    shot.mode = state.modePreference;
+    shot.autoDetectedMode = false;
+    if (shot.mode === 'card') {
+      cardRes = detectCardQuad(shot.sourceRgba, shot.sourceW, shot.sourceH);
     } else {
-      rulerRes = detectRulerEdge(state.sourceRgba, state.sourceW, state.sourceH, state.rulerDistMm);
+      rulerRes = detectRulerEdge(shot.sourceRgba, shot.sourceW, shot.sourceH, shot.rulerDistMm);
     }
   }
 
-  state.calibrationManuallyEdited = false;
-  state.cardInfo = cardRes;
-  state.rulerInfo = rulerRes;
+  shot.calibrationManuallyEdited = false;
+  shot.cardInfo = cardRes;
+  shot.rulerInfo = rulerRes;
 
-  if (state.mode === 'card') {
-    state.cardDetected = cardRes.detected;
-    state.cardConfidence = cardRes.confidence;
-    state.rulerEdgeDetected = false;
-    state.rulerScaleDetected = false;
-    state.calibration = buildCardCalibration(
+  if (shot.mode === 'card') {
+    shot.cardDetected = cardRes.detected;
+    shot.cardConfidence = cardRes.confidence;
+    shot.rulerEdgeDetected = false;
+    shot.rulerScaleDetected = false;
+    shot.calibration = buildCardCalibration(
       cardRes.corners,
-      state.sourceW,
-      state.sourceH,
-      state.focalLength35mm,
+      shot.sourceW,
+      shot.sourceH,
+      shot.focalLength35mm,
     );
   } else {
-    state.cardDetected = false;
-    state.cardConfidence = 0;
-    state.rulerEdgeDetected = rulerRes.edgeDetected;
-    state.rulerScaleDetected = rulerRes.scaleDetected;
-    state.rulerDistMm = rulerRes.knownDistMm;
-    state.calibration = buildRulerCalibration(
+    shot.cardDetected = false;
+    shot.cardConfidence = 0;
+    shot.rulerEdgeDetected = rulerRes.edgeDetected;
+    shot.rulerScaleDetected = rulerRes.scaleDetected;
+    shot.rulerDistMm = rulerRes.knownDistMm;
+    shot.calibration = buildRulerCalibration(
       rulerRes.rulerPtsPx[0],
       rulerRes.rulerPtsPx[1],
       rulerRes.knownDistMm,
-      state.sourceW,
-      state.sourceH,
-      state.focalLength35mm,
+      shot.sourceW,
+      shot.sourceH,
+      shot.focalLength35mm,
     );
   }
 
-  runFingerDetection(t0);
+  runFingerDetectionForShot(shot, t0);
 }
 
-function runFingerDetection(t0 = performance.now()) {
-  if (!state.calibration) return;
+function runFingerDetectionForShot(shot, t0 = performance.now()) {
+  if (!shot.calibration) return;
 
-  const fingerRes = detectFingers(state.sourceRgba, state.sourceW, state.sourceH, state.calibration, {
-    handPreference: state.handAuto ? 'auto' : state.hand,
-    fingerHeightMm: state.fingerHeightMm,
-    baselineAngleDeg: state.baselineAngleDeg,
+  const fingerRes = detectFingers(shot.sourceRgba, shot.sourceW, shot.sourceH, shot.calibration, {
+    handPreference: shot.handAuto ? 'auto' : shot.hand,
+    fingerHeightMm: shot.fingerHeightMm,
+    baselineAngleDeg: shot.baselineAngleDeg,
   });
 
-  state.fingerInfo = fingerRes;
-  state.fingers = fingerRes.fingers;
-  state.silhouetteImg = fingerRes.silhouetteImg;
-  state.hand = fingerRes.hand;
-  state.metrics = fingerRes.metrics;
-  state.lastElapsedMs = Math.round(performance.now() - t0);
+  shot.fingerInfo = fingerRes;
+  shot.fingers = fingerRes.fingers;
+  shot.silhouetteImg = fingerRes.silhouetteImg;
+  shot.hand = fingerRes.hand;
+  shot.metrics = fingerRes.metrics;
+  shot.lastElapsedMs = Math.round(performance.now() - t0);
+  shot.qualityReport = computeShotQuality(shot);
+}
+
+function recomputeShotMetrics(shot) {
+  if (!shot.calibration || !shot.fingers) return;
+  shot.metrics = computeFingerMetrics(
+    shot.fingers,
+    shot.calibration,
+    shot.fingerHeightMm,
+    shot.baselineAngleDeg,
+  );
+  shot.qualityReport = computeShotQuality(shot);
+}
+
+function computeShotQuality(shot) {
+  return evaluatePhotoQuality({
+    calibration: shot.calibration,
+    metrics: shot.metrics,
+    cardInfo: shot.cardInfo,
+    rulerInfo: shot.rulerInfo,
+    fingerInfo: shot.fingerInfo,
+    manuallyAdjusted: shot.calibrationManuallyEdited || shot.fingersManuallyEdited,
+    hasExifFocal: Boolean(shot.focalLength35mm),
+    baselineAngleDeg: shot.baselineAngleDeg,
+  });
+}
+
+function syncActiveShotToUI() {
+  const shot = getActiveShot();
+  if (!shot) return;
 
   syncToggleUI();
-  updateStatusBanner(fingerRes);
+  updateStatusBanner(shot);
+  editor.setImage(shot.sourceCanvas, shot.sourceRgba);
   editor.setState({
-    calibration: state.calibration,
-    fingers: state.fingers,
-    metrics: state.metrics,
-    silhouetteImg: state.silhouetteImg,
+    calibration: shot.calibration,
+    fingers: shot.fingers,
+    metrics: shot.metrics,
+    silhouetteImg: shot.silhouetteImg,
     viewMode: state.viewMode,
     unit: state.unit,
   });
   editor.resizeAndRender();
-  renderResults();
+  recomputeCombinedAndRender();
 }
 
-function recomputeMetricsAndRender() {
-  if (!state.calibration || !state.fingers) return;
-  state.metrics = computeFingerMetrics(
-    state.fingers,
-    state.calibration,
-    state.fingerHeightMm,
-    state.baselineAngleDeg,
-  );
+function recomputeCombinedAndRender() {
+  const shot = getActiveShot();
+  if (!shot) return;
+
+  state.combinedMetrics = combineShotMetrics(state.shots, shot.hand);
 
   editor.setState({
-    calibration: state.calibration,
-    fingers: state.fingers,
-    metrics: state.metrics,
+    calibration: shot.calibration,
+    fingers: shot.fingers,
+    metrics: shot.metrics,
     viewMode: state.viewMode,
     unit: state.unit,
   });
+
+  renderShotTray();
   renderResults();
 }
 
-function swapFingerLabels() {
-  if (!state.fingers) return;
-  const f = state.fingers;
+function swapFingerLabels(shot) {
+  if (!shot?.fingers) return;
+  const f = shot.fingers;
   // Flip left-to-right labels when user toggles Right <-> Left hand
-  state.fingers = {
+  shot.fingers = {
     index: { ...f.pinky, id: 'index' },
     middle: { ...f.ring, id: 'middle' },
     ring: { ...f.middle, id: 'ring' },
@@ -572,54 +784,178 @@ function swapFingerLabels() {
   };
 }
 
-function updateStatusBanner(fingerRes) {
+function updateStatusBanner(shot) {
   dom.statusBanner.classList.remove('status-banner--ok', 'status-banner--warn');
 
-  const autoTag = state.autoDetectedMode ? 'Auto-detected: ' : '';
+  const shotIdx = state.shots.findIndex((s) => s.id === shot.id) + 1;
+  const shotTag = state.shots.length > 1 ? `Shot ${shotIdx}/${state.shots.length} · ` : '';
+  const autoTag = shot.autoDetectedMode ? 'Auto-detected: ' : '';
 
-  if (state.mode === 'ruler') {
-    if (state.rulerEdgeDetected && state.rulerScaleDetected && fingerRes.detected) {
+  if (shot.mode === 'ruler') {
+    if (shot.rulerEdgeDetected && shot.rulerScaleDetected && shot.fingerInfo?.detected) {
       dom.statusBanner.classList.add('status-banner--ok');
-      dom.statusText.textContent = `${autoTag}Ruler edge, metric tick scale & fingers detected! Verify A–B matches the distance shown and nudge any handle if needed.`;
-    } else if (state.rulerEdgeDetected) {
+      dom.statusText.textContent = `${shotTag}${autoTag}Ruler edge, metric tick scale & fingers detected! Verify A–B matches the distance shown and nudge any handle if needed.`;
+    } else if (shot.rulerEdgeDetected) {
       dom.statusBanner.classList.add('status-banner--warn');
-      dom.statusText.textContent = `${autoTag}Ruler bottom edge aligned! Slide A & B along the edge onto two exact tick marks (e.g. 10 & 110 mm) to lock in scale.`;
+      dom.statusText.textContent = `${shotTag}${autoTag}Ruler bottom edge aligned! Slide A & B along the edge onto two exact tick marks (e.g. 10 & 110 mm) to lock in scale.`;
     } else {
       dom.statusBanner.classList.add('status-banner--warn');
-      dom.statusText.textContent =
-        'Ruler Mode: Drag A & B onto two known tick marks (e.g. 0 and 100 mm) along the bottom ruler edge.';
+      dom.statusText.textContent = `${shotTag}Ruler Mode: Drag A & B onto two known tick marks (e.g. 0 and 100 mm) along the bottom ruler edge.`;
     }
-  } else if (state.cardDetected && fingerRes.detected) {
+  } else if (shot.cardDetected && shot.fingerInfo?.detected) {
     dom.statusBanner.classList.add('status-banner--ok');
-    dom.statusText.textContent = `${autoTag}ID-1 card & fingers detected! Nudge any handle if needed — switch to Rectified Grid to verify alignment.`;
-  } else if (state.cardDetected) {
+    dom.statusText.textContent = `${shotTag}${autoTag}ID-1 card & fingers detected! Nudge any handle if needed — switch to Rectified Grid to verify alignment.`;
+  } else if (shot.cardDetected) {
     dom.statusBanner.classList.add('status-banner--warn');
-    dom.statusText.textContent = `${autoTag}Card detected, but finger contrast was low. Drag the 4 colored markers onto your finger tips.`;
+    dom.statusText.textContent = `${shotTag}${autoTag}Card detected, but finger contrast was low. Drag the 4 colored markers onto your finger tips.`;
   } else {
     dom.statusBanner.classList.add('status-banner--warn');
-    dom.statusText.textContent =
-      'Low reference contrast — drag the 4 blue corners onto your card edges (or switch to Ruler mode above).';
+    dom.statusText.textContent = `${shotTag}Low reference contrast — drag the 4 blue corners onto your card edges (or switch to Ruler mode above).`;
   }
 
-  dom.statusMeta.textContent = `Processed locally in ${state.lastElapsedMs} ms · ${state.sourceW}×${state.sourceH}px`;
+  dom.statusMeta.textContent = `Processed locally in ${shot.lastElapsedMs} ms · ${shot.sourceW}×${shot.sourceH}px`;
+}
+
+function renderShotTray() {
+  if (!state.shots.length) {
+    dom.shotTray.hidden = true;
+    return;
+  }
+
+  dom.shotTray.hidden = false;
+  const ms = state.combinedMetrics?.multiShot;
+  const statusById = new Map((ms?.shotStatuses || []).map((st) => [st.id, st]));
+
+  const cardsHtml = state.shots
+    .map((shot, i) => {
+      const isActive = shot.id === state.activeShotId;
+      const st = statusById.get(shot.id);
+      const errMm = shot.qualityReport?.estimatedErrorMm ?? 1.2;
+      const errLabel =
+        state.unit === 'in' ? `±${(errMm / 25.4).toFixed(2)} in` : `±${errMm.toFixed(1)} mm`;
+
+      let badgeHtml = '';
+      let warnCls = '';
+      if (st?.handMismatch) {
+        warnCls = 'shot-card--warn';
+        badgeHtml = `<span class="shot-card__badge">${shot.hand === 'left' ? 'Left' : 'Right'} hand?</span>`;
+      } else if (st?.isOutlier) {
+        warnCls = 'shot-card--warn';
+        badgeHtml = `<span class="shot-card__badge">Outlier (+${st.outlierDiffMm.toFixed(1)} mm)</span>`;
+      }
+
+      return `
+        <div class="shot-card ${isActive ? 'shot-card--active' : ''} ${warnCls}" role="listitem" data-shot-id="${shot.id}" tabindex="0">
+          <img class="shot-card__thumb" src="${shot.thumbUrl}" alt="Shot ${i + 1}" />
+          <div class="shot-card__meta">
+            <span class="shot-card__title">Shot ${i + 1}</span>
+            <span class="shot-card__sub">${errLabel} · ${shot.mode === 'ruler' ? 'Ruler' : 'Card'}</span>
+            ${badgeHtml}
+          </div>
+          <button type="button" class="shot-card__remove" data-remove-shot="${shot.id}" aria-label="Remove Shot ${i + 1}" title="Remove photo">×</button>
+        </div>
+      `;
+    })
+    .join('');
+
+  const isDemoOnly = state.shots.length === 1 && state.shots[0].isDemo;
+  const canAddMore = state.shots.length < MAX_SHOTS && !isDemoOnly;
+  const addLabel =
+    state.shots.length < RECOMMENDED_SHOTS
+      ? `+ Add Photo (${state.shots.length}/${RECOMMENDED_SHOTS})`
+      : '+ Add Another';
+  const addCardHtml = canAddMore
+    ? `<button type="button" class="shot-card shot-card--add" id="tray-add-btn">${addLabel}</button>`
+    : '';
+
+  dom.shotTrayList.innerHTML = cardsHtml + addCardHtml;
+
+  // Bind click / keyboard handlers on shot cards & remove buttons
+  dom.shotTrayList.querySelectorAll('[data-shot-id]').forEach((el) => {
+    el.addEventListener('click', (e) => {
+      if (e.target.closest('[data-remove-shot]')) return;
+      selectShot(el.dataset.shotId);
+    });
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        selectShot(el.dataset.shotId);
+      }
+    });
+  });
+
+  dom.shotTrayList.querySelectorAll('[data-remove-shot]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      removeShot(btn.dataset.removeShot);
+    });
+  });
+
+  const trayAddBtn = document.getElementById('tray-add-btn');
+  if (trayAddBtn) {
+    trayAddBtn.addEventListener('click', () => dom.fileInput.click());
+  }
+
+  // Nudge bar copy
+  const count = state.shots.length;
+  const pillDone = count >= RECOMMENDED_SHOTS;
+  const pillText = isDemoOnly
+    ? 'Sample Demo'
+    : `${count} / ${RECOMMENDED_SHOTS} photos${pillDone ? ' ✓' : ''}`;
+
+  let nudgeMsg;
+  if (isDemoOnly) {
+    nudgeMsg = 'Upload 1–3 real photos of your hand to measure your exact offsets.';
+  } else if (count === 1) {
+    nudgeMsg =
+      'Instant result ready! For ~40% tighter accuracy, lift your hand, relax, and add 2 more photos (3 total) to average out pose variation.';
+  } else if (count === 2) {
+    nudgeMsg =
+      '2-photo average active. Lift & re-set your hand for 1 more shot (3 total) so we can verify repeatability and catch any outlier.';
+  } else {
+    const rep = ms?.repeatabilityMm != null ? `±${ms.repeatabilityMm.toFixed(1)} mm measured spread` : 'active';
+    nudgeMsg = `${ms?.usedCount || count}-photo consensus (${rep}) — click any shot above to inspect or nudge its handles.`;
+  }
+
+  dom.shotTrayNudge.innerHTML = `
+    <span class="shot-tray__pill ${pillDone ? 'shot-tray__pill--done' : ''}">${pillText}</span>
+    <span>${nudgeMsg}</span>
+  `;
 }
 
 function renderResults() {
-  if (!state.metrics) return;
-  const m = state.metrics;
+  const shot = getActiveShot();
+  const m = state.combinedMetrics;
+  if (!shot || !m) return;
 
-  // Parallax info readout
-  const camCm = Math.round(m.cameraHeightMm / 10);
-  const corrStr = m.fingerHeightMm > 0 ? `${m.parallaxPct.toFixed(1)}%` : 'off (0 mm)';
+  const ms = m.multiShot;
+  const hand = ms?.hand || shot.hand;
+
+  // Parallax readout reflects the active shot being inspected on canvas
+  const camCm = Math.round(shot.metrics.cameraHeightMm / 10);
+  const corrStr = shot.metrics.fingerHeightMm > 0 ? `${shot.metrics.parallaxPct.toFixed(1)}%` : 'off (0 mm)';
   dom.parallaxReadout.textContent = `Est. height: ~${camCm} cm · Correction: ${corrStr}`;
 
+  // Results subtitle reflects single vs multi-shot consensus
+  if (ms && ms.shotCount > 1) {
+    dom.resultsSubtitle.textContent = `Averaged across ${ms.usedCount} photos (relative to middle = 0.0 baseline) — ready for custom edge orders or 3D printing.`;
+  } else {
+    dom.resultsSubtitle.textContent =
+      'Offsets are measured relative to your middle finger (0.0 baseline) — ready for custom edge orders or 3D printing.';
+  }
+
   // Finger spec cards
-  const order = state.hand === 'left' ? ['pinky', 'ring', 'middle', 'index'] : ['index', 'middle', 'ring', 'pinky'];
+  const order = hand === 'left' ? ['pinky', 'ring', 'middle', 'index'] : ['index', 'middle', 'ring', 'pinky'];
   dom.specCardsGrid.innerHTML = order
     .map((id) => {
       const meta = FINGER_META[id];
       const off = m.offsetsFromMiddleMm[id];
       const w = m.widthsMm[id];
+      const spreadVal = ms?.perFingerSpreadMm?.[id];
+      const spreadHtml =
+        ms && ms.shotCount > 1 && id !== 'middle' && Number.isFinite(spreadVal)
+          ? `<span class="spec-card__spread" title="Cross-photo standard deviation">±${formatVal(spreadVal, state.unit)}</span>`
+          : '';
       return `
         <div class="spec-card" style="--accent: ${meta.color}">
           <div class="spec-card__top">
@@ -627,7 +963,7 @@ function renderResults() {
             <span class="spec-card__name">${meta.label}</span>
           </div>
           <div class="spec-card__value">${formatVal(off, state.unit, true)}</div>
-          <div class="spec-card__sub">Offset vs. Middle</div>
+          <div class="spec-card__sub">Offset vs. Middle${spreadHtml}</div>
           <div class="spec-card__width">Pad width: <strong>${formatVal(w, state.unit)}</strong></div>
         </div>
       `;
@@ -656,40 +992,64 @@ function renderResults() {
   `;
 
   // Live scaled SVG ergonomic edge profile
-  renderEdgePreviewSvg(dom.edgePreviewContainer, m, state.hand, state.unit);
+  renderEdgePreviewSvg(dom.edgePreviewContainer, m, hand, state.unit);
 
-  // Photo Quality & Estimated Accuracy (±mm) diagnostics
-  renderQualityReport();
+  // Photo Quality & Repeatability diagnostics
+  renderQualityReport(shot, ms);
 }
 
-function renderQualityReport() {
-  const report = evaluatePhotoQuality({
-    calibration: state.calibration,
-    metrics: state.metrics,
-    cardInfo: state.cardInfo,
-    rulerInfo: state.rulerInfo,
-    fingerInfo: state.fingerInfo,
-    manuallyAdjusted: state.calibrationManuallyEdited || state.fingersManuallyEdited,
-    hasExifFocal: Boolean(state.focalLength35mm),
-    baselineAngleDeg: state.baselineAngleDeg,
-  });
-  if (!report) return;
+function renderQualityReport(shot, ms) {
+  const report = shot.qualityReport;
+  if (!report && !ms) return;
+
+  const isMulti = Boolean(ms && ms.shotCount > 1);
+  const errMm = isMulti ? ms.combinedErrorMm : report.estimatedErrorMm;
+  const grade = isMulti ? ms.grade : report.grade;
+  const gradeLabel = isMulti ? ms.gradeLabel : report.gradeLabel;
+  const topTip = isMulti ? ms.topTip : report.topTip;
 
   const errStr =
-    state.unit === 'in'
-      ? `±${(report.estimatedErrorMm / 25.4).toFixed(2)} in`
-      : `±${report.estimatedErrorMm.toFixed(1)} mm`;
+    state.unit === 'in' ? `±${(errMm / 25.4).toFixed(2)} in` : `±${errMm.toFixed(1)} mm`;
 
-  dom.qualityBadge.className = `quality-badge quality-badge--${report.grade}`;
-  dom.qualityBadgeText.textContent = `Est. ${errStr} · ${report.gradeLabel}`;
-  dom.qualityTip.textContent = report.topTip;
+  dom.qualityBadge.className = `quality-badge quality-badge--${grade}`;
+  dom.qualityBadgeText.textContent = isMulti
+    ? `${ms.usedCount} shots · Est. ${errStr} · ${gradeLabel}`
+    : `Est. ${errStr} · ${gradeLabel}`;
+  dom.qualityTip.textContent = topTip;
 
-  // Auto-open details drawer if photo quality is fair/poor so user immediately sees why
-  if (report.grade === 'poor') {
+  if (grade === 'poor' || ms?.hasOutliers || ms?.hasHandMismatch) {
     dom.qualityDrawer.open = true;
   }
 
-  dom.qualityChecksGrid.innerHTML = report.checks
+  const checks = [];
+  if (isMulti) {
+    const repStatus =
+      ms.hasHandMismatch || ms.hasOutliers || ms.repeatabilityMm > 1.5
+        ? 'warn'
+        : 'ok';
+    const repStr =
+      state.unit === 'in'
+        ? `±${(ms.repeatabilityMm / 25.4).toFixed(2)} in`
+        : `±${ms.repeatabilityMm.toFixed(1)} mm`;
+    checks.push({
+      label: 'Multi-Shot Spread',
+      status: repStatus,
+      value: `${repStr} (${ms.usedCount}/${ms.shotCount})`,
+      tip: ms.hasOutliers
+        ? 'One shot differed significantly and was automatically downweighted.'
+        : ms.hasHandMismatch
+          ? 'Opposite-hand shot excluded from average.'
+          : 'Measured cross-photo RMS spread across Index, Ring, and Pinky offsets.',
+    });
+  }
+
+  if (report?.checks) {
+    for (const c of report.checks) {
+      checks.push(c);
+    }
+  }
+
+  dom.qualityChecksGrid.innerHTML = checks
     .map(
       (c) => `
         <div class="qcheck-card qcheck-card--${c.status}">
