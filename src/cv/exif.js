@@ -28,7 +28,7 @@ export function parseJpegExif(arrayBuffer) {
     const marker = view.getUint16(offset, false);
     offset += 2;
 
-    // SOS (0xFFDA) or EOI (0xFFD9) — stop scanning metadata
+    // SOS (0xFFDA) or EOI (0xFFD9): stop scanning metadata
     if (marker === 0xffda || marker === 0xffd9) {
       break;
     }

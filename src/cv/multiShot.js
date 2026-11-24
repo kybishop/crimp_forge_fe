@@ -215,16 +215,16 @@ export function combineShotMetrics(shots, preferredHand = null) {
   let topTip;
   if (hasHandMismatch) {
     const mmIdx = statuses.find((st) => st.handMismatch).index + 1;
-    topTip = `Shot ${mmIdx} was detected as the opposite hand (excluded from average) — click it above to toggle Right/Left or remove it.`;
+    topTip = `Shot ${mmIdx} was detected as the opposite hand (excluded from average). Click it above to toggle Right/Left or remove it.`;
   } else if (hasOutliers) {
     const o = outlierList[0];
-    topTip = `Shot ${o.index + 1} differs by ${o.outlierDiffMm.toFixed(1)} mm from the others (downweighted automatically) — click it to inspect or remove.`;
+    topTip = `Shot ${o.index + 1} differs by ${o.outlierDiffMm.toFixed(1)} mm from the others (downweighted automatically). Click it to inspect or remove.`;
   } else if (matched.length < RECOMMENDED_SHOTS) {
     topTip = `${matched.length}-photo average active (±${repeatabilityMm.toFixed(1)} mm spread). Add 1 more photo (${RECOMMENDED_SHOTS} total) to verify repeatability and catch any outlier.`;
   } else if (repeatabilityMm <= 1.0) {
-    topTip = `${matched.length}-photo consensus locked in (±${repeatabilityMm.toFixed(1)} mm repeatability) — measurements are well within your target tolerance.`;
+    topTip = `${matched.length}-photo consensus locked in (±${repeatabilityMm.toFixed(1)} mm repeatability). Measurements are well within your target tolerance.`;
   } else {
-    topTip = `${matched.length}-photo average active (±${repeatabilityMm.toFixed(1)} mm spread) — click through shots above to verify markers or re-shoot keeping the back of your hand level.`;
+    topTip = `${matched.length}-photo average active (±${repeatabilityMm.toFixed(1)} mm spread). Click through shots above to verify markers or re-shoot keeping the back of your hand level.`;
   }
 
   return {

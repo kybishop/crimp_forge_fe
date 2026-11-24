@@ -20,7 +20,7 @@ import {
 } from './ui/exporter.js';
 
 /**
- * MeasureMyCrimp — Main application controller.
+ * MeasureMyCrimp: Main application controller.
  * 100% client-side static web app: photo decoding, card/ruler calibration,
  * hand silhouette detection, uniform parallax correction, multi-photo consensus,
  * and spec exports.
@@ -224,7 +224,7 @@ function bindControls() {
   // File upload + drag & drop (supports 1–5 photos)
   const triggerFilePicker = () => {
     if (state.shots.length >= MAX_SHOTS && !(state.shots.length === 1 && state.shots[0].isDemo)) {
-      showToast(`Maximum of ${MAX_SHOTS} photos reached — remove a shot to add another.`);
+      showToast(`Maximum of ${MAX_SHOTS} photos reached. Remove a shot to add another.`);
       return;
     }
     dom.fileInput.click();
@@ -234,7 +234,7 @@ function bindControls() {
   dom.addPhotoBtn?.addEventListener('click', triggerFilePicker);
   dom.addCameraBtn?.addEventListener('click', () => {
     if (state.shots.length >= MAX_SHOTS && !(state.shots.length === 1 && state.shots[0].isDemo)) {
-      showToast(`Maximum of ${MAX_SHOTS} photos reached — remove a shot to snap another.`);
+      showToast(`Maximum of ${MAX_SHOTS} photos reached. Remove a shot to snap another.`);
       return;
     }
     cameraModal.open();
@@ -445,7 +445,7 @@ async function handleUploadedFiles(files) {
 
   const remaining = Math.max(0, MAX_SHOTS - state.shots.length);
   if (remaining === 0) {
-    showToast(`Maximum of ${MAX_SHOTS} photos reached — remove a shot to add more.`);
+    showToast(`Maximum of ${MAX_SHOTS} photos reached. Remove a shot to add more.`);
     return;
   }
 
@@ -489,7 +489,7 @@ async function handleUploadedFiles(files) {
   if (added > 0) {
     trackEvent('photo_uploaded', { count: added, totalShots: state.shots.length });
     if (added > 1) {
-      showToast(`Added ${added} photos — averaging ${state.shots.length} shots!`);
+      showToast(`Added ${added} photos (averaging ${state.shots.length} shots).`);
     }
   }
 }
@@ -776,13 +776,13 @@ function updateStatusBanner(shot) {
     }
   } else if (shot.cardDetected && shot.fingerInfo?.detected) {
     dom.statusBanner.classList.add('status-banner--ok');
-    dom.statusText.textContent = `${shotTag}ID-1 card & fingers detected! Nudge any handle if needed — switch to Rectified Grid to verify alignment.`;
+    dom.statusText.textContent = `${shotTag}ID-1 card & fingers detected! Nudge any handle if needed, or switch to Rectified Grid to verify alignment.`;
   } else if (shot.cardDetected) {
     dom.statusBanner.classList.add('status-banner--warn');
     dom.statusText.textContent = `${shotTag}Card detected, but finger contrast was low. Drag the 4 colored markers onto your finger tips.`;
   } else {
     dom.statusBanner.classList.add('status-banner--warn');
-    dom.statusText.textContent = `${shotTag}Low reference contrast — drag the 4 blue corners onto your card edges, or retake with a contrasting card or metric ruler.`;
+    dom.statusText.textContent = `${shotTag}Low reference contrast: drag the 4 blue corners onto your card edges, or retake with a contrasting card or metric ruler.`;
   }
 
   dom.statusMeta.textContent = `Processed locally in ${shot.lastElapsedMs} ms · ${shot.sourceW}×${shot.sourceH}px`;
@@ -886,7 +886,7 @@ function renderShotTray() {
       '2-photo average active. Lift & re-set your hand for 1 more shot (3 total) so we can verify repeatability and catch any outlier.';
   } else {
     const rep = ms?.repeatabilityMm != null ? `±${ms.repeatabilityMm.toFixed(1)} mm measured spread` : 'active';
-    nudgeMsg = `${ms?.usedCount || count}-photo consensus (${rep}) — click any shot above to inspect or nudge its handles.`;
+    nudgeMsg = `${ms?.usedCount || count}-photo consensus (${rep}). Click any shot above to inspect or nudge its handles.`;
   }
 
   dom.shotTrayNudge.innerHTML = `
@@ -910,10 +910,10 @@ function renderResults() {
 
   // Results subtitle reflects single vs multi-shot consensus
   if (ms && ms.shotCount > 1) {
-    dom.resultsSubtitle.textContent = `Averaged across ${ms.usedCount} photos (relative to middle = 0.0 baseline) — ready for custom edge orders or 3D printing.`;
+    dom.resultsSubtitle.textContent = `Averaged across ${ms.usedCount} photos (relative to middle = 0.0 baseline), ready for custom edge orders or 3D printing.`;
   } else {
     dom.resultsSubtitle.textContent =
-      'Offsets are measured relative to your middle finger (0.0 baseline) — ready for custom edge orders or 3D printing.';
+      'Offsets are measured relative to your middle finger (0.0 baseline), ready for custom edge orders or 3D printing.';
   }
 
   // Finger spec cards

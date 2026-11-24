@@ -47,8 +47,8 @@ export function evaluatePhotoQuality({
       lockValue = `${pxPerMm.toFixed(1)} px/mm`;
       lockTip =
         aspectErr > 12
-          ? 'Card looks heavily skewed or non-standard — verify all 4 corners match a standard ID-1 card.'
-          : 'Card appears small in frame — move slightly closer (around ~1 ft 4 in) using your normal 1× camera.';
+          ? 'Card looks heavily skewed or non-standard: verify all 4 corners match a standard ID-1 card.'
+          : 'Card appears small in frame: move slightly closer (around ~1 ft 4 in) using your normal 1× camera.';
     } else {
       lockErrMm = 0.3;
       lockValue = `${pxPerMm.toFixed(1)} px/mm · Card locked`;
@@ -65,7 +65,7 @@ export function evaluatePhotoQuality({
       lockErrMm = 1.4;
       lockStatus = 'warn';
       lockValue = `${pxPerMm.toFixed(1)} px/mm · Check A–B`;
-      lockTip = 'Tick marks were partially obscured — double-check A & B against exact ruler numbers.';
+      lockTip = 'Tick marks were partially obscured: double-check A & B against exact ruler numbers.';
     } else {
       lockErrMm = 0.35;
       lockValue = `${pxPerMm.toFixed(1)} px/mm · ${Math.round(lockRate * 100)}% tick lock`;
@@ -93,16 +93,16 @@ export function evaluatePhotoQuality({
     if (forePct >= 16) {
       tiltStatus = 'bad';
       tiltValue = `${forePct.toFixed(0)}% foreshortening`;
-      tiltTip = 'Noticeable sideways camera tilt — hold phone parallel to the table, or use a Card for 2D perspective un-warping.';
+      tiltTip = 'Noticeable sideways camera tilt: hold phone parallel to the table, or use a Card for 2D perspective un-warping.';
     } else if (forePct >= 6) {
       tiltStatus = 'warn';
       tiltValue = `${forePct.toFixed(0)}% foreshortening`;
-      tiltTip = 'Mild sideways tilt across the ruler — shooting flatter overhead (or using a Card) tightens accuracy.';
+      tiltTip = 'Mild sideways tilt across the ruler. Shooting flatter overhead (or using a Card) tightens accuracy.';
     } else if (rulerInfo?.scaleDetected) {
       tiltValue = `${forePct.toFixed(1)}% skew (flat)`;
     } else {
       tiltValue = '1D ruler scale';
-      tiltTip = 'Rulers measure scale along one axis — keep your camera parallel to the table.';
+      tiltTip = 'Rulers measure scale along one axis: keep your camera parallel to the table.';
     }
   } else {
     const skew = calibration.skewRatio || 1;
@@ -112,7 +112,7 @@ export function evaluatePhotoQuality({
     if (skew >= 1.18) {
       tiltStatus = 'warn';
       tiltValue = `${skewPct.toFixed(0)}% perspective`;
-      tiltTip = 'Steep camera angle — homography un-warps the table, but holding the phone flatter reduces knuckle parallax.';
+      tiltTip = 'Steep camera angle: homography un-warps the table, but holding the phone flatter reduces knuckle parallax.';
     } else if (skew >= 1.07) {
       tiltValue = `${skewPct.toFixed(0)}% un-warped`;
       tiltTip = 'Mild perspective tilt cleanly un-warped via card homography.';
@@ -143,11 +143,11 @@ export function evaluatePhotoQuality({
   if (camMm < 240 && dz > 0) {
     parStatus = 'warn';
     parValue = `Close (~${camCm} cm)`;
-    parTip = 'Phone was fairly close to your hand — stepping back to ~1 ft 4 in – 1 ft 8 in with your normal 1× camera cuts parallax error in half.';
+    parTip = 'Phone was fairly close to your hand. Stepping back to ~1 ft 4 in – 1 ft 8 in with your normal 1× camera cuts parallax error in half.';
   } else if (camMm > 950) {
     parStatus = 'warn';
     parValue = `Far (~${camCm} cm)`;
-    parTip = 'Phone looks quite far away — move slightly closer so finger details stay sharp.';
+    parTip = 'Phone looks quite far away. Move slightly closer so finger details stay sharp.';
   }
 
   checks.push({
@@ -174,12 +174,12 @@ export function evaluatePhotoQuality({
     contrastErrMm = 1.2;
     contrastStatus = 'warn';
     contrastValue = 'Low hand contrast';
-    contrastTip = 'Skin tone is close to the table color — placing your hand on white paper improves auto-detection.';
+    contrastTip = 'Skin tone is close to the table color. Placing your hand on white paper improves auto-detection.';
   } else if (edgeSharp > 0 && edgeSharp < 18) {
     contrastErrMm = 1.0;
     contrastStatus = 'warn';
     contrastValue = 'Slightly soft focus';
-    contrastTip = 'Edges look a bit soft — tap to focus on your fingers and hold steady.';
+    contrastTip = 'Edges look a bit soft: tap to focus on your fingers and hold steady.';
   } else if (!fingerInfo?.detected && !manuallyAdjusted) {
     contrastErrMm = 1.5;
     contrastStatus = 'warn';
@@ -210,13 +210,13 @@ export function evaluatePhotoQuality({
     sanityValue = `Span ${spanMm.toFixed(0)} mm?`;
     sanityTip =
       calibration.mode === 'ruler'
-        ? 'Total 4-finger span looks unusual — verify A–B distance and mm vs. inches!'
-        : 'Total 4-finger span looks unusual — verify the blue corners match a standard ID-1 card.';
+        ? 'Total 4-finger span looks unusual: verify A–B distance and mm vs. inches!'
+        : 'Total 4-finger span looks unusual: verify the blue corners match a standard ID-1 card.';
   } else if (residualHandTilt >= 4.5 && Math.abs(creaseDeg) <= 15) {
     sanityErrMm = Math.min(1.4, Math.sin((residualHandTilt * Math.PI) / 180) * 24);
     sanityStatus = 'warn';
     sanityValue = `Hand angled ~${Math.round(residualHandTilt)}°`;
-    sanityTip = `Your fingers look tilted ~${creaseDeg > 0 ? '+' : ''}${creaseDeg.toFixed(0)}° relative to the green baseline — try the Hand Baseline Angle Trim slider if needed.`;
+    sanityTip = `Your fingers look tilted ~${creaseDeg > 0 ? '+' : ''}${creaseDeg.toFixed(0)}° relative to the green baseline. Try the Hand Baseline Angle Trim slider if needed.`;
   }
 
   checks.push({
@@ -252,7 +252,7 @@ export function evaluatePhotoQuality({
     checks.find((c) => c.status === 'bad') || checks.find((c) => c.status === 'warn') || null;
   const topTip = firstIssue
     ? `${firstIssue.label}: ${firstIssue.tip}`
-    : 'Clean overhead photo — measurements should be within your target tolerance.';
+    : 'Clean overhead photo: measurements should be within your target tolerance.';
 
   return {
     estimatedErrorMm,
@@ -320,7 +320,7 @@ export function evaluateLiveCameraFrame(rgba, w, h, tiltDeg = null) {
   } else if (meanLum > 225 || glareFrac > 0.14) {
     lightStatus = 'warn';
     lightLabel = 'Glare';
-    lightTip = 'Bright glare detected — shift slightly to avoid reflections.';
+    lightTip = 'Bright glare detected: shift slightly to avoid reflections.';
   }
 
   // Sharpness / Focus check
@@ -400,11 +400,11 @@ export function evaluateLiveCameraFrame(rgba, w, h, tiltDeg = null) {
     if (tiltDeg > 10) {
       levelStatus = 'bad';
       levelLabel = `Tilted ${tiltDeg.toFixed(0)}°`;
-      levelTip = `Phone tilted ${tiltDeg.toFixed(0)}° — hold flat parallel to the table.`;
+      levelTip = `Phone tilted ${tiltDeg.toFixed(0)}°: hold flat parallel to the table.`;
     } else if (tiltDeg > 4.5) {
       levelStatus = 'warn';
       levelLabel = `Tilt ${tiltDeg.toFixed(0)}°`;
-      levelTip = `Slight ${tiltDeg.toFixed(0)}° tilt — level phone for best accuracy.`;
+      levelTip = `Slight ${tiltDeg.toFixed(0)}° tilt: level phone for best accuracy.`;
     }
     badges.push({ id: 'level', label: levelLabel, status: levelStatus });
   }
@@ -418,7 +418,7 @@ export function evaluateLiveCameraFrame(rgba, w, h, tiltDeg = null) {
     focusTip ||
     lightTip ||
     frameTip ||
-    'Looks sharp & level — ready to capture ✓';
+    'Looks sharp & level. Ready to capture ✓';
 
   return {
     status,

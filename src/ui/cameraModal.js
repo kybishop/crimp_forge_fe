@@ -41,7 +41,7 @@ export class CameraModal {
     this._startLevelSensor();
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      this.el.statusText.textContent = 'Live camera unavailable in this browser — use Upload Photos instead.';
+      this.el.statusText.textContent = 'Live camera unavailable in this browser. Use Upload Photos instead.';
       return;
     }
 

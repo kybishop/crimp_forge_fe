@@ -23,7 +23,7 @@ export function formatSpecText(metrics, hand = 'right', unit = 'mm') {
   const ms = metrics.multiShot;
 
   const lines = [
-    `${SITE_CONFIG.APP_NAME} — Finger Spec Sheet (${hand === 'left' ? 'Left' : 'Right'} Hand)`,
+    `${SITE_CONFIG.APP_NAME} - Finger Spec Sheet (${hand === 'left' ? 'Left' : 'Right'} Hand)`,
     `--------------------------------------------------`,
     `Vertical Offsets (relative to Middle = 0.0):`,
     `  Index:   ${formatVal(off.index, unit, true)}`,
@@ -108,7 +108,7 @@ export function formatOpenScad(metrics, hand = 'right') {
       ? `\n// Multi-shot consensus: ${ms.usedCount}/${ms.shotCount} photos (±${ms.repeatabilityMm.toFixed(1)} mm repeatability)`
       : '';
 
-  return `// ${SITE_CONFIG.APP_NAME} — Custom Ergonomic Climbing Edge (${hand} hand)${multiNote}
+  return `// ${SITE_CONFIG.APP_NAME} - Custom Ergonomic Climbing Edge (${hand} hand)${multiNote}
 // Units: millimeters. Print in PETG/PLA+ with >= 5 perimeters & 40% gyroid infill.
 
 edge_depth = 20.0;       // Crimp pad depth (mm)

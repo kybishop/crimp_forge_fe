@@ -188,7 +188,7 @@ export function detectRulerEdge(srcRgba, srcW, srcH, targetDistMm = 100) {
     tickLockRate = aligned.tickLockRate;
     foreshorteningPct = aligned.foreshorteningPct;
   } else {
-    // Edge found cleanly, but tick periodicity wasn't clear enough — place A..B nicely along the detected edge
+    // Edge found cleanly, but tick periodicity wasn't clear enough; place A..B nicely along the detected edge
     distPx = Math.min(rulerLenPx * 0.72, srcW * 0.56);
     scaleDetected = false;
   }
