@@ -170,7 +170,7 @@ export function downloadTextFile(filename, content, mime = 'text/plain;charset=u
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
 export function downloadSpecCardPng(metrics, hand = 'right', unit = 'mm') {
@@ -322,15 +322,21 @@ export function downloadSpecCardPng(metrics, hand = 'right', unit = 'mm') {
     588,
   );
 
-  canvas.toBlob((blob) => {
-    if (!blob) return;
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `measuremycrimp-${hand}-spec.png`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }, 'image/png');
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        reject(new Error('Could not encode PNG spec card'));
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `measuremycrimp-${hand}-spec.png`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      resolve();
+    }, 'image/png');
+  });
 }

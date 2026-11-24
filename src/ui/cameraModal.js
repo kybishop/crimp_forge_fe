@@ -17,6 +17,8 @@ export class CameraModal {
     this.qualityTimer = null;
     this.currentTiltDeg = null;
     this._sessionId = 0;
+    this._keyHandler = null;
+    this._lastFocused = null;
 
     // Tiny reusable offscreen canvas for <6 ms live frame evaluation
     this.probeCanvas = document.createElement('canvas');
@@ -32,7 +34,9 @@ export class CameraModal {
   }
 
   async open() {
+    const prevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.close();
+    this._lastFocused = prevFocus;
     const sessionId = ++this._sessionId;
     this.currentTiltDeg = null;
     this.el.modal.hidden = false;
@@ -41,13 +45,22 @@ export class CameraModal {
     this.el.snapBtn.classList.remove('btn--ready');
     if (this.el.hudBadges) this.el.hudBadges.innerHTML = '';
 
-    // Request iOS motion permission if available (must happen in user gesture)
-    this._startLevelSensor(sessionId);
+    this._keyHandler = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        this.close();
+      }
+    };
+    window.addEventListener('keydown', this._keyHandler);
+    this.el.closeBtn?.focus();
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       this.el.statusText.textContent = 'Live camera unavailable in this browser. Use Upload Photos instead.';
       return;
     }
+
+    // Request iOS motion permission if available (must happen in user gesture)
+    this._startLevelSensor(sessionId);
 
     let stream = null;
     try {
@@ -92,6 +105,10 @@ export class CameraModal {
   close() {
     this._sessionId += 1;
     this._stopLiveQualityLoop();
+    if (this._keyHandler) {
+      window.removeEventListener('keydown', this._keyHandler);
+      this._keyHandler = null;
+    }
     if (this.stream) {
       this.stream.getTracks().forEach((t) => t.stop());
       this.stream = null;
@@ -104,6 +121,10 @@ export class CameraModal {
     this.el.levelPill.hidden = true;
     this.el.snapBtn.classList.remove('btn--ready');
     this.el.modal.hidden = true;
+    if (this._lastFocused && this._lastFocused.isConnected) {
+      this._lastFocused.focus();
+    }
+    this._lastFocused = null;
   }
 
   captureFrame() {

@@ -18,7 +18,8 @@ export function detectRulerEdge(srcRgba, srcW, srcH, targetDistMm = 100) {
   const scaleX = w / srcW;
 
   const gray = downscaleToGray(srcRgba, srcW, srcH, w, h);
-  const { gx, gy } = computeSobelGray(gray, w, h);
+  const smoothGray = blur3x3Gray(gray, w, h);
+  const { gx, gy } = computeSobelGray(smoothGray, w, h);
 
   // 1. Signed gradient-weighted Hough over nearly-horizontal angles (-25°..+25°, 0.5° step)
   const minDeg = -25;
@@ -57,8 +58,8 @@ export function detectRulerEdge(srcRgba, srcW, srcH, targetDistMm = 100) {
       if (normDeg < minDeg - 2 || normDeg > maxDeg + 2) continue;
 
       const centerAi = Math.round((normDeg - minDeg) / degStep);
-      const a0 = Math.max(0, centerAi - 3);
-      const a1 = Math.min(numAngles - 1, centerAi + 3);
+      const a0 = Math.max(0, centerAi - 16);
+      const a1 = Math.min(numAngles - 1, centerAi + 16);
       const weight = Math.min(80, avy);
       const targetAcc = vy > 0 ? accPos : accNeg;
 
@@ -149,6 +150,9 @@ export function detectRulerEdge(srcRgba, srcW, srcH, targetDistMm = 100) {
   // Locate exact left/right ends of the ruler along the refined strip
   const thickSrc = bestPair.thick * invScaleY;
   const ends = locateRulerEnds(srcRgba, srcW, srcH, refined, thickSrc, bestPair.brightRuler);
+  if (ends.endS - ends.startS < 60) {
+    return buildFallbackRuler(srcW, srcH, targetDistMm);
+  }
 
   // 4. Estimate exact pixels-per-mm from periodic tick marks along the bottom edge
   const tickScale = estimateRulerPxPerMm(
@@ -248,14 +252,58 @@ function downscaleToGray(src, sw, sh, dw, dh) {
   const rx = sw / dw;
   const ry = sh / dh;
   for (let y = 0; y < dh; y++) {
-    const sy = Math.min(sh - 1, Math.floor((y + 0.5) * ry));
+    const sy0 = y * ry;
+    const sy1 = (y + 1) * ry;
+    const iy0 = Math.floor(sy0);
+    const iy1 = Math.min(sh - 1, Math.ceil(sy1) - 1);
     for (let x = 0; x < dw; x++) {
-      const sx = Math.min(sw - 1, Math.floor((x + 0.5) * rx));
-      const si = (sy * sw + sx) * 4;
-      dst[y * dw + x] = 0.299 * src[si] + 0.587 * src[si + 1] + 0.114 * src[si + 2];
+      const sx0 = x * rx;
+      const sx1 = (x + 1) * rx;
+      const ix0 = Math.floor(sx0);
+      const ix1 = Math.min(sw - 1, Math.ceil(sx1) - 1);
+      let acc = 0;
+      let wSum = 0;
+      for (let sy = iy0; sy <= iy1; sy++) {
+        const wy = Math.min(sy + 1, sy1) - Math.max(sy, sy0);
+        const rowOff = sy * sw;
+        for (let sx = ix0; sx <= ix1; sx++) {
+          const wx = Math.min(sx + 1, sx1) - Math.max(sx, sx0);
+          const wt = wx * wy;
+          const si = (rowOff + sx) * 4;
+          acc += (0.299 * src[si] + 0.587 * src[si + 1] + 0.114 * src[si + 2]) * wt;
+          wSum += wt;
+        }
+      }
+      dst[y * dw + x] = wSum > 0 ? acc / wSum : 0;
     }
   }
   return dst;
+}
+
+function blur3x3Gray(gray, w, h) {
+  const tmp = new Float32Array(w * h);
+  const out = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const row = y * w;
+    tmp[row] = gray[row];
+    tmp[row + w - 1] = gray[row + w - 1];
+    for (let x = 1; x < w - 1; x++) {
+      tmp[row + x] = 0.25 * gray[row + x - 1] + 0.5 * gray[row + x] + 0.25 * gray[row + x + 1];
+    }
+  }
+  for (let y = 1; y < h - 1; y++) {
+    const rm = (y - 1) * w;
+    const rc = y * w;
+    const rp = (y + 1) * w;
+    for (let x = 0; x < w; x++) {
+      out[rc + x] = 0.25 * tmp[rm + x] + 0.5 * tmp[rc + x] + 0.25 * tmp[rp + x];
+    }
+  }
+  for (let x = 0; x < w; x++) {
+    out[x] = tmp[x];
+    out[(h - 1) * w + x] = tmp[(h - 1) * w + x];
+  }
+  return out;
 }
 
 function computeSobelGray(gray, w, h) {
@@ -489,6 +537,23 @@ function refineBottomEdgeIRLS(rgba, w, h, xStart, xEnd, initY, angleRad, brightR
       const r = Math.abs((pts[i].x - mx) * rnx + (pts[i].y - my) * rny);
       weights[i] = pts[i].w * (r <= 1.2 ? 1 : 1.2 / r);
     }
+  }
+
+  // Guard against degenerate near-vertical IRLS fit (rulers are within ±25 deg of horizontal)
+  if (!Number.isFinite(ux) || Math.abs(ux) < 0.7) {
+    const ux0 = Math.cos(angleRad);
+    const uy0 = Math.sin(angleRad);
+    const yAtStart = initY(xStart);
+    const tFallback = Math.abs(ux0) > 1e-6 ? -xStart / ux0 : 0;
+    return {
+      x0: xStart + tFallback * ux0,
+      y0: yAtStart + tFallback * uy0,
+      ux: ux0,
+      uy: uy0,
+      nx,
+      ny,
+      meanEdgeStrength: 0,
+    };
   }
 
   // Project origin x0=0 onto line so parametric coordinate s starts cleanly near left edge of image

@@ -64,3 +64,4 @@ Cloudflare Pages includes unlimited free static bandwidth, making commercial ad-
    - Set `SITE_CONFIG.ADS_ENABLED = true` to reveal the reserved `.ad-slot` containers (sized to prevent CLS layout shifts).
    - Set `SITE_CONFIG.ANALYTICS_PROVIDER` to `'plausible'` or `'ga4'`.
 2. Add your ad network script (AdSense / Carbon / EthicalAds) and analytics snippet in `index.html`.
+3. Update `Content-Security-Policy` in `_headers` to allow your chosen ad/analytics origins under `script-src`, `connect-src`, and `frame-src` (by default `script-src 'self'` and `connect-src 'none'` block all third-party network traffic).

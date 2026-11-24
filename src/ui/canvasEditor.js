@@ -39,9 +39,20 @@ export class CanvasEditor {
 
     this.dragTarget = null;
     this.activePointerId = null;
+    this.dragStartPos = null;
+    this.dragMoved = false;
     this.pointerCanvasPos = null;
 
     this._bindEvents();
+  }
+
+  _clearRectifiedCache() {
+    if (this.rectifiedCache?.canvas) {
+      this.rectifiedCache.canvas.width = 0;
+      this.rectifiedCache.canvas.height = 0;
+    }
+    this.rectifiedCache = null;
+    this.rectifiedMeta = null;
   }
 
   clear() {
@@ -53,10 +64,11 @@ export class CanvasEditor {
     this.fingers = null;
     this.metrics = null;
     this.silhouetteImg = [];
-    this.rectifiedCache = null;
-    this.rectifiedMeta = null;
+    this._clearRectifiedCache();
     this.dragTarget = null;
     this.activePointerId = null;
+    this.dragStartPos = null;
+    this.dragMoved = false;
     this.pointerCanvasPos = null;
     if (this.ctx) {
       this.ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -64,16 +76,18 @@ export class CanvasEditor {
     }
   }
 
-  setImage(sourceCanvas, sourceRgba) {
+  setImage(sourceCanvas, sourceRgba, { render = true } = {}) {
     this.sourceCanvas = sourceCanvas;
     this.sourceRgba = sourceRgba;
     this.sourceW = sourceCanvas.width;
     this.sourceH = sourceCanvas.height;
-    this.rectifiedCache = null;
-    this.resizeAndRender();
+    this._clearRectifiedCache();
+    if (render) {
+      this.resizeAndRender();
+    }
   }
 
-  setState({ calibration, fingers, metrics, silhouetteImg, viewMode, unit }) {
+  setState({ calibration, fingers, metrics, silhouetteImg, viewMode, unit }, { render = true } = {}) {
     const calibChanged = calibration !== undefined && calibration !== this.calibration;
     if (calibration !== undefined) this.calibration = calibration;
     if (fingers !== undefined) this.fingers = fingers;
@@ -83,9 +97,11 @@ export class CanvasEditor {
     if (unit !== undefined) this.unit = unit;
 
     if (calibChanged) {
-      this.rectifiedCache = null;
+      this._clearRectifiedCache();
     }
-    this.render();
+    if (render) {
+      this.render();
+    }
   }
 
   resizeAndRender() {
@@ -291,6 +307,7 @@ export class CanvasEditor {
 
   _onPointerDown(e) {
     if (!this.sourceCanvas || this.dragTarget) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     const pos = this._eventToCssPos(e);
     const hit = this._hitTest(pos, e.pointerType === 'touch' ? 14 : 6);
     if (!hit) return;
@@ -303,6 +320,8 @@ export class CanvasEditor {
     }
     this.dragTarget = hit;
     this.activePointerId = e.pointerId;
+    this.dragStartPos = pos;
+    this.dragMoved = false;
     this.pointerCanvasPos = pos;
     this.canvas.style.cursor = 'grabbing';
     this.render();
@@ -321,6 +340,10 @@ export class CanvasEditor {
     if (this.activePointerId !== null && e.pointerId !== this.activePointerId) return;
 
     e.preventDefault();
+    if (!this.dragMoved && this.dragStartPos) {
+      if (Math.hypot(pos.x - this.dragStartPos.x, pos.y - this.dragStartPos.y) < 1.5) return;
+      this.dragMoved = true;
+    }
     this.pointerCanvasPos = pos;
 
     let imgPt;
@@ -404,8 +427,11 @@ export class CanvasEditor {
     if (this.activePointerId !== null && e.pointerId !== this.activePointerId) return;
     const pointerId = this.activePointerId;
     const finished = this.dragTarget;
+    const wasMoved = this.dragMoved;
     this.dragTarget = null;
     this.activePointerId = null;
+    this.dragStartPos = null;
+    this.dragMoved = false;
     this.pointerCanvasPos = null;
     this.canvas.style.cursor = 'default';
 
@@ -419,10 +445,12 @@ export class CanvasEditor {
       }
     }
 
-    if (finished.type === 'card-corner' && this.calibration?.cornersPx) {
-      this.callbacks.onCardCornersChange?.(this.calibration.cornersPx, true);
-    } else if (finished.type === 'ruler-pt' && this.calibration?.rulerPtsPx) {
-      this.callbacks.onRulerPtsChange?.(this.calibration.rulerPtsPx, true);
+    if (wasMoved) {
+      if (finished.type === 'card-corner' && this.calibration?.cornersPx) {
+        this.callbacks.onCardCornersChange?.(this.calibration.cornersPx, true);
+      } else if (finished.type === 'ruler-pt' && this.calibration?.rulerPtsPx) {
+        this.callbacks.onRulerPtsChange?.(this.calibration.rulerPtsPx, true);
+      }
     }
 
     this.render();

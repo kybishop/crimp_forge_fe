@@ -33,6 +33,7 @@ const state = {
   shots: [],
   activeShotId: null,
   nextShotSeq: 1,
+  sessionGen: 0,
   lastQualityAutoOpenKey: null,
 
   combinedMetrics: null,
@@ -71,8 +72,7 @@ const dom = {
   rulerDistInput: document.getElementById('ruler-dist-input'),
   rulerUnitLabel: document.getElementById('ruler-unit-label'),
 
-  redetectCardBtn: document.getElementById('redetect-card-btn'),
-  redetectFingersBtn: document.getElementById('redetect-fingers-btn'),
+  resetMarkersBtn: document.getElementById('reset-markers-btn'),
 
   baselineSlider: document.getElementById('baseline-slider'),
   baselineVal: document.getElementById('baseline-val'),
@@ -299,21 +299,17 @@ function bindControls() {
     }
   });
 
-  // Re-detect buttons
-  dom.redetectCardBtn.addEventListener('click', () => {
+  // Reset markers back to original auto-detected positions
+  dom.resetMarkersBtn?.addEventListener('click', () => {
     const shot = getActiveShot();
-    if (shot) {
-      runFullDetectionForShot(shot);
-      syncActiveShotToUI();
-    }
-  });
-  dom.redetectFingersBtn.addEventListener('click', () => {
-    const shot = getActiveShot();
-    if (shot && shot.calibration) {
-      shot.fingersManuallyEdited = false;
-      runFingerDetectionForShot(shot);
-      syncActiveShotToUI();
-    }
+    if (!shot) return;
+    shot.handAuto = true;
+    shot.baselineAngleDeg = 0;
+    shot.calibrationManuallyEdited = false;
+    shot.fingersManuallyEdited = false;
+    runFullDetectionForShot(shot);
+    syncActiveShotToUI();
+    showToast('Markers reset to auto-detected positions.');
   });
 
   // Hand baseline angle trim (applies to active shot)
@@ -341,9 +337,6 @@ function bindControls() {
     const setPoseHintOpen = (open) => {
       dom.poseHint.classList.toggle('pose-hint--open', open);
       dom.poseHintBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      if (!open && document.activeElement === dom.poseHintBtn) {
-        dom.poseHintBtn.blur();
-      }
     };
     dom.poseHintBtn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -380,11 +373,11 @@ function bindControls() {
       showToast('Could not copy to clipboard. Check browser clipboard permissions.');
     }
   });
-  dom.downloadPngBtn.addEventListener('click', () => {
+  dom.downloadPngBtn.addEventListener('click', async () => {
     if (!state.combinedMetrics) return;
     try {
       const hand = state.combinedMetrics.multiShot?.hand || getActiveShot()?.hand || 'right';
-      downloadSpecCardPng(state.combinedMetrics, hand, state.unit);
+      await downloadSpecCardPng(state.combinedMetrics, hand, state.unit);
       showToast('Downloaded PNG spec card!');
       trackEvent('export_png', { shots: state.shots.length });
     } catch {
@@ -416,8 +409,9 @@ function syncToggleUI() {
 
   dom.rulerControls.hidden = activeMode !== 'ruler';
   dom.rulerUnitLabel.textContent = state.unit === 'in' ? 'inches' : 'mm';
+  dom.rulerDistInput.step = state.unit === 'in' ? '0.01' : '0.5';
   dom.rulerDistInput.min = state.unit === 'in' ? '0.4' : '10';
-  dom.rulerDistInput.max = state.unit === 'in' ? '20' : '500';
+  dom.rulerDistInput.max = state.unit === 'in' ? '19.69' : '500';
   dom.rulerDistInput.value =
     state.unit === 'in'
       ? (activeRulerDist / 25.4).toFixed(2)
@@ -430,9 +424,35 @@ function syncToggleUI() {
         ? '0.0°'
         : `${shot.baselineAngleDeg > 0 ? '+' : ''}${shot.baselineAngleDeg.toFixed(1)}°`;
   }
+  syncResetButton(shot);
+}
+
+function syncResetButton(shot) {
+  if (!dom.resetMarkersBtn) return;
+  if (!shot) {
+    dom.resetMarkersBtn.disabled = true;
+    return;
+  }
+  const hasEdits =
+    shot.calibrationManuallyEdited ||
+    shot.fingersManuallyEdited ||
+    !shot.handAuto ||
+    Math.abs(shot.baselineAngleDeg) >= 0.05;
+  dom.resetMarkersBtn.disabled = !hasEdits;
+}
+
+function releaseShotResources(shot) {
+  if (!shot) return;
+  if (shot.sourceCanvas) {
+    shot.sourceCanvas.width = 0;
+    shot.sourceCanvas.height = 0;
+    shot.sourceCanvas = null;
+  }
+  shot.sourceRgba = null;
 }
 
 async function handleUploadedFiles(files) {
+  const gen = state.sessionGen;
   const isDemoOnly = state.shots.length === 1 && state.shots[0].isDemo;
   const wasEmpty = state.shots.length === 0 || isDemoOnly;
   const effectiveCount = isDemoOnly ? 0 : state.shots.length;
@@ -450,9 +470,11 @@ async function handleUploadedFiles(files) {
 
   let added = 0;
   for (let i = 0; i < toLoad.length; i++) {
+    if (gen !== state.sessionGen) return;
     const file = toLoad[i];
     try {
       const buf = await file.arrayBuffer();
+      if (gen !== state.sessionGen) return;
       const exif = parseJpegExif(buf);
       const focal35 = exif.focalLengthIn35mm || null;
 
@@ -463,6 +485,7 @@ async function handleUploadedFiles(files) {
       } finally {
         URL.revokeObjectURL(blobUrl);
       }
+      if (gen !== state.sessionGen) return;
 
       if (!img.naturalWidth || !img.naturalHeight) {
         throw new Error('Invalid image dimensions');
@@ -481,13 +504,19 @@ async function handleUploadedFiles(files) {
       ctx.drawImage(img, 0, 0, w, h);
 
       const shouldScroll = wasEmpty && i === toLoad.length - 1;
-      addDecodedCanvasAsShot(canvas, focal35, false, shouldScroll);
-      added++;
+      if (addDecodedCanvasAsShot(canvas, focal35, false, shouldScroll)) {
+        added++;
+      } else {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
     } catch (err) {
+      if (gen !== state.sessionGen) return;
       showToast(`Could not load ${file.name}: ${err.message}`);
     }
   }
 
+  if (gen !== state.sessionGen) return;
   if (added > 0) {
     trackEvent('photo_uploaded', { count: added, totalShots: state.shots.length });
     if (added > 1) {
@@ -526,17 +555,15 @@ function createThumbnailDataUrl(srcCanvas) {
 }
 
 function addDecodedCanvasAsShot(canvas, focalLength35mm = null, isDemo = false, shouldScroll = false) {
-  if (isDemo) {
-    state.shots = [];
-    state.activeShotId = null;
-  } else if (state.shots.length === 1 && state.shots[0].isDemo) {
+  if (isDemo || (state.shots.length === 1 && state.shots[0].isDemo)) {
+    state.shots.forEach(releaseShotResources);
     state.shots = [];
     state.activeShotId = null;
   }
 
   if (state.shots.length >= MAX_SHOTS) {
     showToast(`Maximum of ${MAX_SHOTS} photos reached.`);
-    return;
+    return false;
   }
 
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -592,6 +619,7 @@ function addDecodedCanvasAsShot(canvas, focalLength35mm = null, isDemo = false, 
   if (shouldScroll) {
     dom.workspaceSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
+  return true;
 }
 
 function selectShot(shotId) {
@@ -603,7 +631,8 @@ function selectShot(shotId) {
 function removeShot(shotId) {
   const idx = state.shots.findIndex((s) => s.id === shotId);
   if (idx < 0) return;
-  state.shots.splice(idx, 1);
+  const [removed] = state.shots.splice(idx, 1);
+  releaseShotResources(removed);
 
   if (state.shots.length === 0) {
     clearAllShots();
@@ -618,6 +647,8 @@ function removeShot(shotId) {
 }
 
 function clearAllShots() {
+  state.sessionGen += 1;
+  state.shots.forEach(releaseShotResources);
   state.shots = [];
   state.activeShotId = null;
   state.lastQualityAutoOpenKey = null;
@@ -638,6 +669,7 @@ function runFullDetectionForShot(shot) {
   const rulerRes = auto.ruler;
 
   shot.calibrationManuallyEdited = false;
+  shot.fingersManuallyEdited = false;
   shot.cardInfo = cardRes;
   shot.rulerInfo = rulerRes;
 
@@ -662,6 +694,30 @@ function runFullDetectionForShot(shot) {
       rulerRes.rulerPtsPx[0],
       rulerRes.rulerPtsPx[1],
       rulerRes.knownDistMm,
+      shot.sourceW,
+      shot.sourceH,
+      shot.focalLength35mm,
+    );
+  }
+
+  // Fallback guard so calibration/metrics are never left uninitialized if a detector returns degenerate geometry
+  if (!shot.calibration) {
+    shot.mode = 'card';
+    shot.cardDetected = false;
+    shot.cardConfidence = 0;
+    shot.rulerEdgeDetected = false;
+    shot.rulerScaleDetected = false;
+    const cw = shot.sourceW * 0.45;
+    const ch = cw / 1.5858;
+    const x0 = (shot.sourceW - cw) * 0.5;
+    const y0 = shot.sourceH * 0.14;
+    shot.calibration = buildCardCalibration(
+      [
+        { x: x0, y: y0 },
+        { x: x0 + cw, y: y0 },
+        { x: x0 + cw, y: y0 + ch },
+        { x: x0, y: y0 + ch },
+      ],
       shot.sourceW,
       shot.sourceH,
       shot.focalLength35mm,
@@ -719,33 +775,39 @@ function syncActiveShotToUI() {
   if (!shot) return;
 
   syncToggleUI();
-  editor.setImage(shot.sourceCanvas, shot.sourceRgba);
-  editor.setState({
-    calibration: shot.calibration,
-    fingers: shot.fingers,
-    metrics: shot.metrics,
-    silhouetteImg: shot.silhouetteImg,
-    viewMode: state.viewMode,
-    unit: state.unit,
-  });
+  editor.setImage(shot.sourceCanvas, shot.sourceRgba, { render: false });
+  editor.setState(
+    {
+      calibration: shot.calibration,
+      fingers: shot.fingers,
+      metrics: shot.metrics,
+      silhouetteImg: shot.silhouetteImg,
+      viewMode: state.viewMode,
+      unit: state.unit,
+    },
+    { render: false },
+  );
   editor.resizeAndRender();
-  recomputeCombinedAndRender();
+  recomputeCombinedAndRender({ skipEditorSync: true });
 }
 
-function recomputeCombinedAndRender() {
+function recomputeCombinedAndRender({ skipEditorSync = false } = {}) {
   const shot = getActiveShot();
   if (!shot) return;
 
   state.combinedMetrics = combineShotMetrics(state.shots, shot.hand);
   updateStatusBanner(shot);
+  syncResetButton(shot);
 
-  editor.setState({
-    calibration: shot.calibration,
-    fingers: shot.fingers,
-    metrics: shot.metrics,
-    viewMode: state.viewMode,
-    unit: state.unit,
-  });
+  if (!skipEditorSync) {
+    editor.setState({
+      calibration: shot.calibration,
+      fingers: shot.fingers,
+      metrics: shot.metrics,
+      viewMode: state.viewMode,
+      unit: state.unit,
+    });
+  }
 
   renderShotTray();
   renderResults();
@@ -868,6 +930,7 @@ function renderShotTray() {
       selectShot(el.dataset.shotId);
     });
     el.addEventListener('keydown', (e) => {
+      if (e.target.closest('[data-remove-shot]')) return;
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         selectShot(el.dataset.shotId);
