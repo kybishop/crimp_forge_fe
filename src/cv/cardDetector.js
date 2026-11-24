@@ -63,8 +63,11 @@ export function detectCardQuad(srcRgba, srcW, srcH) {
     };
   }
 
-  // Scale winning quad back to source coordinates and refine sub-pixel edges
-  const srcQuad = best.quad.map((p) => ({ x: p.x * invScale, y: p.y * invScale }));
+  // Scale winning quad back to source coordinates (exact pixel-center mapping) and refine sub-pixel edges
+  const srcQuad = best.quad.map((p) => ({
+    x: (p.x + 0.5) * invScale - 0.5,
+    y: (p.y + 0.5) * invScale - 0.5,
+  }));
   const refined = refineQuadSubpixel(srcQuad, srcRgba, srcW, srcH);
   const finalOrdered = safeOrderQuad(refined) || srcQuad;
 
@@ -111,15 +114,37 @@ function downscaleRgba(src, sw, sh, dw, dh) {
   const rx = sw / dw;
   const ry = sh / dh;
 
+  // Exact fractional-weight area downsampling eliminates nearest-neighbor aliasing on wood grain
+  // and keeps sub-pixel edge positions unbiased & deterministic across CPU/GPU canvas decoders.
   for (let y = 0; y < dh; y++) {
-    const sy = Math.min(sh - 1, Math.floor((y + 0.5) * ry));
+    const fy0 = y * ry;
+    const fy1 = Math.min(sh, (y + 1) * ry);
+    const sy0 = Math.floor(fy0);
+    const sy1 = Math.min(sh - 1, Math.ceil(fy1) - 1);
     for (let x = 0; x < dw; x++) {
-      const sx = Math.min(sw - 1, Math.floor((x + 0.5) * rx));
-      const si = (sy * sw + sx) * 4;
+      const fx0 = x * rx;
+      const fx1 = Math.min(sw, (x + 1) * rx);
+      const sx0 = Math.floor(fx0);
+      const sx1 = Math.min(sw - 1, Math.ceil(fx1) - 1);
+      let r = 0, g = 0, b = 0, wSum = 0;
+      for (let sy = sy0; sy <= sy1; sy++) {
+        const wy = Math.min(sy + 1, fy1) - Math.max(sy, fy0);
+        const row = sy * sw;
+        for (let sx = sx0; sx <= sx1; sx++) {
+          const wx = Math.min(sx + 1, fx1) - Math.max(sx, fx0);
+          const wt = wx * wy;
+          const si = (row + sx) * 4;
+          r += src[si] * wt;
+          g += src[si + 1] * wt;
+          b += src[si + 2] * wt;
+          wSum += wt;
+        }
+      }
+      const inv = wSum > 0 ? 1 / wSum : 1;
       const di = (y * dw + x) * 4;
-      dst[di] = src[si];
-      dst[di + 1] = src[si + 1];
-      dst[di + 2] = src[si + 2];
+      dst[di] = r * inv;
+      dst[di + 1] = g * inv;
+      dst[di + 2] = b * inv;
       dst[di + 3] = 255;
     }
   }
@@ -362,8 +387,10 @@ function findQuadsFromLineSegments(gx, gy, mag, w, h) {
     }
   }
 
-  // Merge collinear segments (bridges glare spots, dark bands, or text interrupting a card edge)
-  const segments = mergeCollinearSegments(rawSegments, minFinalLen);
+  // Merge collinear segments (bridges glare spots, dark bands, or text interrupting a card edge,
+  // while capping longitudinal gap so a card edge never fuses with distant wood grain!)
+  const maxMergeGap = Math.max(45, Math.min(w, h) * 0.14);
+  const segments = mergeCollinearSegments(rawSegments, minFinalLen, maxMergeGap);
   if (segments.length < 4) return [];
 
   // Rank segments by edge sharpness (meanMag^2 * cappedLen) so faint full-width bamboo/wood grain
@@ -458,10 +485,11 @@ function findQuadsFromLineSegments(gx, gy, mag, w, h) {
 
   // 3-Edge ISO ID-1 completion: if specular glare washes out one short side of a shiny/metallic card,
   // project the missing 4th side at exact distance `sep * 1.5858` from a strong Top/Bottom pair + 1 vertical side!
-  for (const hp of hPairs.slice(0, 14)) {
+  const cardHeightPairs = hPairs.filter((hp) => hp.sep * CARD.ASPECT_RATIO <= maxSide);
+  for (const hp of cardHeightPairs.slice(0, 32)) {
     const expectedW = hp.sep * CARD.ASPECT_RATIO;
     if (expectedW < minSide || expectedW > maxSide) continue;
-    for (const vs of vert.slice(0, 16)) {
+    for (const vs of vert.slice(0, 24)) {
       const orthoDiff = Math.abs(angleDiffMod180(hp.angle, vs.angle) - 90);
       if (orthoDiff > 14) continue;
 
@@ -560,7 +588,7 @@ function fitSegmentFromPoints(pts) {
   };
 }
 
-function mergeCollinearSegments(raw, minFinalLen) {
+function mergeCollinearSegments(raw, minFinalLen, maxGap = 80) {
   const used = new Uint8Array(raw.length);
   const merged = [];
 
@@ -575,6 +603,8 @@ function mergeCollinearSegments(raw, minFinalLen) {
       const d1 = pointLineDist(raw[j].x1, raw[j].y1, raw[i]);
       const d2 = pointLineDist(raw[j].x2, raw[j].y2, raw[i]);
       if (d1 < 4.5 && d2 < 4.5) {
+        // Require segments to be reasonably close along their shared line
+        if (longitudinalOverlap(raw[i], raw[j]) < -maxGap) continue;
         used[j] = 1;
         group.push(raw[j]);
       }
@@ -1031,7 +1061,7 @@ function refineQuadSubpixel(quad, rgba, w, h) {
     const edgeSign = Math.abs(polVotes) > 14 * 12 ? (polVotes > 0 ? 1 : -1) : 0;
 
     // Keep normal search tight so specular glare on one half of a metallic card can't grab interior smudges
-    const searchRad = Math.max(4, Math.min(8, Math.round(elen * 0.015)));
+    const searchRad = Math.max(6, Math.min(9, Math.round(elen * 0.02)));
     const samples = 28;
     const edgePts = [];
 
