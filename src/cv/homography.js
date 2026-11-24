@@ -232,6 +232,15 @@ export function projectPoint(H, x, y) {
  */
 export function buildCardCalibration(cornersPx, imageW, imageH, focalLength35mm = null) {
   const ordered = orderQuadCorners(cornersPx);
+  // Reject non-convex / bowtie quads (all 4 consecutive edge cross-products must be strictly positive CW)
+  for (let i = 0; i < 4; i++) {
+    const a = ordered[i];
+    const b = ordered[(i + 1) % 4];
+    const c = ordered[(i + 2) % 4];
+    const cross = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+    if (!Number.isFinite(cross) || cross <= 1e-3) return null;
+  }
+
   const dstMm = [
     { x: 0, y: 0 },
     { x: CARD.WIDTH_MM, y: 0 },
@@ -379,6 +388,9 @@ export function warpRegionToMetric(
 
   const maxX = srcW - 2;
   const maxY = srcH - 2;
+  // Determine expected projective sign of w at the card center so behind-camera points (horizon crossing) are skipped
+  const refW = h6 * (CARD.WIDTH_MM * 0.5) + h7 * (CARD.HEIGHT_MM * 0.5) + h8;
+  const refSign = refW >= 0 ? 1 : -1;
 
   for (let v = 0; v < outH; v++) {
     const mmY = originMmY + v * invScale;
@@ -389,7 +401,11 @@ export function warpRegionToMetric(
 
     for (let u = 0; u < outW; u++) {
       const mmX = originMmX + u * invScale;
-      const w = h0 * 0 + h6 * mmX + rowBaseW;
+      const w = h6 * mmX + rowBaseW;
+      if (w * refSign <= 1e-6) {
+        outIdx += 4;
+        continue;
+      }
       const invW = 1 / w;
       const sx = (h0 * mmX + rowBaseX) * invW;
       const sy = (h3 * mmX + rowBaseY) * invW;

@@ -26,9 +26,9 @@ function stdDev(values) {
 }
 
 function gradeFromError(errMm) {
-  if (errMm <= 0.9) return { grade: 'great', gradeLabel: 'Great' };
-  if (errMm <= 1.6) return { grade: 'good', gradeLabel: 'Good' };
-  if (errMm <= 2.4) return { grade: 'fair', gradeLabel: 'Fair' };
+  if (errMm <= 1.1) return { grade: 'great', gradeLabel: 'Great' };
+  if (errMm <= 1.8) return { grade: 'good', gradeLabel: 'Good' };
+  if (errMm <= 3.0) return { grade: 'fair', gradeLabel: 'Fair' };
   return { grade: 'poor', gradeLabel: 'Retake or Verify' };
 }
 

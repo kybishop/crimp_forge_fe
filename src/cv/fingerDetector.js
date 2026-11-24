@@ -104,7 +104,7 @@ export function detectFingers(srcRgba, srcW, srcH, calibration, options = {}) {
   // Find active 4-finger horizontal span (automatically drops low/sideways thumb)
   const span = isolateFourFingerSpan(yTopPx, outW, outH, pxPerMm);
   if (!span) {
-    return buildFallbackFingers(calibration, handPreference, fingerHeightMm);
+    return buildFallbackFingers(calibration, handPreference, fingerHeightMm, baselineAngleDeg);
   }
 
   // Compute inter-finger dark crease signal + silhouette curvature
@@ -188,7 +188,6 @@ export function detectFingers(srcRgba, srcW, srcH, calibration, options = {}) {
     const id = orderIds[idx];
     fingers[id] = {
       id,
-      slotIndex: idx,
       imgPeak: rf.imgPeak,
       imgLeft: rf.imgLeft,
       imgRight: rf.imgRight,
@@ -397,7 +396,7 @@ export function computeFingerMetrics(
   };
 }
 
-function buildFallbackFingers(calibration, handPreference, fingerHeightMm) {
+function buildFallbackFingers(calibration, handPreference, fingerHeightMm, baselineAngleDeg = 0) {
   const hand = handPreference === 'left' ? 'left' : 'right';
   const yBase = calibration.refLineYmm + 6;
   const cx = calibration.refWidthMm * 0.48;
@@ -421,11 +420,10 @@ function buildFallbackFingers(calibration, handPreference, fingerHeightMm) {
           }));
 
   const fingers = {};
-  tpl.forEach((t, idx) => {
+  tpl.forEach((t) => {
     const mmY = yBase + t.dy;
     fingers[t.id] = {
       id: t.id,
-      slotIndex: idx,
       imgPeak: projectPoint(calibration.Hinv, t.cx, mmY),
       imgLeft: projectPoint(calibration.Hinv, t.cx - t.w / 2, mmY),
       imgRight: projectPoint(calibration.Hinv, t.cx + t.w / 2, mmY),
@@ -438,7 +436,7 @@ function buildFallbackFingers(calibration, handPreference, fingerHeightMm) {
     detectedHand: hand,
     hand,
     fingers,
-    metrics: computeFingerMetrics(fingers, calibration, fingerHeightMm),
+    metrics: computeFingerMetrics(fingers, calibration, fingerHeightMm, baselineAngleDeg),
     silhouetteImg: [],
     labContrast: 0,
     handCreaseAngleDeg: 0,
@@ -494,11 +492,11 @@ function estimateBackgroundClusters(L, a, b, valid, w, h, refLineYmm, originY, p
   for (let v = startV; v < endV; v += 3) {
     for (let u = 4; u < leftMargin; u += 3) {
       const idx = v * w + u;
-      if (valid[idx] && L[idx] > 2) samples.push([L[idx], a[idx], b[idx]]);
+      if (valid[idx]) samples.push([L[idx], a[idx], b[idx]]);
     }
     for (let u = rightMargin; u < w - 4; u += 3) {
       const idx = v * w + u;
-      if (valid[idx] && L[idx] > 2) samples.push([L[idx], a[idx], b[idx]]);
+      if (valid[idx]) samples.push([L[idx], a[idx], b[idx]]);
     }
   }
 

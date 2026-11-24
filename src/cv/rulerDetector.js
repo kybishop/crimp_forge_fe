@@ -13,7 +13,9 @@ export function detectRulerEdge(srcRgba, srcW, srcH, targetDistMm = 100) {
   const scale = Math.min(1, maxWorkDim / Math.max(srcW, srcH));
   const w = Math.max(64, Math.round(srcW * scale));
   const h = Math.max(64, Math.round(srcH * scale));
-  const invScale = 1 / scale;
+  const invScaleX = srcW / w;
+  const invScaleY = srcH / h;
+  const scaleX = w / srcW;
 
   const gray = downscaleToGray(srcRgba, srcW, srcH, w, h);
   const { gx, gy } = computeSobelGray(gray, w, h);
@@ -129,9 +131,9 @@ export function detectRulerEdge(srcRgba, srcW, srcH, targetDistMm = 100) {
   const cosT = Math.cos(bestPair.angleRad);
   const sinT = Math.sin(bestPair.angleRad);
   // Line in working coords: y * cosT - x * sinT = botRho  =>  y(x) = (botRho + x * sinT) / cosT
-  const initY = (xSrc) => ((bestPair.botRho + xSrc * scale * sinT) / cosT) * invScale;
-  const xStartSrc = Math.max(10, bestPair.spanStartX * invScale);
-  const xEndSrc = Math.min(srcW - 10, bestPair.spanEndX * invScale);
+  const initY = (xSrc) => ((bestPair.botRho + xSrc * scaleX * sinT) / cosT) * invScaleY;
+  const xStartSrc = Math.max(10, bestPair.spanStartX * invScaleX);
+  const xEndSrc = Math.min(srcW - 10, bestPair.spanEndX * invScaleX);
 
   const refined = refineBottomEdgeIRLS(
     srcRgba,
@@ -145,7 +147,7 @@ export function detectRulerEdge(srcRgba, srcW, srcH, targetDistMm = 100) {
   );
 
   // Locate exact left/right ends of the ruler along the refined strip
-  const thickSrc = bestPair.thick * invScale;
+  const thickSrc = bestPair.thick * invScaleY;
   const ends = locateRulerEnds(srcRgba, srcW, srcH, refined, thickSrc, bestPair.brightRuler);
 
   // 4. Estimate exact pixels-per-mm from periodic tick marks along the bottom edge
@@ -431,12 +433,15 @@ function refineBottomEdgeIRLS(rgba, w, h, xStart, xEnd, initY, angleRad, brightR
   }
 
   if (pts.length < 8) {
-    const y0 = initY(xStart);
+    const ux0 = Math.cos(angleRad);
+    const uy0 = Math.sin(angleRad);
+    const yAtStart = initY(xStart);
+    const tToZero = Math.abs(ux0) > 1e-6 ? -xStart / ux0 : 0;
     return {
-      x0: xStart,
-      y0,
-      ux: Math.cos(angleRad),
-      uy: Math.sin(angleRad),
+      x0: xStart + tToZero * ux0,
+      y0: yAtStart + tToZero * uy0,
+      ux: ux0,
+      uy: uy0,
       nx,
       ny,
     };
@@ -512,11 +517,16 @@ function locateRulerEnds(rgba, w, h, line, thickSrc, brightRuler) {
     const bx = line.x0 + s * line.ux;
     const by = line.y0 + s * line.uy;
     let best = brightRuler ? -Infinity : Infinity;
+    let validCount = 0;
     for (const off of offsets) {
-      const v = sampleGraySrc(rgba, w, h, bx - line.nx * off, by - line.ny * off);
+      const px = bx - line.nx * off;
+      const py = by - line.ny * off;
+      if (px < 0 || px >= w || py < 0 || py >= h) continue;
+      const v = sampleGraySrc(rgba, w, h, px, py);
       if (brightRuler ? v > best : v < best) best = v;
+      validCount++;
     }
-    return best;
+    return validCount > 0 ? best : brightRuler ? 0 : 255;
   };
 
   const samples = [];
@@ -553,10 +563,15 @@ function locateRulerEnds(rgba, w, h, line, thickSrc, brightRuler) {
     }
   }
 
+  const maxInBoundsS = samples.length ? samples[samples.length - 1].s : 0;
+  if (bestEnd <= bestStart + 60) {
+    return { startS: 0, endS: 0 };
+  }
+
   // Refine left end to the exact steepest transition (the 0 mm end of a flush-zero ruler!)
   let exactStart = bestStart;
   let bestStep = 0;
-  for (let s = Math.max(4, bestStart - 16); s <= bestStart + 16; s++) {
+  for (let s = Math.max(4, bestStart - 16); s <= Math.min(maxInBoundsS - 4, bestStart + 16); s++) {
     const gL = sampleRulerBody(s - 2);
     const gR = sampleRulerBody(s + 2);
     const step = brightRuler ? gR - gL : gL - gR;
@@ -568,7 +583,7 @@ function locateRulerEnds(rgba, w, h, line, thickSrc, brightRuler) {
 
   return {
     startS: exactStart,
-    endS: bestEnd > exactStart + 60 ? bestEnd : exactStart + w * 0.6,
+    endS: Math.min(maxInBoundsS, bestEnd),
   };
 }
 

@@ -10,12 +10,17 @@ export function evaluatePhotoQuality({
   rulerInfo = null,
   fingerInfo = null,
   manuallyAdjusted = false,
+  calibrationManuallyEdited = null,
+  fingersManuallyEdited = null,
   hasExifFocal = false,
   baselineAngleDeg = 0,
 }) {
   if (!calibration || !metrics) {
     return null;
   }
+
+  const calibEdited = calibrationManuallyEdited !== null ? Boolean(calibrationManuallyEdited) : Boolean(manuallyAdjusted);
+  const fingersEdited = fingersManuallyEdited !== null ? Boolean(fingersManuallyEdited) : Boolean(manuallyAdjusted);
 
   const checks = [];
   const unreliableReasons = [];
@@ -30,10 +35,10 @@ export function evaluatePhotoQuality({
   let lockValue = `${pxPerMm.toFixed(1)} px/mm`;
   let lockTip = 'Crisp pixel density and clean calibration lock.';
 
-  if (manuallyAdjusted) {
+  if (calibEdited) {
     lockErrMm = Math.max(0.25, resErrMm * 1.1);
     lockValue = `${pxPerMm.toFixed(1)} px/mm · Verified`;
-    lockTip = 'Handles manually verified with magnifier.';
+    lockTip = 'Calibration handles manually verified with magnifier.';
   } else if (calibration.mode === 'card') {
     const conf = cardInfo?.confidence || 0;
     const aspectErr = cardInfo?.aspectErrorPct || 0;
@@ -112,7 +117,7 @@ export function evaluatePhotoQuality({
     const skewPct = (skew - 1) * 100;
     // Card homography fixes table-plane tilt completely; only secondary knuckle parallax remains
     tiltErrMm = (skew - 1) * 5.5;
-    if (skew >= 1.24 && !manuallyAdjusted) {
+    if (skew >= 1.24 && !calibEdited) {
       tiltStatus = 'bad';
       tiltValue = `${skewPct.toFixed(0)}% perspective`;
       tiltTip = 'Extreme perspective tilt: hold the camera flat overhead, or verify the blue corners are on a real card.';
@@ -178,7 +183,7 @@ export function evaluatePhotoQuality({
   let contrastValue = 'Crisp edges';
   let contrastTip = 'Clean separation between fingers, reference, and background.';
 
-  if (!fingerInfo?.detected && !manuallyAdjusted) {
+  if (!fingerInfo?.detected && !fingersEdited) {
     contrastErrMm = 4.2;
     contrastStatus = 'bad';
     contrastValue = 'Fingers not found';
@@ -215,6 +220,8 @@ export function evaluatePhotoQuality({
   let sanityValue = 'Looks natural ✓';
   let sanityTip = 'Span and finger proportions match typical adult hands.';
 
+  // Allow slightly higher positive Index/Ring offset when the hand is clearly rotated (so baseline trim can fix it)
+  const posLimit = residualHandTilt >= 5 && Math.abs(creaseDeg) <= 15 ? 6.5 : 4.5;
   const maxAbsOff = Math.max(Math.abs(off.index), Math.abs(off.ring), Math.abs(off.pinky));
   const minW = Math.min(wid.index, wid.middle, wid.ring, wid.pinky);
   const maxW = Math.max(wid.index, wid.middle, wid.ring, wid.pinky);
@@ -222,8 +229,8 @@ export function evaluatePhotoQuality({
     maxAbsOff < 1.5 ||
     off.pinky > 2.0 ||
     off.pinky < -45.0 ||
-    off.index > 4.5 ||
-    off.ring > 4.5 ||
+    off.index > posLimit ||
+    off.ring > posLimit ||
     minW < 7.0 ||
     maxW > 34.0;
 
@@ -236,7 +243,7 @@ export function evaluatePhotoQuality({
       midProj.peak.x > refW + 18 ||
       (Number.isFinite(midProj.distFromRefMm) && (midProj.distFromRefMm < -3 || midProj.distFromRefMm > 60)));
 
-  if (!fingerInfo?.detected && !manuallyAdjusted) {
+  if (!fingerInfo?.detected && !fingersEdited) {
     sanityErrMm = 3.5;
     sanityStatus = 'bad';
     sanityValue = 'Not verified';
@@ -250,13 +257,13 @@ export function evaluatePhotoQuality({
         ? 'Total 4-finger span looks unusual: verify A–B distance and mm vs. inches!'
         : 'Total 4-finger span looks unusual: verify the blue corners match a standard ID-1 card.';
     unreliableReasons.push(`Measured 4-finger span (${spanMm.toFixed(0)} mm) is outside normal human range.`);
-  } else if (degenerateShape && !manuallyAdjusted) {
+  } else if (degenerateShape && !fingersEdited) {
     sanityErrMm = 3.2;
     sanityStatus = 'bad';
     sanityValue = 'Unusual proportions';
     sanityTip = 'Detected finger offsets do not look like a normal 4-finger hand. Verify markers or retake.';
     unreliableReasons.push('Detected finger proportions do not match a normal 4-finger hand.');
-  } else if (handOutOfZone && !manuallyAdjusted) {
+  } else if (handOutOfZone && !fingersEdited) {
     sanityErrMm = 3.2;
     sanityStatus = 'bad';
     sanityValue = 'Not below reference';
@@ -373,7 +380,7 @@ export function evaluateLiveCameraFrame(rgba, w, h, tiltDeg = null) {
     lightStatus = 'bad';
     lightLabel = 'Too Dark';
     lightTip = 'Move into brighter light so edges and fingers are clear.';
-  } else if (meanLum > 225 || glareFrac > 0.14) {
+  } else if (meanLum > 238 || glareFrac > 0.38) {
     lightStatus = 'warn';
     lightLabel = 'Glare';
     lightTip = 'Bright glare detected: shift slightly to avoid reflections.';

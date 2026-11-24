@@ -13,7 +13,8 @@ export function detectCardQuad(srcRgba, srcW, srcH) {
   const scale = Math.min(1, maxWorkDim / Math.max(srcW, srcH));
   const w = Math.max(64, Math.round(srcW * scale));
   const h = Math.max(64, Math.round(srcH * scale));
-  const invScale = 1 / scale;
+  const invScaleX = srcW / w;
+  const invScaleY = srcH / h;
 
   const work = downscaleRgba(srcRgba, srcW, srcH, w, h);
   const { gx, gy, mag } = computeColorSobel(work, w, h);
@@ -63,10 +64,10 @@ export function detectCardQuad(srcRgba, srcW, srcH) {
     };
   }
 
-  // Scale winning quad back to source coordinates (exact pixel-center mapping) and refine sub-pixel edges
+  // Scale winning quad back to source coordinates (exact per-axis pixel-center mapping) and refine sub-pixel edges
   const srcQuad = best.quad.map((p) => ({
-    x: (p.x + 0.5) * invScale - 0.5,
-    y: (p.y + 0.5) * invScale - 0.5,
+    x: (p.x + 0.5) * invScaleX - 0.5,
+    y: (p.y + 0.5) * invScaleY - 0.5,
   }));
   const refined = refineQuadSubpixel(srcQuad, srcRgba, srcW, srcH);
   const finalOrdered = safeOrderQuad(refined) || srcQuad;

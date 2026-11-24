@@ -24,20 +24,30 @@ export function parseJpegExif(arrayBuffer) {
   let offset = 2;
   const maxLen = view.byteLength;
 
-  while (offset + 4 <= maxLen) {
-    const marker = view.getUint16(offset, false);
-    offset += 2;
+  while (offset + 2 <= maxLen) {
+    // Skip legal 0xFF fill bytes preceding a marker
+    if (view.getUint8(offset) !== 0xff) {
+      break;
+    }
+    while (offset < maxLen && view.getUint8(offset) === 0xff) {
+      offset++;
+    }
+    if (offset >= maxLen) break;
+
+    const markerByte = view.getUint8(offset++);
+    const marker = 0xff00 | markerByte;
 
     // SOS (0xFFDA) or EOI (0xFFD9): stop scanning metadata
     if (marker === 0xffda || marker === 0xffd9) {
       break;
     }
 
-    // Standalone markers without length
-    if ((marker & 0xff00) !== 0xff00) {
-      break;
+    // Standalone markers without a length field (TEM 0xFF01, RST0..RST7 0xFFD0..0xFFD7, SOI 0xFFD8)
+    if (markerByte === 0x00 || markerByte === 0x01 || (markerByte >= 0xd0 && markerByte <= 0xd8)) {
+      continue;
     }
 
+    if (offset + 2 > maxLen) break;
     const segmentLen = view.getUint16(offset, false);
     if (segmentLen < 2 || offset + segmentLen > maxLen) {
       break;
