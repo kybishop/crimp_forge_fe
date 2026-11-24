@@ -270,8 +270,8 @@ function bindControls() {
   // Built-in synthetic demo photo
   dom.demoBtn.addEventListener('click', () => {
     trackEvent('demo_loaded');
-    const { canvas } = renderSampleDemoCanvas(1200, 960);
-    addDecodedCanvasAsShot(canvas, 28, true, true);
+    const { canvas, focalLength35mm } = renderSampleDemoCanvas();
+    addDecodedCanvasAsShot(canvas, focalLength35mm, true, true);
   });
 
   // Ruler distance input
