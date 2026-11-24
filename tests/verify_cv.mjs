@@ -1533,6 +1533,92 @@ function assertClose(actual, expected, tol, label) {
     );
   }
 
+  // Tilted 88%/90%-width tight cards & 78%-width upright card with right-hand thumb in one-sided outer margin
+  for (const tc of [
+    { label: '88%-width card tilted -5 deg with thumb on white paper', widthFrac: 0.88, tiltDeg: -5, hasThumb: true },
+    { label: '78%-width upright card with thumb on white paper', widthFrac: 0.78, tiltDeg: 0, hasThumb: true },
+    { label: '90%-width card tilted +10 deg on white paper', widthFrac: 0.90, tiltDeg: 10, hasThumb: false },
+  ]) {
+    const cwImg = 900;
+    const chImg = 960;
+    const tRgba = new Uint8ClampedArray(cwImg * chImg * 4);
+    const cardWpx = cwImg * tc.widthFrac;
+    const cardHpx = cardWpx / CARD.ASPECT_RATIO;
+    const rad = (tc.tiltDeg * Math.PI) / 180;
+    const cosA = Math.cos(rad);
+    const sinA = Math.sin(rad);
+    const cx = cwImg * 0.5;
+    const cy = 60 + cardHpx * 0.5;
+    const rotCorner = (dx, dy) => ({
+      x: cx + dx * cosA - dy * sinA,
+      y: cy + dx * sinA + dy * cosA,
+    });
+    const tCalib = buildCardCalibration(
+      [
+        rotCorner(-cardWpx * 0.5, -cardHpx * 0.5),
+        rotCorner(cardWpx * 0.5, -cardHpx * 0.5),
+        rotCorner(cardWpx * 0.5, cardHpx * 0.5),
+        rotCorner(-cardWpx * 0.5, cardHpx * 0.5),
+      ],
+      cwImg,
+      chImg,
+      26,
+    );
+    const startX0 = 7.0;
+    const specsT = [
+      { x0: startX0, w: trueWid.index, topY: midTopY - trueOff.index },
+      { x0: startX0 + trueWid.index, w: trueWid.middle, topY: midTopY - trueOff.middle },
+      { x0: startX0 + trueWid.index + trueWid.middle, w: trueWid.ring, topY: midTopY - trueOff.ring },
+      { x0: startX0 + trueWid.index + trueWid.middle + trueWid.ring, w: trueWid.pinky, topY: midTopY - trueOff.pinky },
+    ];
+    const lastT = specsT[3];
+    for (let y = 0; y < chImg; y++) {
+      for (let x = 0; x < cwImg; x++) {
+        const mm = projectPoint(tCalib.H, x, y);
+        let r = 242, g = 240, b = 236;
+        if (mm.x >= 0 && mm.x <= CARD.WIDTH_MM && mm.y >= 0 && mm.y <= CARD.HEIGHT_MM) {
+          r = 40; g = 55; b = 78;
+        }
+        let inHand = false;
+        let shade = 1.0;
+        for (let fi = 0; fi < 4; fi++) {
+          const f = specsT[fi];
+          if (mm.x >= f.x0 && mm.x <= f.x0 + f.w) {
+            const halfW = f.w * 0.5;
+            const nx = (mm.x - (f.x0 + halfW)) / halfW;
+            const archR = Math.min(halfW * 0.9, 8.0);
+            const archY = f.topY + archR - archR * Math.sqrt(Math.max(0, 1 - nx * nx));
+            if (mm.y >= archY && mm.y <= 185) {
+              inHand = true;
+              shade = 1.0 - 0.14 * nx * nx;
+              if (fi < 3 && mm.x > f.x0 + f.w - 1.4 && mm.y > f.topY + 4 && mm.y < f.topY + 32) shade *= 0.62;
+              if (fi > 0 && mm.x < f.x0 + 1.4 && mm.y > f.topY + 4 && mm.y < f.topY + 32) shade *= 0.62;
+            }
+          }
+        }
+        if (!inHand && mm.x >= startX0 - 2 && mm.x <= lastT.x0 + lastT.w + 2 && mm.y >= midTopY + 34 && mm.y <= 185) {
+          inHand = true;
+          shade = 0.96;
+        }
+        if (tc.hasThumb && !inHand && mm.x >= -24 && mm.x <= -6 && mm.y >= CARD.HEIGHT_MM + 24 && mm.y <= CARD.HEIGHT_MM + 48) {
+          inHand = true;
+          shade = 0.94;
+        }
+        if (inHand) {
+          r = 204 * shade; g = 152 * shade; b = 120 * shade;
+        }
+        const idx = (y * cwImg + x) * 4;
+        tRgba[idx] = r; tRgba[idx + 1] = g; tRgba[idx + 2] = b; tRgba[idx + 3] = 255;
+      }
+    }
+    const ft = detectFingers(tRgba, cwImg, chImg, tCalib, { handPreference: 'auto', fingerHeightMm: 0 });
+    assert(
+      ft.detected && ft.hand === 'right' && ft.labContrast > 18,
+      `${tc.label} detects cleanly without one-sided bg inversion (detected=${ft.detected}, contrast=${ft.labContrast?.toFixed(1)})`,
+    );
+    assertClose(ft.metrics.offsetsFromMiddleMm.pinky, trueOff.pinky, 1.8, `${tc.label} pinky offset`);
+  }
+
   // 12b. Ruler-mode evaluatePhotoQuality diagnostics
   const qRulerGood = evaluatePhotoQuality({
     calibration: calib,
