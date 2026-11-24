@@ -657,6 +657,8 @@ function clearAllShots() {
   dom.workspaceSection.hidden = true;
   dom.resultsSection.hidden = true;
   dom.shotTray.hidden = true;
+  dom.shotTrayList.innerHTML = '';
+  dom.shotTrayList.dataset.layoutKey = '';
   dom.captureSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
@@ -867,6 +869,8 @@ function updateStatusBanner(shot) {
 function renderShotTray({ restoreFocus = false } = {}) {
   if (!state.shots.length) {
     dom.shotTray.hidden = true;
+    dom.shotTrayList.innerHTML = '';
+    dom.shotTrayList.dataset.layoutKey = '';
     return;
   }
 
@@ -874,83 +878,130 @@ function renderShotTray({ restoreFocus = false } = {}) {
   const ms = state.combinedMetrics?.multiShot;
   const statusById = new Map((ms?.shotStatuses || []).map((st) => [st.id, st]));
 
-  const cardsHtml = state.shots
-    .map((shot, i) => {
-      const isActive = shot.id === state.activeShotId;
-      const st = statusById.get(shot.id);
-      const errMm = shot.qualityReport?.estimatedErrorMm ?? 1.2;
-      const errLabel = `±${errMm.toFixed(1)} mm`;
-
-      let badgeHtml = '';
-      let warnCls = '';
-      if (st?.unreliable) {
-        warnCls = 'shot-card--bad';
-        badgeHtml = `<span class="shot-card__badge shot-card__badge--bad">${state.shots.length > 1 ? 'Low conf. (excluded)' : 'Low confidence'}</span>`;
-      } else if (st?.isOutlier) {
-        warnCls = 'shot-card--warn';
-        badgeHtml = `<span class="shot-card__badge">Outlier (${formatVal(st.outlierDiffMm)})</span>`;
-      }
-
-      const handLabel = shot.hand === 'left' ? 'Left' : 'Right';
-
-      return `
-        <div class="shot-card ${isActive ? 'shot-card--active' : ''} ${warnCls}" role="listitem" data-shot-id="${shot.id}" tabindex="0"${isActive ? ' aria-current="true"' : ''}>
-          <img class="shot-card__thumb" src="${shot.thumbUrl}" alt="Shot ${i + 1}" />
-          <div class="shot-card__meta">
-            <span class="shot-card__title">Shot ${i + 1}</span>
-            <span class="shot-card__sub">${errLabel} · ${handLabel} · ${shot.mode === 'ruler' ? 'Ruler' : 'Card'}</span>
-            ${badgeHtml}
-          </div>
-          <button type="button" class="shot-card__remove" data-remove-shot="${shot.id}" aria-label="Remove Shot ${i + 1}" title="Remove photo">×</button>
-        </div>
-      `;
-    })
-    .join('');
-
-  const trayHadFocus = restoreFocus && dom.shotTrayList.contains(document.activeElement);
   const isDemoOnly = state.shots.length === 1 && state.shots[0].isDemo;
   const canAddMore = state.shots.length < MAX_SHOTS && !isDemoOnly;
   const addLabel =
     state.shots.length < RECOMMENDED_SHOTS
       ? `+ Add Photo (${state.shots.length}/${RECOMMENDED_SHOTS})`
       : '+ Add Another';
-  const addCardHtml = canAddMore
-    ? `<div role="listitem"><button type="button" class="shot-card shot-card--add" id="tray-add-btn">${addLabel}</button></div>`
-    : '';
+  const layoutKey = `${state.shots.map((s) => s.id).join(',')}|${canAddMore ? '1' : '0'}`;
 
-  dom.shotTrayList.innerHTML = cardsHtml + addCardHtml;
+  const shotViewModels = state.shots.map((shot, i) => {
+    const isActive = shot.id === state.activeShotId;
+    const st = statusById.get(shot.id);
+    const errMm = shot.qualityReport?.estimatedErrorMm ?? 1.2;
+    const errLabel = `±${errMm.toFixed(1)} mm`;
+    const handLabel = shot.hand === 'left' ? 'Left' : 'Right';
+    const subText = `${errLabel} · ${handLabel} · ${shot.mode === 'ruler' ? 'Ruler' : 'Card'}`;
 
-  // Bind click / keyboard handlers on shot cards & remove buttons
-  dom.shotTrayList.querySelectorAll('[data-shot-id]').forEach((el) => {
-    el.addEventListener('click', (e) => {
-      if (e.target.closest('[data-remove-shot]')) return;
-      selectShot(el.dataset.shotId, { restoreTrayFocus: true });
-    });
-    el.addEventListener('keydown', (e) => {
-      if (e.target.closest('[data-remove-shot]')) return;
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        selectShot(el.dataset.shotId, { restoreTrayFocus: true });
+    let warnCls = '';
+    let badgeText = '';
+    let badgeBad = false;
+    if (st?.unreliable) {
+      warnCls = 'shot-card--bad';
+      badgeText = state.shots.length > 1 ? 'Low conf. (excluded)' : 'Low confidence';
+      badgeBad = true;
+    } else if (st?.isOutlier) {
+      warnCls = 'shot-card--warn';
+      badgeText = `Outlier (${formatVal(st.outlierDiffMm)})`;
+    }
+
+    return { shot, index: i, isActive, subText, warnCls, badgeText, badgeBad };
+  });
+
+  if (dom.shotTrayList.dataset.layoutKey === layoutKey) {
+    // Reconcile existing card nodes in place so live drags or blur/change commits never detach clicked elements
+    for (const vm of shotViewModels) {
+      const cardEl = dom.shotTrayList.querySelector(`[data-shot-id="${vm.shot.id}"]`);
+      if (!cardEl) continue;
+      cardEl.classList.toggle('shot-card--active', vm.isActive);
+      cardEl.classList.toggle('shot-card--bad', vm.warnCls === 'shot-card--bad');
+      cardEl.classList.toggle('shot-card--warn', vm.warnCls === 'shot-card--warn');
+      if (vm.isActive) cardEl.setAttribute('aria-current', 'true');
+      else cardEl.removeAttribute('aria-current');
+
+      const subEl = cardEl.querySelector('.shot-card__sub');
+      if (subEl && subEl.textContent !== vm.subText) subEl.textContent = vm.subText;
+
+      const metaEl = cardEl.querySelector('.shot-card__meta');
+      let badgeEl = metaEl?.querySelector('.shot-card__badge');
+      if (vm.badgeText) {
+        if (!badgeEl && metaEl) {
+          badgeEl = document.createElement('span');
+          metaEl.appendChild(badgeEl);
+        }
+        if (badgeEl) {
+          badgeEl.className = vm.badgeBad ? 'shot-card__badge shot-card__badge--bad' : 'shot-card__badge';
+          if (badgeEl.textContent !== vm.badgeText) badgeEl.textContent = vm.badgeText;
+        }
+      } else if (badgeEl) {
+        badgeEl.remove();
       }
+    }
+    const trayAddBtn = document.getElementById('tray-add-btn');
+    if (trayAddBtn && trayAddBtn.textContent !== addLabel) {
+      trayAddBtn.textContent = addLabel;
+    }
+  } else {
+    const trayHadFocus = restoreFocus && dom.shotTrayList.contains(document.activeElement);
+    const cardsHtml = shotViewModels
+      .map((vm) => {
+        const badgeHtml = vm.badgeText
+          ? `<span class="shot-card__badge${vm.badgeBad ? ' shot-card__badge--bad' : ''}">${vm.badgeText}</span>`
+          : '';
+        return `
+          <div class="shot-card ${vm.isActive ? 'shot-card--active' : ''} ${vm.warnCls}" role="listitem" data-shot-id="${vm.shot.id}" tabindex="0"${vm.isActive ? ' aria-current="true"' : ''}>
+            <img class="shot-card__thumb" src="${vm.shot.thumbUrl}" alt="Shot ${vm.index + 1}" />
+            <div class="shot-card__meta">
+              <span class="shot-card__title">Shot ${vm.index + 1}</span>
+              <span class="shot-card__sub">${vm.subText}</span>
+              ${badgeHtml}
+            </div>
+            <button type="button" class="shot-card__remove" data-remove-shot="${vm.shot.id}" aria-label="Remove Shot ${vm.index + 1}" title="Remove photo">×</button>
+          </div>
+        `;
+      })
+      .join('');
+
+    const addCardHtml = canAddMore
+      ? `<div role="listitem"><button type="button" class="shot-card shot-card--add" id="tray-add-btn">${addLabel}</button></div>`
+      : '';
+
+    dom.shotTrayList.innerHTML = cardsHtml + addCardHtml;
+    dom.shotTrayList.dataset.layoutKey = layoutKey;
+
+    // Bind click / keyboard handlers on shot cards & remove buttons
+    dom.shotTrayList.querySelectorAll('[data-shot-id]').forEach((el) => {
+      el.addEventListener('click', (e) => {
+        if (e.target.closest('[data-remove-shot]')) return;
+        selectShot(el.dataset.shotId, { restoreTrayFocus: true });
+      });
+      el.addEventListener('keydown', (e) => {
+        if (e.target.closest('[data-remove-shot]')) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          selectShot(el.dataset.shotId, { restoreTrayFocus: true });
+        }
+      });
     });
-  });
 
-  dom.shotTrayList.querySelectorAll('[data-remove-shot]').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      removeShot(btn.dataset.removeShot, { restoreTrayFocus: true });
+    dom.shotTrayList.querySelectorAll('[data-remove-shot]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        removeShot(btn.dataset.removeShot, { restoreTrayFocus: true });
+      });
     });
-  });
 
-  const trayAddBtn = document.getElementById('tray-add-btn');
-  if (trayAddBtn) {
-    trayAddBtn.addEventListener('click', () => dom.fileInput.click());
-  }
+    const trayAddBtn = document.getElementById('tray-add-btn');
+    if (trayAddBtn) {
+      trayAddBtn.addEventListener('click', () => dom.fileInput.click());
+    }
 
-  if (trayHadFocus && state.activeShotId) {
-    dom.shotTrayList
-      .querySelector(`[data-shot-id="${state.activeShotId}"]`)
-      ?.focus({ preventScroll: true });
+    if (trayHadFocus && state.activeShotId) {
+      dom.shotTrayList
+        .querySelector(`[data-shot-id="${state.activeShotId}"]`)
+        ?.focus({ preventScroll: true });
+    }
   }
 
   // Nudge bar copy
