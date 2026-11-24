@@ -48,7 +48,7 @@ export function evaluatePhotoQuality({
       lockTip =
         aspectErr > 12
           ? 'Card looks heavily skewed or non-standard — verify all 4 corners match a standard ID-1 card.'
-          : 'Card appears small in frame — move slightly closer or use 2× zoom.';
+          : 'Card appears small in frame — move slightly closer (around ~40 cm) using your normal 1× camera.';
     } else {
       lockErrMm = 0.3;
       lockValue = `${pxPerMm.toFixed(1)} px/mm · Card locked`;
@@ -143,7 +143,7 @@ export function evaluatePhotoQuality({
   if (camMm < 240 && dz > 0) {
     parStatus = 'warn';
     parValue = `Close (~${camCm} cm)`;
-    parTip = 'Phone was fairly close to your hand — stepping back to ~45 cm (or using 2× zoom) cuts parallax error in half.';
+    parTip = 'Phone was fairly close to your hand — stepping back to ~40–50 cm with your normal 1× camera cuts parallax error in half.';
   } else if (camMm > 950) {
     parStatus = 'warn';
     parValue = `Far (~${camCm} cm)`;
