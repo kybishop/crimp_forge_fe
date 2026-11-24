@@ -249,18 +249,18 @@ function bindControls() {
     dom.fileInput.click();
   };
 
-  dom.uploadBtn.addEventListener('click', triggerFilePicker);
-  dom.addPhotoBtn.addEventListener('click', triggerFilePicker);
-  dom.addCameraBtn.addEventListener('click', () => {
+  dom.uploadBtn?.addEventListener('click', triggerFilePicker);
+  dom.addPhotoBtn?.addEventListener('click', triggerFilePicker);
+  dom.addCameraBtn?.addEventListener('click', () => {
     if (state.shots.length >= MAX_SHOTS && !(state.shots.length === 1 && state.shots[0].isDemo)) {
       showToast(`Maximum of ${MAX_SHOTS} photos reached — remove a shot to snap another.`);
       return;
     }
     cameraModal.open(state.modePreference === 'ruler' ? 'ruler' : 'card');
   });
-  dom.clearShotsBtn.addEventListener('click', clearAllShots);
+  dom.clearShotsBtn?.addEventListener('click', clearAllShots);
 
-  dom.fileInput.addEventListener('change', (e) => {
+  dom.fileInput?.addEventListener('change', (e) => {
     const files = Array.from(e.target.files || []);
     if (files.length) handleUploadedFiles(files);
     e.target.value = '';
