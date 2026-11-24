@@ -31,7 +31,8 @@ export function renderEdgePreviewSvg(container, metrics, hand = 'right', unit = 
     const val = unit === 'in' ? mm / 25.4 : mm;
     const dec = unit === 'in' ? 2 : 1;
     const suf = unit === 'in' ? '"' : 'mm';
-    if (Math.abs(val) < 0.05) return `0.${'0'.repeat(dec)}${suf}`;
+    const eps = unit === 'in' ? 0.005 : 0.05;
+    if (Math.abs(val) < eps) return `0.${'0'.repeat(dec)}${suf}`;
     return `${signed && val > 0 ? '+' : ''}${val.toFixed(dec)}${suf}`;
   };
 

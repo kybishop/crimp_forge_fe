@@ -12,7 +12,8 @@ export function formatVal(mm, unit = 'mm', signed = false) {
   const val = unit === 'in' ? mm / 25.4 : mm;
   const dec = unit === 'in' ? 2 : 1;
   const suffix = unit === 'in' ? ' in' : ' mm';
-  if (Math.abs(val) < 0.05) return `0.${'0'.repeat(dec)}${suffix}`;
+  const eps = unit === 'in' ? 0.005 : 0.05;
+  if (Math.abs(val) < eps) return `0.${'0'.repeat(dec)}${suffix}`;
   return `${signed && val > 0 ? '+' : ''}${val.toFixed(dec)}${suffix}`;
 }
 
@@ -47,9 +48,11 @@ export function formatSpecText(metrics, hand = 'right', unit = 'mm') {
   ];
 
   if (ms && ms.shotCount > 1) {
-    lines.push(
-      `Multi-Shot Consensus: ${ms.usedCount}/${ms.shotCount} photos · Measured repeatability ±${ms.repeatabilityMm.toFixed(1)} mm`,
-    );
+    const repStr =
+      ms.usedCount > 1 && Number.isFinite(ms.repeatabilityMm)
+        ? ` · Measured repeatability ±${formatVal(ms.repeatabilityMm, unit)}`
+        : '';
+    lines.push(`Multi-Shot Consensus: ${ms.usedCount}/${ms.shotCount} photos${repStr}`);
   }
 
   return lines.join('\n');
@@ -101,11 +104,17 @@ export function formatSpecJson(metrics, hand = 'right') {
 export function formatOpenScad(metrics, hand = 'right') {
   const order = hand === 'left' ? ['pinky', 'ring', 'middle', 'index'] : ['index', 'middle', 'ring', 'pinky'];
   const widths = order.map((id) => Number(metrics.widthsMm[id].toFixed(1)));
-  const drops = order.map((id) => Number(Math.max(0, -metrics.offsetsFromMiddleMm[id]).toFixed(1)));
+  const maxOff = Math.max(...order.map((id) => metrics.offsetsFromMiddleMm[id]));
+  const baseOff =
+    metrics.offsetsFromLongestMm ||
+    Object.fromEntries(order.map((id) => [id, metrics.offsetsFromMiddleMm[id] - maxOff]));
+  const drops = order.map((id) => Number(Math.max(0, -baseOff[id]).toFixed(1)));
   const ms = metrics.multiShot;
   const multiNote =
     ms && ms.shotCount > 1
-      ? `\n// Multi-shot consensus: ${ms.usedCount}/${ms.shotCount} photos (±${ms.repeatabilityMm.toFixed(1)} mm repeatability)`
+      ? ms.usedCount > 1 && Number.isFinite(ms.repeatabilityMm)
+        ? `\n// Multi-shot consensus: ${ms.usedCount}/${ms.shotCount} photos (±${ms.repeatabilityMm.toFixed(1)} mm repeatability)`
+        : `\n// Multi-shot consensus: ${ms.usedCount}/${ms.shotCount} photos`
       : '';
 
   return `// ${SITE_CONFIG.APP_NAME} - Custom Ergonomic Climbing Edge (${hand} hand)${multiNote}
@@ -194,7 +203,9 @@ export function downloadSpecCardPng(metrics, hand = 'right', unit = 'mm') {
   const ms = metrics.multiShot;
   const subTag =
     ms && ms.shotCount > 1
-      ? `${ms.usedCount}-PHOTO AVERAGE (±${ms.repeatabilityMm.toFixed(1)} MM)`
+      ? ms.usedCount > 1 && Number.isFinite(ms.repeatabilityMm)
+        ? `${ms.usedCount}-PHOTO AVERAGE (±${formatVal(ms.repeatabilityMm, unit).toUpperCase()})`
+        : `${ms.usedCount}/${ms.shotCount} PHOTOS USED`
       : '100% ON-DEVICE CALIBRATION';
   ctx.fillText(`${hand === 'left' ? 'LEFT' : 'RIGHT'} HAND SPEC SHEET · ${subTag}`, 48, 98);
 
@@ -271,10 +282,18 @@ export function downloadSpecCardPng(metrics, hand = 'right', unit = 'mm') {
   ctx.stroke();
   ctx.restore();
 
+  const maxOff = Math.max(...order.map((id) => metrics.offsetsFromMiddleMm[id]));
+  const baseOff =
+    metrics.offsetsFromLongestMm ||
+    Object.fromEntries(order.map((id) => [id, metrics.offsetsFromMiddleMm[id] - maxOff]));
+  const maxDropMm = Math.max(1, ...order.map((id) => Math.max(0, -baseOff[id])));
+  const maxDropPx = Math.max(20, botY - baseLineY - 26);
+  const dropScale = Math.min(3.5, pxPerMm * 0.65, maxDropPx / maxDropMm);
+
   order.forEach((id) => {
     const meta = FINGER_META[id];
     const bw = Math.max(10, metrics.widthsMm[id]) * pxPerMm;
-    const drop = Math.max(0, -metrics.offsetsFromMiddleMm[id]) * Math.min(3.5, pxPerMm * 0.65);
+    const drop = Math.max(0, -baseOff[id]) * dropScale;
     const ty = baseLineY + drop;
 
     ctx.fillStyle = `${meta.color}26`;

@@ -1,6 +1,5 @@
 import { CARD, FINGER_META } from '../config.js';
 import { projectPoint, warpRegionToMetric } from '../cv/homography.js';
-import { METRIC_ROI } from '../cv/fingerDetector.js';
 
 /**
  * High-DPI interactive canvas editor with:
@@ -33,17 +32,36 @@ export class CanvasEditor {
     this.silhouetteImg = [];
 
     this.rectifiedCache = null;
-    this.rectifiedCanvas = null;
 
     this.displayScale = 1;
     this.offsetX = 0;
     this.offsetY = 0;
 
     this.dragTarget = null;
+    this.activePointerId = null;
     this.pointerCanvasPos = null;
-    this.hoverTarget = null;
 
     this._bindEvents();
+  }
+
+  clear() {
+    this.sourceCanvas = null;
+    this.sourceRgba = null;
+    this.sourceW = 0;
+    this.sourceH = 0;
+    this.calibration = null;
+    this.fingers = null;
+    this.metrics = null;
+    this.silhouetteImg = [];
+    this.rectifiedCache = null;
+    this.rectifiedMeta = null;
+    this.dragTarget = null;
+    this.activePointerId = null;
+    this.pointerCanvasPos = null;
+    if (this.ctx) {
+      this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+      this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    }
   }
 
   setImage(sourceCanvas, sourceRgba) {
@@ -56,7 +74,7 @@ export class CanvasEditor {
   }
 
   setState({ calibration, fingers, metrics, silhouetteImg, viewMode, unit }) {
-    const calibChanged = calibration !== this.calibration;
+    const calibChanged = calibration !== undefined && calibration !== this.calibration;
     if (calibration !== undefined) this.calibration = calibration;
     if (fingers !== undefined) this.fingers = fingers;
     if (metrics !== undefined) this.metrics = metrics;
@@ -97,6 +115,7 @@ export class CanvasEditor {
     this.canvas.addEventListener('pointerdown', (e) => this._onPointerDown(e));
     window.addEventListener('pointermove', (e) => this._onPointerMove(e));
     window.addEventListener('pointerup', (e) => this._onPointerUp(e));
+    window.addEventListener('pointercancel', (e) => this._onPointerUp(e));
     window.addEventListener('resize', () => this.resizeAndRender());
   }
 
@@ -271,14 +290,19 @@ export class CanvasEditor {
   }
 
   _onPointerDown(e) {
-    if (!this.sourceCanvas) return;
+    if (!this.sourceCanvas || this.dragTarget) return;
     const pos = this._eventToCssPos(e);
     const hit = this._hitTest(pos, e.pointerType === 'touch' ? 14 : 6);
     if (!hit) return;
 
     e.preventDefault();
-    this.canvas.setPointerCapture(e.pointerId);
+    try {
+      this.canvas.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore synthetic/non-capturable pointer events
+    }
     this.dragTarget = hit;
+    this.activePointerId = e.pointerId;
     this.pointerCanvasPos = pos;
     this.canvas.style.cursor = 'grabbing';
     this.render();
@@ -290,10 +314,11 @@ export class CanvasEditor {
 
     if (!this.dragTarget) {
       const hit = this._hitTest(pos, 4);
-      this.hoverTarget = hit;
       this.canvas.style.cursor = hit ? 'grab' : 'default';
       return;
     }
+
+    if (this.activePointerId !== null && e.pointerId !== this.activePointerId) return;
 
     e.preventDefault();
     this.pointerCanvasPos = pos;
@@ -311,15 +336,23 @@ export class CanvasEditor {
     imgPt.y = Math.max(0, Math.min(this.sourceH - 1, imgPt.y));
 
     if (this.dragTarget.type === 'card-corner') {
+      const prevCalib = this.calibration;
       const next = this.calibration.cornersPx.map((p, i) =>
         i === this.dragTarget.index ? imgPt : { ...p },
       );
       this.callbacks.onCardCornersChange?.(next, false);
+      if (this.calibration && this.calibration !== prevCalib && this.calibration.cornersPx?.length) {
+        this.dragTarget.index = this._nearestPointIndex(this.calibration.cornersPx, imgPt);
+      }
     } else if (this.dragTarget.type === 'ruler-pt') {
+      const prevCalib = this.calibration;
       const next = this.calibration.rulerPtsPx.map((p, i) =>
         i === this.dragTarget.index ? imgPt : { ...p },
       );
       this.callbacks.onRulerPtsChange?.(next, false);
+      if (this.calibration && this.calibration !== prevCalib && this.calibration.rulerPtsPx?.length) {
+        this.dragTarget.index = this._nearestPointIndex(this.calibration.rulerPtsPx, imgPt);
+      }
     } else if (this.dragTarget.type === 'finger-peak') {
       const id = this.dragTarget.fingerId;
       const f = this.fingers[id];
@@ -351,16 +384,44 @@ export class CanvasEditor {
     this.render();
   }
 
+  _nearestPointIndex(points, target) {
+    let bestIdx = 0;
+    let bestD2 = Infinity;
+    for (let i = 0; i < points.length; i++) {
+      const dx = points[i].x - target.x;
+      const dy = points[i].y - target.y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < bestD2) {
+        bestD2 = d2;
+        bestIdx = i;
+      }
+    }
+    return bestIdx;
+  }
+
   _onPointerUp(e) {
     if (!this.dragTarget) return;
+    if (this.activePointerId !== null && e.pointerId !== this.activePointerId) return;
+    const pointerId = this.activePointerId;
     const finished = this.dragTarget;
     this.dragTarget = null;
+    this.activePointerId = null;
     this.pointerCanvasPos = null;
     this.canvas.style.cursor = 'default';
 
-    if (finished.type === 'card-corner') {
+    if (pointerId !== null) {
+      try {
+        if (this.canvas.hasPointerCapture?.(pointerId)) {
+          this.canvas.releasePointerCapture(pointerId);
+        }
+      } catch {
+        // Ignore if capture was already released
+      }
+    }
+
+    if (finished.type === 'card-corner' && this.calibration?.cornersPx) {
       this.callbacks.onCardCornersChange?.(this.calibration.cornersPx, true);
-    } else if (finished.type === 'ruler-pt') {
+    } else if (finished.type === 'ruler-pt' && this.calibration?.rulerPtsPx) {
       this.callbacks.onRulerPtsChange?.(this.calibration.rulerPtsPx, true);
     }
 
@@ -616,13 +677,14 @@ export class CanvasEditor {
   _ensureRectifiedCanvas() {
     if (this.rectifiedCache) return this.rectifiedCache;
 
-    const pxPerMm = 5;
     const minX = -22;
     const maxX = Math.max(108, (this.calibration.refWidthMm || CARD.WIDTH_MM) + 22);
     const minY = this.calibration.mode === 'card' ? -10 : CARD.HEIGHT_MM - 26;
     const maxY = 148;
-    const outW = Math.round((maxX - minX) * pxPerMm);
-    const outH = Math.round((maxY - minY) * pxPerMm);
+    const spanX = Math.max(1, maxX - minX);
+    const pxPerMm = Math.min(5, 1600 / spanX);
+    const outW = Math.min(1600, Math.max(1, Math.round(spanX * pxPerMm)));
+    const outH = Math.max(1, Math.round((maxY - minY) * pxPerMm));
 
     const warped = warpRegionToMetric(
       this.sourceRgba,
@@ -797,33 +859,13 @@ export class CanvasEditor {
     if (this.viewMode === 'original') {
       const imgPt = this._cssToImg(pos);
       const srcRad = radius / (this.displayScale * zoom);
-      ctx.drawImage(
-        this.sourceCanvas,
-        imgPt.x - srcRad,
-        imgPt.y - srcRad,
-        srcRad * 2,
-        srcRad * 2,
-        lx - radius,
-        ly - radius,
-        radius * 2,
-        radius * 2,
-      );
+      this._drawClampedLoupeImage(ctx, this.sourceCanvas, imgPt.x, imgPt.y, srcRad, lx, ly, radius);
     } else if (this.rectifiedCache && this.rectifiedMeta) {
       const mmPt = this.rectifiedMeta.cssToMm(pos.x, pos.y);
       const u = (mmPt.x - this.rectifiedCache.minX) * this.rectifiedCache.pxPerMm;
       const v = (mmPt.y - this.rectifiedCache.minY) * this.rectifiedCache.pxPerMm;
       const srcRad = radius / (this.rectifiedMeta.scale * zoom);
-      ctx.drawImage(
-        this.rectifiedCache.canvas,
-        u - srcRad,
-        v - srcRad,
-        srcRad * 2,
-        srcRad * 2,
-        lx - radius,
-        ly - radius,
-        radius * 2,
-        radius * 2,
-      );
+      this._drawClampedLoupeImage(ctx, this.rectifiedCache.canvas, u, v, srcRad, lx, ly, radius);
     }
 
     // Precision crosshair inside loupe
@@ -850,6 +892,25 @@ export class CanvasEditor {
     ctx.lineWidth = 2.5;
     ctx.stroke();
     ctx.restore();
+  }
+
+  _drawClampedLoupeImage(ctx, srcCanvas, cx, cy, srcRad, lx, ly, radius) {
+    if (!srcCanvas || srcRad <= 0) return;
+    const reqX0 = cx - srcRad;
+    const reqY0 = cy - srcRad;
+    const reqSpan = srcRad * 2;
+    const sx0 = Math.max(0, reqX0);
+    const sy0 = Math.max(0, reqY0);
+    const sx1 = Math.min(srcCanvas.width, reqX0 + reqSpan);
+    const sy1 = Math.min(srcCanvas.height, reqY0 + reqSpan);
+    const sw = sx1 - sx0;
+    const sh = sy1 - sy0;
+    if (sw <= 0 || sh <= 0) return;
+
+    const dstScale = (radius * 2) / reqSpan;
+    const dx = lx - radius + (sx0 - reqX0) * dstScale;
+    const dy = ly - radius + (sy0 - reqY0) * dstScale;
+    ctx.drawImage(srcCanvas, sx0, sy0, sw, sh, dx, dy, sw * dstScale, sh * dstScale);
   }
 
   _drawHandle(ctx, x, y, r, color, label, active) {
@@ -919,7 +980,8 @@ export class CanvasEditor {
     const val = this.unit === 'in' ? valMm / 25.4 : valMm;
     const dec = this.unit === 'in' ? 2 : 1;
     const unitStr = this.unit === 'in' ? '"' : compact ? '' : ' mm';
-    if (Math.abs(val) < 0.05) return `0.${'0'.repeat(dec)}${unitStr}`;
+    const eps = this.unit === 'in' ? 0.005 : 0.05;
+    if (Math.abs(val) < eps) return `0.${'0'.repeat(dec)}${unitStr}`;
     const prefix = signed && val > 0 ? '+' : '';
     return `${prefix}${val.toFixed(dec)}${unitStr}`;
   }

@@ -16,6 +16,7 @@ export class CameraModal {
     this.orientationHandler = null;
     this.qualityTimer = null;
     this.currentTiltDeg = null;
+    this._sessionId = 0;
 
     // Tiny reusable offscreen canvas for <6 ms live frame evaluation
     this.probeCanvas = document.createElement('canvas');
@@ -31,22 +32,26 @@ export class CameraModal {
   }
 
   async open() {
+    this.close();
+    const sessionId = ++this._sessionId;
     this.currentTiltDeg = null;
     this.el.modal.hidden = false;
+    this.el.levelPill.hidden = true;
     this.el.statusText.textContent = 'Starting camera…';
     this.el.snapBtn.classList.remove('btn--ready');
     if (this.el.hudBadges) this.el.hudBadges.innerHTML = '';
 
     // Request iOS motion permission if available (must happen in user gesture)
-    this._startLevelSensor();
+    this._startLevelSensor(sessionId);
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       this.el.statusText.textContent = 'Live camera unavailable in this browser. Use Upload Photos instead.';
       return;
     }
 
+    let stream = null;
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia({
+      stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
         video: {
           facingMode: { ideal: 'environment' },
@@ -54,16 +59,38 @@ export class CameraModal {
           height: { ideal: 1080 },
         },
       });
-      this.el.video.srcObject = this.stream;
+      if (sessionId !== this._sessionId) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      this.stream = stream;
+      this.el.video.srcObject = stream;
       await this.el.video.play();
+      if (sessionId !== this._sessionId) {
+        stream.getTracks().forEach((t) => t.stop());
+        if (this.stream === stream) {
+          this.stream = null;
+          this.el.video.srcObject = null;
+        }
+        return;
+      }
       this.el.statusText.textContent = 'Hold phone ~1.5 ft directly overhead. Frame card or ruler inside cyan box.';
       this._startLiveQualityLoop();
     } catch (err) {
+      if (stream) {
+        stream.getTracks().forEach((t) => t.stop());
+        if (this.stream === stream) {
+          this.stream = null;
+          this.el.video.srcObject = null;
+        }
+      }
+      if (sessionId !== this._sessionId) return;
       this.el.statusText.textContent = `Camera permission denied or unavailable (${err.name}). Use Upload Photos instead.`;
     }
   }
 
   close() {
+    this._sessionId += 1;
     this._stopLiveQualityLoop();
     if (this.stream) {
       this.stream.getTracks().forEach((t) => t.stop());
@@ -74,6 +101,7 @@ export class CameraModal {
       window.removeEventListener('deviceorientation', this.orientationHandler);
       this.orientationHandler = null;
     }
+    this.el.levelPill.hidden = true;
     this.el.snapBtn.classList.remove('btn--ready');
     this.el.modal.hidden = true;
   }
@@ -82,10 +110,12 @@ export class CameraModal {
     const video = this.el.video;
     if (!video || !video.videoWidth || !video.videoHeight) return;
 
+    const maxDim = 1800;
+    const scale = Math.min(1, maxDim / Math.max(video.videoWidth, video.videoHeight));
     const canvas = document.createElement('canvas');
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    const ctx = canvas.getContext('2d');
+    canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+    canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
     this.close();
@@ -133,7 +163,7 @@ export class CameraModal {
     }
   }
 
-  async _startLevelSensor() {
+  async _startLevelSensor(sessionId) {
     if (typeof DeviceOrientationEvent === 'undefined') {
       this.el.levelPill.hidden = true;
       return;
@@ -142,6 +172,7 @@ export class CameraModal {
     try {
       if (typeof DeviceOrientationEvent.requestPermission === 'function') {
         const perm = await DeviceOrientationEvent.requestPermission();
+        if (sessionId !== this._sessionId) return;
         if (perm !== 'granted') {
           this.el.levelPill.hidden = true;
           return;
@@ -152,16 +183,17 @@ export class CameraModal {
       return;
     }
 
-    this.el.levelPill.hidden = false;
+    if (sessionId !== this._sessionId) return;
     this.orientationHandler = (ev) => {
       if (ev.beta === null || ev.gamma === null) return;
+      if (this.el.levelPill.hidden) this.el.levelPill.hidden = false;
       const beta = Math.min(Math.abs(ev.beta), Math.abs(180 - Math.abs(ev.beta)));
       const gamma = Math.abs(ev.gamma);
       const tilt = Math.hypot(beta, gamma);
       this.currentTiltDeg = tilt;
 
-      const dx = Math.max(-16, Math.min(16, (ev.gamma / 25) * 16));
-      const dy = Math.max(-16, Math.min(16, (ev.beta / 25) * 16));
+      const dx = Math.max(-4.5, Math.min(4.5, (ev.gamma / 25) * 4.5));
+      const dy = Math.max(-4.5, Math.min(4.5, (ev.beta / 25) * 4.5));
       this.el.levelDot.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
 
       const level = tilt <= 4.5;
