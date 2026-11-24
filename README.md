@@ -3,7 +3,7 @@
 **100% client-side, zero-dependency static web app** that automatically measures climbing finger offsets, pad widths, and spacing from a single overhead photo calibrated against any standard ISO/IEC 7810 ID-1 card (`85.60 × 53.98 mm`) or a 2-point ruler.
 
 - **Zero uploads & zero server storage:** All computer vision, homography math, parallax correction, and PNG/OpenSCAD exports run locally in the browser using modern ES modules & TypedArrays.
-- **Tiny footprint:** No OpenCV.js, no ML weight blobs, no build step required — ideal for low-cost static hosting (Cloudflare Pages, Netlify, GitHub Pages, S3).
+- **Tiny footprint:** No OpenCV.js, no ML weight blobs, no build step required, ideal for low-cost static hosting (Cloudflare Pages, Netlify, GitHub Pages, S3).
 - **Target tolerance:** `±1–2 mm` with perspective un-warping, pinhole Z-height parallax compensation, and a 3× touch magnifier loupe for instant fine-tuning.
 
 ---
@@ -34,7 +34,11 @@ Then open [http://localhost:8080](http://localhost:8080) and click **Try Sample 
 │   │   ├── exif.js             # Pure-JS JPEG EXIF focal length & orientation parser
 │   │   ├── homography.js       # Normalized DLT 3×3 homography, bilinear warp, parallax math
 │   │   ├── cardDetector.js     # Color Sobel, line-pair + blob quad finder, sub-pixel IRLS fit
+│   │   ├── rulerDetector.js    # Bottom-edge IRLS + FFT/autocorrelation metric tick detector
+│   │   ├── autoDetector.js     # Automatic card vs. metric ruler calibration selector
 │   │   ├── fingerDetector.js   # Metric ROI rectification, CIE Lab bg model, DP 3-valley finder
+│   │   ├── qualityScore.js     # Single-shot & live camera accuracy/reliability diagnostics
+│   │   ├── multiShot.js        # Robust multi-photo Huber consensus & outlier/hand filtering
 │   │   └── sampleGenerator.js  # Synthetic demo generator with known ground-truth dimensions
 │   └── ui/
 │       ├── canvasEditor.js     # Draggable handles, rectified grid view, 3× magnifier loupe

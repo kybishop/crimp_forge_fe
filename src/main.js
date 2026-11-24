@@ -33,6 +33,7 @@ const state = {
   shots: [],
   activeShotId: null,
   nextShotSeq: 1,
+  lastQualityAutoOpenKey: null,
 
   combinedMetrics: null,
 };
@@ -227,15 +228,17 @@ function bindControls() {
     dom.fileInput.click();
   };
 
-  dom.uploadBtn?.addEventListener('click', triggerFilePicker);
-  dom.addPhotoBtn?.addEventListener('click', triggerFilePicker);
-  dom.addCameraBtn?.addEventListener('click', () => {
+  const openCameraIfAllowed = () => {
     if (state.shots.length >= MAX_SHOTS && !(state.shots.length === 1 && state.shots[0].isDemo)) {
       showToast(`Maximum of ${MAX_SHOTS} photos reached. Remove a shot to snap another.`);
       return;
     }
     cameraModal.open();
-  });
+  };
+
+  dom.uploadBtn?.addEventListener('click', triggerFilePicker);
+  dom.addPhotoBtn?.addEventListener('click', triggerFilePicker);
+  dom.addCameraBtn?.addEventListener('click', openCameraIfAllowed);
   dom.clearShotsBtn?.addEventListener('click', clearAllShots);
 
   dom.fileInput?.addEventListener('change', (e) => {
@@ -264,7 +267,7 @@ function bindControls() {
   });
 
   // Guided camera
-  dom.cameraBtn.addEventListener('click', () => cameraModal.open());
+  dom.cameraBtn.addEventListener('click', openCameraIfAllowed);
 
   // Built-in synthetic demo photo
   dom.demoBtn.addEventListener('click', () => {
@@ -279,9 +282,9 @@ function bindControls() {
     if (!shot) return;
     const val = parseFloat(dom.rulerDistInput.value);
     if (!Number.isFinite(val) || val <= 0) return;
-    shot.rulerDistMm = state.unit === 'in' ? val * 25.4 : val;
+    shot.rulerDistMm = Math.max(10, Math.min(500, state.unit === 'in' ? val * 25.4 : val));
     if (shot.calibration?.mode === 'ruler') {
-      shot.calibration = buildRulerCalibration(
+      const calib = buildRulerCalibration(
         shot.calibration.rulerPtsPx[0],
         shot.calibration.rulerPtsPx[1],
         shot.rulerDistMm,
@@ -289,6 +292,8 @@ function bindControls() {
         shot.sourceH,
         shot.focalLength35mm,
       );
+      if (!calib) return;
+      shot.calibration = calib;
       recomputeShotMetrics(shot);
       recomputeCombinedAndRender();
     }
@@ -336,6 +341,9 @@ function bindControls() {
     const setPoseHintOpen = (open) => {
       dom.poseHint.classList.toggle('pose-hint--open', open);
       dom.poseHintBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (!open && document.activeElement === dom.poseHintBtn) {
+        dom.poseHintBtn.blur();
+      }
     };
     dom.poseHintBtn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -352,31 +360,47 @@ function bindControls() {
   // Export actions (always export the combined multi-shot spec sheet)
   dom.copyTextBtn.addEventListener('click', async () => {
     if (!state.combinedMetrics) return;
-    const hand = state.combinedMetrics.multiShot?.hand || getActiveShot()?.hand || 'right';
-    await copyToClipboard(formatSpecText(state.combinedMetrics, hand, state.unit));
-    showToast('Copied spec sheet to clipboard!');
-    trackEvent('export_copy_text', { shots: state.shots.length });
+    try {
+      const hand = state.combinedMetrics.multiShot?.hand || getActiveShot()?.hand || 'right';
+      await copyToClipboard(formatSpecText(state.combinedMetrics, hand, state.unit));
+      showToast('Copied spec sheet to clipboard!');
+      trackEvent('export_copy_text', { shots: state.shots.length });
+    } catch {
+      showToast('Could not copy to clipboard. Check browser clipboard permissions.');
+    }
   });
   dom.copyJsonBtn.addEventListener('click', async () => {
     if (!state.combinedMetrics) return;
-    const hand = state.combinedMetrics.multiShot?.hand || getActiveShot()?.hand || 'right';
-    await copyToClipboard(formatSpecJson(state.combinedMetrics, hand));
-    showToast('Copied JSON specs to clipboard!');
-    trackEvent('export_copy_json', { shots: state.shots.length });
+    try {
+      const hand = state.combinedMetrics.multiShot?.hand || getActiveShot()?.hand || 'right';
+      await copyToClipboard(formatSpecJson(state.combinedMetrics, hand));
+      showToast('Copied JSON specs to clipboard!');
+      trackEvent('export_copy_json', { shots: state.shots.length });
+    } catch {
+      showToast('Could not copy to clipboard. Check browser clipboard permissions.');
+    }
   });
   dom.downloadPngBtn.addEventListener('click', () => {
     if (!state.combinedMetrics) return;
-    const hand = state.combinedMetrics.multiShot?.hand || getActiveShot()?.hand || 'right';
-    downloadSpecCardPng(state.combinedMetrics, hand, state.unit);
-    showToast('Downloaded PNG spec card!');
-    trackEvent('export_png', { shots: state.shots.length });
+    try {
+      const hand = state.combinedMetrics.multiShot?.hand || getActiveShot()?.hand || 'right';
+      downloadSpecCardPng(state.combinedMetrics, hand, state.unit);
+      showToast('Downloaded PNG spec card!');
+      trackEvent('export_png', { shots: state.shots.length });
+    } catch {
+      showToast('Could not generate PNG spec card.');
+    }
   });
   dom.downloadScadBtn.addEventListener('click', () => {
     if (!state.combinedMetrics) return;
-    const hand = state.combinedMetrics.multiShot?.hand || getActiveShot()?.hand || 'right';
-    downloadTextFile(`measuremycrimp-${hand}-edge.scad`, formatOpenScad(state.combinedMetrics, hand));
-    showToast('Downloaded OpenSCAD 3D-print file!');
-    trackEvent('export_scad', { shots: state.shots.length });
+    try {
+      const hand = state.combinedMetrics.multiShot?.hand || getActiveShot()?.hand || 'right';
+      downloadTextFile(`measuremycrimp-${hand}-edge.scad`, formatOpenScad(state.combinedMetrics, hand));
+      showToast('Downloaded OpenSCAD 3D-print file!');
+      trackEvent('export_scad', { shots: state.shots.length });
+    } catch {
+      showToast('Could not generate OpenSCAD file.');
+    }
   });
 }
 
@@ -392,8 +416,12 @@ function syncToggleUI() {
 
   dom.rulerControls.hidden = activeMode !== 'ruler';
   dom.rulerUnitLabel.textContent = state.unit === 'in' ? 'inches' : 'mm';
+  dom.rulerDistInput.min = state.unit === 'in' ? '0.4' : '10';
+  dom.rulerDistInput.max = state.unit === 'in' ? '20' : '500';
   dom.rulerDistInput.value =
-    state.unit === 'in' ? (activeRulerDist / 25.4).toFixed(2) : Math.round(activeRulerDist).toString();
+    state.unit === 'in'
+      ? (activeRulerDist / 25.4).toFixed(2)
+      : Number(activeRulerDist.toFixed(1)).toString();
 
   if (shot) {
     dom.baselineSlider.value = String(shot.baselineAngleDeg);
@@ -405,13 +433,11 @@ function syncToggleUI() {
 }
 
 async function handleUploadedFiles(files) {
-  const wasEmpty = state.shots.length === 0 || (state.shots.length === 1 && state.shots[0].isDemo);
-  if (state.shots.length === 1 && state.shots[0].isDemo) {
-    state.shots = [];
-    state.activeShotId = null;
-  }
+  const isDemoOnly = state.shots.length === 1 && state.shots[0].isDemo;
+  const wasEmpty = state.shots.length === 0 || isDemoOnly;
+  const effectiveCount = isDemoOnly ? 0 : state.shots.length;
 
-  const remaining = Math.max(0, MAX_SHOTS - state.shots.length);
+  const remaining = Math.max(0, MAX_SHOTS - effectiveCount);
   if (remaining === 0) {
     showToast(`Maximum of ${MAX_SHOTS} photos reached. Remove a shot to add more.`);
     return;
@@ -431,14 +457,22 @@ async function handleUploadedFiles(files) {
       const focal35 = exif.focalLengthIn35mm || null;
 
       const blobUrl = URL.createObjectURL(file);
-      const img = await loadImageElement(blobUrl);
-      URL.revokeObjectURL(blobUrl);
+      let img;
+      try {
+        img = await loadImageElement(blobUrl);
+      } finally {
+        URL.revokeObjectURL(blobUrl);
+      }
+
+      if (!img.naturalWidth || !img.naturalHeight) {
+        throw new Error('Invalid image dimensions');
+      }
 
       // Cap working canvas at 1800 px max dimension for crisp accuracy + instant mobile speed
       const maxDim = 1800;
       const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
-      const w = Math.round(img.naturalWidth * scale);
-      const h = Math.round(img.naturalHeight * scale);
+      const w = Math.max(1, Math.round(img.naturalWidth * scale));
+      const h = Math.max(1, Math.round(img.naturalHeight * scale));
 
       const canvas = document.createElement('canvas');
       canvas.width = w;
@@ -586,7 +620,9 @@ function removeShot(shotId) {
 function clearAllShots() {
   state.shots = [];
   state.activeShotId = null;
+  state.lastQualityAutoOpenKey = null;
   state.combinedMetrics = null;
+  editor.clear();
   dom.workspaceSection.hidden = true;
   dom.resultsSection.hidden = true;
   dom.shotTray.hidden = true;
@@ -671,7 +707,8 @@ function computeShotQuality(shot) {
     cardInfo: shot.cardInfo,
     rulerInfo: shot.rulerInfo,
     fingerInfo: shot.fingerInfo,
-    manuallyAdjusted: shot.calibrationManuallyEdited || shot.fingersManuallyEdited,
+    calibrationManuallyEdited: shot.calibrationManuallyEdited,
+    fingersManuallyEdited: shot.fingersManuallyEdited,
     hasExifFocal: Boolean(shot.focalLength35mm),
     baselineAngleDeg: shot.baselineAngleDeg,
   });
@@ -682,7 +719,6 @@ function syncActiveShotToUI() {
   if (!shot) return;
 
   syncToggleUI();
-  updateStatusBanner(shot);
   editor.setImage(shot.sourceCanvas, shot.sourceRgba);
   editor.setState({
     calibration: shot.calibration,
@@ -701,6 +737,7 @@ function recomputeCombinedAndRender() {
   if (!shot) return;
 
   state.combinedMetrics = combineShotMetrics(state.shots, shot.hand);
+  updateStatusBanner(shot);
 
   editor.setState({
     calibration: shot.calibration,
@@ -795,7 +832,7 @@ function renderShotTray() {
         badgeHtml = `<span class="shot-card__badge">${shot.hand === 'left' ? 'Left' : 'Right'} hand?</span>`;
       } else if (st?.isOutlier) {
         warnCls = 'shot-card--warn';
-        badgeHtml = `<span class="shot-card__badge">Outlier (+${st.outlierDiffMm.toFixed(1)} mm)</span>`;
+        badgeHtml = `<span class="shot-card__badge">Outlier (${formatVal(st.outlierDiffMm, state.unit)})</span>`;
       }
 
       return `
@@ -874,7 +911,10 @@ function renderShotTray() {
     nudgeMsg =
       '2-photo average active. Lift & re-set your hand for 1 more shot (3 total) so we can verify repeatability and catch any outlier.';
   } else {
-    const rep = ms?.repeatabilityMm != null ? `±${ms.repeatabilityMm.toFixed(1)} mm measured spread` : 'active';
+    const rep =
+      ms?.repeatabilityMm != null
+        ? `±${formatVal(ms.repeatabilityMm, state.unit)} measured spread`
+        : 'active';
     nudgeMsg = `${ms?.usedCount || count}-photo consensus (${rep}). Click any shot above to inspect or nudge its handles.`;
   }
 
@@ -997,9 +1037,13 @@ function renderQualityReport(shot, ms) {
   }
   dom.qualityTip.textContent = topTip;
 
-  if (grade === 'poor' || ms?.hasOutliers || ms?.hasHandMismatch || ms?.hasUnreliableShots) {
+  const needsAttention =
+    grade === 'poor' || Boolean(ms?.hasOutliers || ms?.hasHandMismatch || ms?.hasUnreliableShots);
+  const autoOpenKey = `${shot.id}:${needsAttention ? '1' : '0'}`;
+  if (needsAttention && state.lastQualityAutoOpenKey !== autoOpenKey) {
     dom.qualityDrawer.open = true;
   }
+  state.lastQualityAutoOpenKey = autoOpenKey;
 
   const checks = [];
   if (isMulti && ms.repeatabilityMm !== null) {
@@ -1048,8 +1092,12 @@ function renderQualityReport(shot, ms) {
 
 async function copyToClipboard(text) {
   if (navigator.clipboard && navigator.clipboard.writeText) {
-    await navigator.clipboard.writeText(text);
-    return;
+    try {
+      await navigator.clipboard.writeText(text);
+      return;
+    } catch {
+      // Fall back to legacy execCommand copy below
+    }
   }
   const ta = document.createElement('textarea');
   ta.value = text;
@@ -1057,8 +1105,11 @@ async function copyToClipboard(text) {
   ta.style.opacity = '0';
   document.body.appendChild(ta);
   ta.select();
-  document.execCommand('copy');
+  const ok = document.execCommand('copy');
   ta.remove();
+  if (!ok) {
+    throw new Error('Clipboard copy failed');
+  }
 }
 
 let toastTimer = null;
