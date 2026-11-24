@@ -99,6 +99,8 @@ const dom = {
   downloadScadBtn: document.getElementById('download-scad-btn'),
 
   toast: document.getElementById('toast'),
+  poseHint: document.getElementById('pose-hint'),
+  poseHintBtn: document.getElementById('pose-hint-btn'),
 
   cameraModal: {
     modal: document.getElementById('camera-modal'),
@@ -353,6 +355,24 @@ function bindControls() {
     recomputeShotMetrics(shot);
     recomputeCombinedAndRender();
   });
+
+  // Inline '?' pose example toggle (supports tap on mobile + Esc/outside-click dismiss)
+  if (dom.poseHint && dom.poseHintBtn) {
+    const setPoseHintOpen = (open) => {
+      dom.poseHint.classList.toggle('pose-hint--open', open);
+      dom.poseHintBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
+    dom.poseHintBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setPoseHintOpen(!dom.poseHint.classList.contains('pose-hint--open'));
+    });
+    document.addEventListener('click', (e) => {
+      if (!dom.poseHint.contains(e.target)) setPoseHintOpen(false);
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') setPoseHintOpen(false);
+    });
+  }
 
   // Export actions (always export the combined multi-shot spec sheet)
   dom.copyTextBtn.addEventListener('click', async () => {
