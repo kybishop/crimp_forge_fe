@@ -897,6 +897,39 @@ function assertClose(actual, expected, tol, label) {
   const darkMeasPxPerMm =
     dist(darkRulerRes.rulerPtsPx[0], darkRulerRes.rulerPtsPx[1]) / darkRulerRes.knownDistMm;
   assertClose(darkMeasPxPerMm, darkPxPerMm, darkPxPerMm * 0.04, 'Tilted dark ruler pxPerMm accuracy');
+
+  // 8d. Dark ruler placed within 10 px of top photo border on a 900x700 image still resolves ends & ticks
+  {
+    const tw = 900;
+    const th = 700;
+    const topBuf = new Uint8ClampedArray(tw * th * 4);
+    const rTop = 10;
+    const rBot = 94;
+    const rL = 100;
+    const rR = 800;
+    const pxMm = 5.5;
+    for (let y = 0; y < th; y++) {
+      for (let x = 0; x < tw; x++) {
+        let r = 238, g = 236, b = 232;
+        if (x >= rL && x <= rR && y >= rTop && y <= rBot) {
+          r = 32; g = 36; b = 42;
+          const dx = x - rL;
+          const mmIdx = Math.round(dx / pxMm);
+          const dTick = Math.abs(dx - mmIdx * pxMm);
+          const isTen = mmIdx % 10 === 0;
+          const isFive = mmIdx % 5 === 0;
+          const tickLen = isTen ? 32 : isFive ? 22 : 14;
+          if (dx >= 12 && dx <= rR - rL - 12 && dTick <= (isTen ? 1.1 : 0.75) && y >= rBot - tickLen) {
+            r = 235; g = 238; b = 242;
+          }
+        }
+        const i = (y * tw + x) * 4;
+        topBuf[i] = r; topBuf[i + 1] = g; topBuf[i + 2] = b; topBuf[i + 3] = 255;
+      }
+    }
+    const topRes = detectRulerEdge(topBuf, tw, th, 100);
+    assert(topRes.edgeDetected && topRes.scaleDetected, 'Dark ruler 10 px from top border detects edge & metric ticks');
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1617,6 +1650,110 @@ function assertClose(actual, expected, tol, label) {
       `${tc.label} detects cleanly without one-sided bg inversion (detected=${ft.detected}, contrast=${ft.labContrast?.toFixed(1)})`,
     );
     assertClose(ft.metrics.offsetsFromMiddleMm.pinky, trueOff.pinky, 1.8, `${tc.label} pinky offset`);
+  }
+
+  // 12a-v. Guided-camera 56%/60% cards, off-center left-hand card, and 45% card with larger relaxed thumb
+  for (const gc of [
+    { label: '56% guided-camera card on wood grain + R thumb', wFrac: 0.56, xShift: 0, hand: 'right', wood: true, thumb: [-24, -6, 24, 48] },
+    { label: '60% centered card on wood grain + R thumb', wFrac: 0.60, xShift: 0, hand: 'right', wood: true, thumb: [-24, -6, 24, 48] },
+    { label: '56% guided-camera card on white paper + R thumb', wFrac: 0.56, xShift: 0, hand: 'right', wood: false, thumb: [-24, -6, 24, 48] },
+    { label: '45% off-center (-10%) card on wood grain + L thumb', wFrac: 0.45, xShift: -0.10, hand: 'left', wood: true, thumb: [94, 114, 24, 48] },
+    { label: '45% centered card on white paper + large R thumb', wFrac: 0.45, xShift: 0, hand: 'right', wood: false, thumb: [-28, -8, 20, 48] },
+  ]) {
+    const gw = 900;
+    const gh = 1200;
+    const gRgba = new Uint8ClampedArray(gw * gh * 4);
+    const cardWpx = gw * gc.wFrac;
+    const cardHpx = cardWpx / CARD.ASPECT_RATIO;
+    const cx0 = (gw - cardWpx) * 0.5 + gw * gc.xShift;
+    const cy0 = 80;
+    const gCalib = buildCardCalibration(
+      [
+        { x: cx0, y: cy0 },
+        { x: cx0 + cardWpx, y: cy0 },
+        { x: cx0 + cardWpx, y: cy0 + cardHpx },
+        { x: cx0, y: cy0 + cardHpx },
+      ],
+      gw,
+      gh,
+      26,
+    );
+    const startX0 = 7.0;
+    const ordered =
+      gc.hand === 'right'
+        ? [
+            { w: trueWid.index, off: trueOff.index },
+            { w: trueWid.middle, off: trueOff.middle },
+            { w: trueWid.ring, off: trueOff.ring },
+            { w: trueWid.pinky, off: trueOff.pinky },
+          ]
+        : [
+            { w: trueWid.pinky, off: trueOff.pinky },
+            { w: trueWid.ring, off: trueOff.ring },
+            { w: trueWid.middle, off: trueOff.middle },
+            { w: trueWid.index, off: trueOff.index },
+          ];
+    let curX = startX0;
+    const specsG = ordered.map((o) => {
+      const s = { x0: curX, w: o.w, topY: midTopY - o.off };
+      curX += o.w;
+      return s;
+    });
+    const lastG = specsG[3];
+    for (let y = 0; y < gh; y++) {
+      const wave = gc.wood ? Math.sin(y * 0.06) * 8 + Math.sin(y * 0.16) * 4 : 0;
+      for (let x = 0; x < gw; x++) {
+        const mm = projectPoint(gCalib.H, x, y);
+        let r = gc.wood ? 68 + wave : 242;
+        let g = gc.wood ? 46 + wave * 0.65 : 240;
+        let b = gc.wood ? 32 + wave * 0.45 : 236;
+        if (mm.x >= 0 && mm.x <= CARD.WIDTH_MM && mm.y >= 0 && mm.y <= CARD.HEIGHT_MM) {
+          r = gc.wood ? 224 : 40;
+          g = gc.wood ? 230 : 55;
+          b = gc.wood ? 238 : 78;
+        }
+        let inHand = false;
+        let shade = 1.0;
+        for (let fi = 0; fi < 4; fi++) {
+          const f = specsG[fi];
+          if (mm.x >= f.x0 && mm.x <= f.x0 + f.w) {
+            const halfW = f.w * 0.5;
+            const nx = (mm.x - (f.x0 + halfW)) / halfW;
+            const archR = Math.min(halfW * 0.9, 8.0);
+            const archY = f.topY + archR - archR * Math.sqrt(Math.max(0, 1 - nx * nx));
+            if (mm.y >= archY && mm.y <= 185) {
+              inHand = true;
+              shade = 1.0 - 0.14 * nx * nx;
+              if (fi < 3 && mm.x > f.x0 + f.w - 1.4 && mm.y > f.topY + 4 && mm.y < f.topY + 32) shade *= 0.62;
+              if (fi > 0 && mm.x < f.x0 + 1.4 && mm.y > f.topY + 4 && mm.y < f.topY + 32) shade *= 0.62;
+            }
+          }
+        }
+        if (!inHand && mm.x >= startX0 - 2 && mm.x <= lastG.x0 + lastG.w + 2 && mm.y >= midTopY + 34 && mm.y <= 185) {
+          inHand = true;
+          shade = 0.96;
+        }
+        const [tx0, tx1, ty0, ty1] = gc.thumb;
+        if (!inHand && mm.x >= tx0 && mm.x <= tx1 && mm.y >= CARD.HEIGHT_MM + ty0 && mm.y <= CARD.HEIGHT_MM + ty1) {
+          inHand = true;
+          shade = 0.94;
+        }
+        if (inHand) {
+          r = 210 * shade; g = 160 * shade; b = 128 * shade;
+        }
+        const idx = (y * gw + x) * 4;
+        gRgba[idx] = Math.max(0, Math.min(255, r));
+        gRgba[idx + 1] = Math.max(0, Math.min(255, g));
+        gRgba[idx + 2] = Math.max(0, Math.min(255, b));
+        gRgba[idx + 3] = 255;
+      }
+    }
+    const fg = detectFingers(gRgba, gw, gh, gCalib, { handPreference: 'auto', fingerHeightMm: 0 });
+    assert(
+      fg.detected && fg.hand === gc.hand && fg.labContrast > 18,
+      `${gc.label} detects right/left hand & contrast cleanly (detected=${fg.detected}, hand=${fg.hand}, contrast=${fg.labContrast?.toFixed(1)})`,
+    );
+    assertClose(fg.metrics.offsetsFromMiddleMm.pinky, trueOff.pinky, 1.8, `${gc.label} pinky offset`);
   }
 
   // 12b. Ruler-mode evaluatePhotoQuality diagnostics
