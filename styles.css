@@ -103,6 +103,7 @@ body {
 
 .hero-copy h1 {
   margin: 0;
+  text-align: center;
   font-size: clamp(1.5rem, 3.2vw, 2.2rem);
   line-height: 1.16;
   letter-spacing: -0.03em;

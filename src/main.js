@@ -27,7 +27,6 @@ import {
  */
 
 const state = {
-  unit: 'mm', // 'mm' | 'in'
   viewMode: 'original', // 'original' | 'rectified'
 
   shots: [],
@@ -41,7 +40,6 @@ const state = {
 
 // DOM references
 const dom = {
-  unitBtns: document.querySelectorAll('[data-unit]'),
   viewBtns: document.querySelectorAll('[data-view]'),
   handBtns: document.querySelectorAll('[data-hand]'),
 
@@ -70,7 +68,6 @@ const dom = {
 
   rulerControls: document.getElementById('ruler-controls'),
   rulerDistInput: document.getElementById('ruler-dist-input'),
-  rulerUnitLabel: document.getElementById('ruler-unit-label'),
 
   resetMarkersBtn: document.getElementById('reset-markers-btn'),
 
@@ -179,19 +176,6 @@ function init() {
 }
 
 function bindControls() {
-  // Unit switch (mm / in)
-  dom.unitBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      state.unit = btn.dataset.unit;
-      syncToggleUI();
-      if (state.combinedMetrics) {
-        editor.setState({ unit: state.unit });
-        renderShotTray();
-        renderResults();
-      }
-    });
-  });
-
   // Canvas view switch (original / rectified)
   dom.viewBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -282,7 +266,7 @@ function bindControls() {
     if (!shot) return;
     const val = parseFloat(dom.rulerDistInput.value);
     if (!Number.isFinite(val) || val <= 0) return;
-    shot.rulerDistMm = Math.max(10, Math.min(500, state.unit === 'in' ? val * 25.4 : val));
+    shot.rulerDistMm = Math.max(10, Math.min(500, val));
     if (shot.calibration?.mode === 'ruler') {
       const calib = buildRulerCalibration(
         shot.calibration.rulerPtsPx[0],
@@ -359,7 +343,7 @@ function bindControls() {
     if (!state.combinedMetrics) return;
     try {
       const hand = state.combinedMetrics.multiShot?.hand || getActiveShot()?.hand || 'right';
-      await copyToClipboard(formatSpecText(state.combinedMetrics, hand, state.unit));
+      await copyToClipboard(formatSpecText(state.combinedMetrics, hand));
       showToast('Copied spec sheet to clipboard!');
       trackEvent('export_copy_text', { shots: state.shots.length });
     } catch {
@@ -381,7 +365,7 @@ function bindControls() {
     if (!state.combinedMetrics) return;
     try {
       const hand = state.combinedMetrics.multiShot?.hand || getActiveShot()?.hand || 'right';
-      await downloadSpecCardPng(state.combinedMetrics, hand, state.unit);
+      await downloadSpecCardPng(state.combinedMetrics, hand);
       showToast('Downloaded PNG spec card!');
       trackEvent('export_png', { shots: state.shots.length });
     } catch {
@@ -407,11 +391,6 @@ function syncToggleUI() {
   const activeHand = shot?.hand || 'right';
   const activeRulerDist = shot?.rulerDistMm ?? RULER_DEFAULTS.DISTANCE_MM;
 
-  dom.unitBtns.forEach((b) => {
-    const active = b.dataset.unit === state.unit;
-    b.classList.toggle('seg-btn--active', active);
-    b.setAttribute('aria-pressed', active ? 'true' : 'false');
-  });
   dom.viewBtns.forEach((b) => {
     const active = b.dataset.view === state.viewMode;
     b.classList.toggle('seg-btn--active', active);
@@ -424,14 +403,7 @@ function syncToggleUI() {
   });
 
   dom.rulerControls.hidden = activeMode !== 'ruler';
-  dom.rulerUnitLabel.textContent = state.unit === 'in' ? 'inches' : 'mm';
-  dom.rulerDistInput.step = state.unit === 'in' ? '0.01' : '0.5';
-  dom.rulerDistInput.min = state.unit === 'in' ? '0.4' : '10';
-  dom.rulerDistInput.max = state.unit === 'in' ? '19.69' : '500';
-  dom.rulerDistInput.value =
-    state.unit === 'in'
-      ? (activeRulerDist / 25.4).toFixed(2)
-      : Number(activeRulerDist.toFixed(1)).toString();
+  dom.rulerDistInput.value = Number(activeRulerDist.toFixed(1)).toString();
 
   if (shot) {
     dom.baselineSlider.value = String(shot.baselineAngleDeg);
@@ -799,7 +771,6 @@ function syncActiveShotToUI() {
       metrics: shot.metrics,
       silhouetteImg: shot.silhouetteImg,
       viewMode: state.viewMode,
-      unit: state.unit,
     },
     { render: false },
   );
@@ -821,7 +792,6 @@ function recomputeCombinedAndRender({ skipEditorSync = false } = {}) {
       fingers: shot.fingers,
       metrics: shot.metrics,
       viewMode: state.viewMode,
-      unit: state.unit,
     });
   }
 
@@ -897,8 +867,7 @@ function renderShotTray() {
       const isActive = shot.id === state.activeShotId;
       const st = statusById.get(shot.id);
       const errMm = shot.qualityReport?.estimatedErrorMm ?? 1.2;
-      const errLabel =
-        state.unit === 'in' ? `±${(errMm / 25.4).toFixed(2)} in` : `±${errMm.toFixed(1)} mm`;
+      const errLabel = `±${errMm.toFixed(1)} mm`;
 
       let badgeHtml = '';
       let warnCls = '';
@@ -907,7 +876,7 @@ function renderShotTray() {
         badgeHtml = `<span class="shot-card__badge shot-card__badge--bad">${state.shots.length > 1 ? 'Low conf. (excluded)' : 'Low confidence'}</span>`;
       } else if (st?.isOutlier) {
         warnCls = 'shot-card--warn';
-        badgeHtml = `<span class="shot-card__badge">Outlier (${formatVal(st.outlierDiffMm, state.unit)})</span>`;
+        badgeHtml = `<span class="shot-card__badge">Outlier (${formatVal(st.outlierDiffMm)})</span>`;
       }
 
       const handLabel = shot.hand === 'left' ? 'Left' : 'Right';
@@ -992,7 +961,7 @@ function renderShotTray() {
   } else {
     const rep =
       ms?.repeatabilityMm != null
-        ? `±${formatVal(ms.repeatabilityMm, state.unit)} measured spread`
+        ? `±${formatVal(ms.repeatabilityMm)} measured spread`
         : 'active';
     nudgeMsg = `${usedCount}-photo${bilateralLabel} consensus (${rep}). Click any shot above to inspect or nudge its handles.`;
   }
@@ -1034,7 +1003,7 @@ function renderResults() {
       const spreadVal = ms?.perFingerSpreadMm?.[id];
       const spreadHtml =
         ms && ms.shotCount > 1 && id !== 'middle' && Number.isFinite(spreadVal)
-          ? `<span class="spec-card__spread" title="Cross-photo standard deviation">±${formatVal(spreadVal, state.unit)}</span>`
+          ? `<span class="spec-card__spread" title="Cross-photo standard deviation">±${formatVal(spreadVal)}</span>`
           : '';
       return `
         <div class="spec-card" style="--accent: ${meta.color}">
@@ -1042,9 +1011,9 @@ function renderResults() {
             <span class="spec-card__dot"></span>
             <span class="spec-card__name">${meta.label}</span>
           </div>
-          <div class="spec-card__value">${formatVal(off, state.unit, true)}</div>
+          <div class="spec-card__value">${formatVal(off, true)}</div>
           <div class="spec-card__sub">Offset vs. Middle${spreadHtml}</div>
-          <div class="spec-card__width">Pad width: <strong>${formatVal(w, state.unit)}</strong></div>
+          <div class="spec-card__width">Pad width: <strong>${formatVal(w)}</strong></div>
         </div>
       `;
     })
@@ -1055,28 +1024,28 @@ function renderResults() {
   dom.spacingSummary.innerHTML = `
     <div class="metric-pill">
       <span>Total 4-Finger Span</span>
-      <strong>${formatVal(m.totalSpanMm, state.unit)}</strong>
+      <strong>${formatVal(m.totalSpanMm)}</strong>
       <small>Outer edge to outer edge</small>
     </div>
     <div class="metric-pill">
       <span>Index – Middle</span>
-      <strong>${formatVal(sp.indexToMiddle, state.unit)}</strong>
+      <strong>${formatVal(sp.indexToMiddle)}</strong>
       <small>Center-to-center spacing</small>
     </div>
     <div class="metric-pill">
       <span>Middle – Ring</span>
-      <strong>${formatVal(sp.middleToRing, state.unit)}</strong>
+      <strong>${formatVal(sp.middleToRing)}</strong>
       <small>Center-to-center spacing</small>
     </div>
     <div class="metric-pill">
       <span>Ring – Pinky</span>
-      <strong>${formatVal(sp.ringToPinky, state.unit)}</strong>
+      <strong>${formatVal(sp.ringToPinky)}</strong>
       <small>Center-to-center spacing</small>
     </div>
   `;
 
   // Live scaled SVG ergonomic edge profile
-  renderEdgePreviewSvg(dom.edgePreviewContainer, m, hand, state.unit);
+  renderEdgePreviewSvg(dom.edgePreviewContainer, m, hand);
 
   // Photo Quality & Repeatability diagnostics
   renderQualityReport(shot, ms);
@@ -1104,8 +1073,7 @@ function renderQualityReport(shot, ms) {
   }
   dom.resultsSection.classList.toggle('results-panel--unreliable', isUnreliable);
 
-  const errStr =
-    state.unit === 'in' ? `±${(errMm / 25.4).toFixed(2)} in` : `±${errMm.toFixed(1)} mm`;
+  const errStr = `±${errMm.toFixed(1)} mm`;
 
   dom.qualityBadge.className = `quality-badge quality-badge--${grade}`;
   if (isUnreliable) {
@@ -1132,10 +1100,7 @@ function renderQualityReport(shot, ms) {
       ms.hasOutliers || ms.hasUnreliableShots || ms.repeatabilityMm > 1.5
         ? 'warn'
         : 'ok';
-    const repStr =
-      state.unit === 'in'
-        ? `±${(ms.repeatabilityMm / 25.4).toFixed(2)} in`
-        : `±${ms.repeatabilityMm.toFixed(1)} mm`;
+    const repStr = `±${ms.repeatabilityMm.toFixed(1)} mm`;
     checks.push({
       label: ms.isBilateral ? 'Bilateral Spread' : 'Multi-Shot Spread',
       status: repStatus,

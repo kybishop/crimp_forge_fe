@@ -359,7 +359,7 @@ function assertClose(actual, expected, tol, label) {
   assertClose(wid.pinky, trueWidths.pinky, 2.0, 'Pinky width mm');
 
   // Verify exporters
-  const textOut = formatSpecText(fRes.metrics, fRes.hand, 'mm');
+  const textOut = formatSpecText(fRes.metrics, fRes.hand);
   const jsonOut = JSON.parse(formatSpecJson(fRes.metrics, fRes.hand));
   const scadOut = formatOpenScad(fRes.metrics, fRes.hand);
   assert(textOut.includes('MeasureMyCrimp'), 'Spec text contains brand');
@@ -500,7 +500,7 @@ function assertClose(actual, expected, tol, label) {
   }
 
   // 5d. Exporters report clean uniform parallax metadata
-  const txtOut = formatSpecText(mCurled, 'right', 'mm');
+  const txtOut = formatSpecText(mCurled, 'right');
   const jsonOut = JSON.parse(formatSpecJson(mCurled, 'right'));
   assert(txtOut.includes('Parallax Z=16 mm'), 'Spec text reports uniform parallax Z');
   assert(
@@ -591,7 +591,7 @@ function assertClose(actual, expected, tol, label) {
     'Left + Right shots combined into bilateral 3-shot consensus',
   );
   assertClose(cBi.offsetsFromMiddleMm.pinky, (-21.0 - 20.8 - 19.7) / 3, 1e-4, 'Bilateral consensus averages Left & Right pinky');
-  const biText = formatSpecText(cBi, 'right', 'mm');
+  const biText = formatSpecText(cBi, 'right');
   const biJson = JSON.parse(formatSpecJson(cBi, 'right'));
   const biScad = formatOpenScad(cBi, 'right');
   assert(biText.includes('Left & Right Average'), 'Bilateral spec text labels Left & Right Average');
@@ -599,7 +599,7 @@ function assertClose(actual, expected, tol, label) {
   assert(biScad.includes('Left & Right average'), 'Bilateral OpenSCAD comment notes Left & Right average');
 
   // 6f. Exporters include multi-shot consensus metadata
-  const msText = formatSpecText(c3, 'right', 'mm');
+  const msText = formatSpecText(c3, 'right');
   const msJson = JSON.parse(formatSpecJson(c3, 'right'));
   const msScad = formatOpenScad(c3, 'right');
   assert(msText.includes('Multi-Shot Consensus: 3/3 photos'), 'Spec text includes multi-shot consensus line');
@@ -968,10 +968,10 @@ function assertClose(actual, expected, tol, label) {
 // 10. Exporter Edge-Case & Unit-Formatting Regression Tests
 // ---------------------------------------------------------------------------
 {
-  // Inch epsilon: 0.8 mm = 0.0315 in -> must format as +0.03 in (not 0.00 in!)
-  assert(formatVal(0.8, 'in', true) === '+0.03 in', `formatVal(0.8, 'in', true) got ${formatVal(0.8, 'in', true)}`);
-  assert(formatVal(-0.8, 'in', true) === '-0.03 in', `formatVal(-0.8, 'in', true) got ${formatVal(-0.8, 'in', true)}`);
-  assert(formatVal(0.1, 'in', true) === '0.00 in', `formatVal(0.1, 'in', true) got ${formatVal(0.1, 'in', true)}`);
+  // Millimeter formatting epsilon: small offsets stay visible, tiny sub-0.05 mm values zero cleanly
+  assert(formatVal(0.8, true) === '+0.8 mm', `formatVal(0.8, true) got ${formatVal(0.8, true)}`);
+  assert(formatVal(-0.8, true) === '-0.8 mm', `formatVal(-0.8, true) got ${formatVal(-0.8, true)}`);
+  assert(formatVal(0.02, true) === '0.0 mm', `formatVal(0.02, true) got ${formatVal(0.02, true)}`);
 
   // Multi-shot with shotCount=2, usedCount=1, repeatabilityMm=null must NOT crash exporters
   const oneGoodOneBad = combineShotMetrics([
@@ -1016,7 +1016,7 @@ function assertClose(actual, expected, tol, label) {
       oneGoodOneBad.multiShot.repeatabilityMm === null,
     '1 good + 1 bad shot yields shotCount=2, usedCount=1, repeatabilityMm=null',
   );
-  const txtNullRep = formatSpecText(oneGoodOneBad, 'right', 'in');
+  const txtNullRep = formatSpecText(oneGoodOneBad, 'right');
   const scadNullRep = formatOpenScad(oneGoodOneBad, 'right');
   assert(
     txtNullRep.includes('1/2 photos') && !txtNullRep.includes('null') && !txtNullRep.includes('NaN'),

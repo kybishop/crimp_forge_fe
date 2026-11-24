@@ -8,16 +8,12 @@ import { FINGER_META, SITE_CONFIG } from '../config.js';
  * - Shareable high-DPI PNG Spec Card rendered locally on Canvas
  */
 
-export function formatVal(mm, unit = 'mm', signed = false) {
-  const val = unit === 'in' ? mm / 25.4 : mm;
-  const dec = unit === 'in' ? 2 : 1;
-  const suffix = unit === 'in' ? ' in' : ' mm';
-  const eps = unit === 'in' ? 0.005 : 0.05;
-  if (Math.abs(val) < eps) return `0.${'0'.repeat(dec)}${suffix}`;
-  return `${signed && val > 0 ? '+' : ''}${val.toFixed(dec)}${suffix}`;
+export function formatVal(mm, signed = false) {
+  if (Math.abs(mm) < 0.05) return '0.0 mm';
+  return `${signed && mm > 0 ? '+' : ''}${mm.toFixed(1)} mm`;
 }
 
-export function formatSpecText(metrics, hand = 'right', unit = 'mm') {
+export function formatSpecText(metrics, hand = 'right') {
   const off = metrics.offsetsFromMiddleMm;
   const w = metrics.widthsMm;
   const sp = metrics.centerSpacingMm;
@@ -31,22 +27,22 @@ export function formatSpecText(metrics, hand = 'right', unit = 'mm') {
     `${SITE_CONFIG.APP_NAME} - Finger Spec Sheet (${handTitle})`,
     `--------------------------------------------------`,
     `Vertical Offsets (relative to Middle = 0.0):`,
-    `  Index:   ${formatVal(off.index, unit, true)}`,
-    `  Middle:  ${formatVal(off.middle, unit, true)}`,
-    `  Ring:    ${formatVal(off.ring, unit, true)}`,
-    `  Pinky:   ${formatVal(off.pinky, unit, true)}`,
+    `  Index:   ${formatVal(off.index, true)}`,
+    `  Middle:  ${formatVal(off.middle, true)}`,
+    `  Ring:    ${formatVal(off.ring, true)}`,
+    `  Pinky:   ${formatVal(off.pinky, true)}`,
     ``,
     `Finger Widths:`,
-    `  Index:   ${formatVal(w.index, unit)}`,
-    `  Middle:  ${formatVal(w.middle, unit)}`,
-    `  Ring:    ${formatVal(w.ring, unit)}`,
-    `  Pinky:   ${formatVal(w.pinky, unit)}`,
-    `  Total 4-Finger Span: ${formatVal(metrics.totalSpanMm, unit)}`,
+    `  Index:   ${formatVal(w.index)}`,
+    `  Middle:  ${formatVal(w.middle)}`,
+    `  Ring:    ${formatVal(w.ring)}`,
+    `  Pinky:   ${formatVal(w.pinky)}`,
+    `  Total 4-Finger Span: ${formatVal(metrics.totalSpanMm)}`,
     ``,
     `Center-to-Center Spacing:`,
-    `  Index–Middle: ${formatVal(sp.indexToMiddle, unit)}`,
-    `  Middle–Ring:  ${formatVal(sp.middleToRing, unit)}`,
-    `  Ring–Pinky:   ${formatVal(sp.ringToPinky, unit)}`,
+    `  Index–Middle: ${formatVal(sp.indexToMiddle)}`,
+    `  Middle–Ring:  ${formatVal(sp.middleToRing)}`,
+    `  Ring–Pinky:   ${formatVal(sp.ringToPinky)}`,
     ``,
     `Calibration: Est. camera height ${Math.round(metrics.cameraHeightMm / 10)} cm · Parallax Z=${metrics.fingerHeightMm} mm (${metrics.parallaxPct.toFixed(1)}%)`,
   ];
@@ -54,7 +50,7 @@ export function formatSpecText(metrics, hand = 'right', unit = 'mm') {
   if (ms && ms.shotCount > 1) {
     const repStr =
       ms.usedCount > 1 && Number.isFinite(ms.repeatabilityMm)
-        ? ` · Measured repeatability ±${formatVal(ms.repeatabilityMm, unit)}`
+        ? ` · Measured repeatability ±${formatVal(ms.repeatabilityMm)}`
         : '';
     lines.push(`Multi-Shot Consensus: ${ms.usedCount}/${ms.shotCount} photos${repStr}`);
   }
@@ -182,7 +178,7 @@ export function downloadTextFile(filename, content, mime = 'text/plain;charset=u
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
-export function downloadSpecCardPng(metrics, hand = 'right', unit = 'mm') {
+export function downloadSpecCardPng(metrics, hand = 'right') {
   const W = 1000;
   const H = 620;
   const canvas = document.createElement('canvas');
@@ -213,7 +209,7 @@ export function downloadSpecCardPng(metrics, hand = 'right', unit = 'mm') {
   const subTag =
     ms && ms.shotCount > 1
       ? ms.usedCount > 1 && Number.isFinite(ms.repeatabilityMm)
-        ? `${ms.usedCount}-PHOTO AVERAGE (±${formatVal(ms.repeatabilityMm, unit).toUpperCase()})`
+        ? `${ms.usedCount}-PHOTO AVERAGE (±${formatVal(ms.repeatabilityMm).toUpperCase()})`
         : `${ms.usedCount}/${ms.shotCount} PHOTOS USED`
       : '100% ON-DEVICE CALIBRATION';
   const handBanner = ms?.isBilateral
@@ -253,7 +249,7 @@ export function downloadSpecCardPng(metrics, hand = 'right', unit = 'mm') {
 
     ctx.fillStyle = meta.color;
     ctx.font = '700 34px ui-monospace, SFMono-Regular, monospace';
-    ctx.fillText(formatVal(metrics.offsetsFromMiddleMm[id], unit, true), x + 20, cardY + 90);
+    ctx.fillText(formatVal(metrics.offsetsFromMiddleMm[id], true), x + 20, cardY + 90);
 
     ctx.fillStyle = '#94a3b8';
     ctx.font = '500 14px system-ui, -apple-system, sans-serif';
@@ -261,7 +257,7 @@ export function downloadSpecCardPng(metrics, hand = 'right', unit = 'mm') {
 
     ctx.fillStyle = '#e2e8f0';
     ctx.font = '600 16px ui-monospace, SFMono-Regular, monospace';
-    ctx.fillText(`Width: ${formatVal(metrics.widthsMm[id], unit)}`, x + 20, cardY + 150);
+    ctx.fillText(`Width: ${formatVal(metrics.widthsMm[id])}`, x + 20, cardY + 150);
   });
 
   // Stepped edge schematic in lower half
@@ -329,7 +325,7 @@ export function downloadSpecCardPng(metrics, hand = 'right', unit = 'mm') {
   ctx.fillStyle = '#94a3b8';
   ctx.font = '500 15px ui-monospace, SFMono-Regular, monospace';
   ctx.fillText(
-    `Total 4-Finger Span: ${formatVal(metrics.totalSpanMm, unit)}   ·   I–M: ${formatVal(metrics.centerSpacingMm.indexToMiddle, unit)}   ·   M–R: ${formatVal(metrics.centerSpacingMm.middleToRing, unit)}   ·   R–P: ${formatVal(metrics.centerSpacingMm.ringToPinky, unit)}`,
+    `Total 4-Finger Span: ${formatVal(metrics.totalSpanMm)}   ·   I–M: ${formatVal(metrics.centerSpacingMm.indexToMiddle)}   ·   M–R: ${formatVal(metrics.centerSpacingMm.middleToRing)}   ·   R–P: ${formatVal(metrics.centerSpacingMm.ringToPinky)}`,
     48,
     588,
   );

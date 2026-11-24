@@ -254,7 +254,7 @@ export function evaluatePhotoQuality({
     sanityValue = `Span ${spanMm.toFixed(0)} mm?`;
     sanityTip =
       calibration.mode === 'ruler'
-        ? 'Total 4-finger span looks unusual: verify A–B distance and mm vs. inches!'
+        ? 'Total 4-finger span looks unusual: verify A–B distance in millimeters!'
         : 'Total 4-finger span looks unusual: verify the blue corners match a standard ID-1 card.';
     unreliableReasons.push(`Measured 4-finger span (${spanMm.toFixed(0)} mm) is outside normal human range.`);
   } else if (degenerateShape && !fingersEdited) {

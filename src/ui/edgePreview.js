@@ -5,7 +5,7 @@ import { FINGER_META } from '../config.js';
  * stepped to the user's exact measured finger offsets and widths.
  */
 
-export function renderEdgePreviewSvg(container, metrics, hand = 'right', unit = 'mm') {
+export function renderEdgePreviewSvg(container, metrics, hand = 'right') {
   if (!container || !metrics) return;
 
   const order = hand === 'left' ? ['pinky', 'ring', 'middle', 'index'] : ['index', 'middle', 'ring', 'pinky'];
@@ -28,12 +28,8 @@ export function renderEdgePreviewSvg(container, metrics, hand = 'right', unit = 
   const svgH = padTop + maxStepDown + blockDepth + padBot;
 
   const fmt = (mm, signed = false) => {
-    const val = unit === 'in' ? mm / 25.4 : mm;
-    const dec = unit === 'in' ? 2 : 1;
-    const suf = unit === 'in' ? '"' : 'mm';
-    const eps = unit === 'in' ? 0.005 : 0.05;
-    if (Math.abs(val) < eps) return `0.${'0'.repeat(dec)}${suf}`;
-    return `${signed && val > 0 ? '+' : ''}${val.toFixed(dec)}${suf}`;
+    if (Math.abs(mm) < 0.05) return '0.0mm';
+    return `${signed && mm > 0 ? '+' : ''}${mm.toFixed(1)}mm`;
   };
 
   let curX = padX;

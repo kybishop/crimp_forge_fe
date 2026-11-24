@@ -23,7 +23,6 @@ export class CanvasEditor {
     this.sourceH = 0;
 
     this.viewMode = 'original'; // 'original' | 'rectified'
-    this.unit = 'mm';
     this.showSilhouette = true;
 
     this.calibration = null;
@@ -93,14 +92,13 @@ export class CanvasEditor {
     }
   }
 
-  setState({ calibration, fingers, metrics, silhouetteImg, viewMode, unit }, { render = true } = {}) {
+  setState({ calibration, fingers, metrics, silhouetteImg, viewMode }, { render = true } = {}) {
     const calibChanged = calibration !== undefined && calibration !== this.calibration;
     if (calibration !== undefined) this.calibration = calibration;
     if (fingers !== undefined) this.fingers = fingers;
     if (metrics !== undefined) this.metrics = metrics;
     if (silhouetteImg !== undefined) this.silhouetteImg = silhouetteImg;
     if (viewMode !== undefined) this.viewMode = viewMode;
-    if (unit !== undefined) this.unit = unit;
 
     if (calibChanged) {
       this._clearRectifiedCache();
@@ -592,10 +590,7 @@ export class CanvasEditor {
     // Place ruler badge slightly above & toward the right third so it doesn't sit directly over the middle finger
     const badgeX = a.x + dx * 0.68;
     const badgeY = a.y + dy * 0.68 - 28;
-    const distLabel =
-      this.unit === 'in'
-        ? `${(this.calibration.knownDistMm / 25.4).toFixed(2)} in`
-        : `${this.calibration.knownDistMm.toFixed(1)} mm`;
+    const distLabel = `${this.calibration.knownDistMm.toFixed(1)} mm`;
     const tiltLabel = `${angleDeg >= 0 ? '+' : ''}${angleDeg.toFixed(1)}°`;
     this._drawBadge(ctx, badgeX, badgeY, `Ruler · ${distLabel} · ${tiltLabel}`, '#0c2738', '#7dd3fc');
 
@@ -1011,12 +1006,9 @@ export class CanvasEditor {
   }
 
   _fmt(valMm, signed = false, compact = false) {
-    const val = this.unit === 'in' ? valMm / 25.4 : valMm;
-    const dec = this.unit === 'in' ? 2 : 1;
-    const unitStr = this.unit === 'in' ? '"' : compact ? '' : ' mm';
-    const eps = this.unit === 'in' ? 0.005 : 0.05;
-    if (Math.abs(val) < eps) return `0.${'0'.repeat(dec)}${unitStr}`;
-    const prefix = signed && val > 0 ? '+' : '';
-    return `${prefix}${val.toFixed(dec)}${unitStr}`;
+    const unitStr = compact ? '' : ' mm';
+    if (Math.abs(valMm) < 0.05) return `0.0${unitStr}`;
+    const prefix = signed && valMm > 0 ? '+' : '';
+    return `${prefix}${valMm.toFixed(1)}${unitStr}`;
   }
 }
