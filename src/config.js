@@ -1,7 +1,24 @@
+import { ENV } from './env.js';
+
 /**
  * CrimpForge configuration & physical constants.
  * All image processing runs 100% locally in the browser; no photos are uploaded.
  */
+
+const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
+
+export function resolveApiBaseUrl(
+  envApiBaseUrl = ENV.API_BASE_URL,
+  hostname = typeof globalThis.window !== 'undefined' ? globalThis.window.location?.hostname : '',
+) {
+  if (typeof envApiBaseUrl === 'string' && envApiBaseUrl.trim()) {
+    return envApiBaseUrl.trim().replace(/\/+$/, '');
+  }
+  if (typeof hostname === 'string' && LOCAL_HOSTNAMES.has(hostname)) {
+    return 'http://localhost:4000';
+  }
+  return 'https://api.crimpforge.com';
+}
 
 export const CARD = {
   /** ISO/IEC 7810 ID-1 standard card width in millimeters */
@@ -40,10 +57,10 @@ export const FINGER_META = {
 export const SITE_CONFIG = {
   APP_NAME: 'CrimpForge',
   APP_VERSION: '1.0.0',
-  API_BASE_URL: 'https://api.crimpforge.com',
-  ORDERING_ENABLED: true,
-  /** Cloudflare Turnstile public site key (leave empty for local dev without bot checks) */
-  TURNSTILE_SITE_KEY: '',
+  API_BASE_URL: resolveApiBaseUrl(),
+  ORDERING_ENABLED: typeof ENV.ORDERING_ENABLED === 'boolean' ? ENV.ORDERING_ENABLED : true,
+  /** Cloudflare Turnstile public site key (empty in local dev unless set in .env) */
+  TURNSTILE_SITE_KEY: typeof ENV.TURNSTILE_SITE_KEY === 'string' ? ENV.TURNSTILE_SITE_KEY : '',
   ADS_ENABLED: false,
   /** 'none' | 'plausible' | 'ga4' | 'custom' */
   ANALYTICS_PROVIDER: 'none',

@@ -1,3 +1,4 @@
+import { resolveApiBaseUrl } from '../src/config.js';
 import {
   createCustomOrderCheckout,
   extractOrderTokenFromHash,
@@ -76,6 +77,14 @@ assert(
 assert(extractOrderTokenFromHash('#token=short') === null, 'rejects short order tokens');
 assert(extractOrderTokenFromHash('#token=%E0%A4%A') === null, 'returns null on malformed percent-encoding');
 assert(extractOrderTokenFromHash('') === null, 'handles empty hash');
+
+assert(resolveApiBaseUrl(null, 'localhost') === 'http://localhost:4000', 'defaults to localhost:4000 on localhost');
+assert(resolveApiBaseUrl(null, '127.0.0.1') === 'http://localhost:4000', 'defaults to localhost:4000 on 127.0.0.1');
+assert(resolveApiBaseUrl(null, 'crimpforge.com') === 'https://api.crimpforge.com', 'defaults to prod API on crimpforge.com');
+assert(
+  resolveApiBaseUrl('https://staging.crimpforge.com/', 'localhost') === 'https://staging.crimpforge.com',
+  'respects explicit ENV.API_BASE_URL override',
+);
 
 // End-to-end mocked single-step checkout (zero DB before payment + Turnstile) & status flow
 const calls = [];
