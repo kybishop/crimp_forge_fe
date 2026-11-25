@@ -108,6 +108,7 @@ const DEFAULT_CHECKOUT_BTN_TEXT = 'Order Custom Unlevel Alpha';
 
 let turnstileToken = null;
 let turnstileWidgetId = null;
+let turnstileErrored = false;
 
 function ensureTurnstileWidget() {
   const siteKey = SITE_CONFIG.TURNSTILE_SITE_KEY;
@@ -117,19 +118,22 @@ function ensureTurnstileWidget() {
   dom.turnstileWidget.hidden = false;
 
   const renderWidget = () => {
-    if (!window.turnstile || turnstileWidgetId !== null) return;
+    if (!window.turnstile || turnstileWidgetId !== null || dom.resultsSection?.hidden) return;
     turnstileWidgetId = window.turnstile.render(dom.turnstileWidget, {
       sitekey: siteKey,
       theme: 'dark',
       callback: (token) => {
         turnstileToken = token;
+        turnstileErrored = false;
       },
       'expired-callback': () => {
         turnstileToken = null;
+        turnstileErrored = false;
         resetTurnstileWidget();
       },
       'error-callback': () => {
         turnstileToken = null;
+        turnstileErrored = true;
       },
     });
   };
@@ -155,6 +159,7 @@ function ensureTurnstileWidget() {
     'error',
     () => {
       turnstileToken = null;
+      turnstileErrored = true;
       script.remove();
     },
     { once: true },
@@ -164,6 +169,7 @@ function ensureTurnstileWidget() {
 
 function resetTurnstileWidget() {
   turnstileToken = null;
+  turnstileErrored = false;
   if (window.turnstile && turnstileWidgetId !== null) {
     try {
       window.turnstile.reset(turnstileWidgetId);
@@ -401,10 +407,10 @@ function bindControls() {
     if (SITE_CONFIG.TURNSTILE_SITE_KEY && !turnstileToken) {
       if (turnstileWidgetId === null) {
         ensureTurnstileWidget();
-      } else {
+      } else if (turnstileErrored) {
         resetTurnstileWidget();
       }
-      const msg = 'Refreshing the bot check above. Please wait a moment and click Order again.';
+      const msg = 'Please complete the bot check above, then click Order again.';
       if (dom.orderCardNote) dom.orderCardNote.textContent = msg;
       showToast(msg);
       return;
