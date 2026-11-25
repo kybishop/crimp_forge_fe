@@ -120,21 +120,16 @@ body {
 
 .header-origin__text {
   position: absolute;
-  right: 0;
-  top: calc(100% + 8px);
-  transform: translateY(-4px);
+  right: calc(100% + 10px);
+  top: 50%;
+  transform: translate(6px, -50%);
   opacity: 0;
   pointer-events: none;
   z-index: 40;
   white-space: nowrap;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 500;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: 4px 10px;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  color: var(--text-muted);
   transition: opacity 0.16s ease, transform 0.16s ease;
 }
 
@@ -142,6 +137,25 @@ body {
 .header-origin__flag-btn:focus + .header-origin__text,
 .header-origin__flag-btn:focus-visible + .header-origin__text {
   opacity: 1;
+  transform: translate(0, -50%);
+}
+
+.header-right .header-origin__text {
+  right: 0;
+  top: calc(100% + 8px);
+  transform: translateY(-4px);
+  font-size: 0.78rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 4px 10px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+.header-right .header-origin__flag-btn:hover + .header-origin__text,
+.header-right .header-origin__flag-btn:focus + .header-origin__text,
+.header-right .header-origin__flag-btn:focus-visible + .header-origin__text {
   transform: translateY(0);
 }
 
@@ -1460,8 +1474,21 @@ body {
 
 @media (max-width: 600px) {
   .header-origin__text {
+    right: 0;
+    top: calc(100% + 8px);
+    transform: translateY(-4px);
     font-size: 0.72rem;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
     padding: 3px 8px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  }
+  .header-origin__flag-btn:hover + .header-origin__text,
+  .header-origin__flag-btn:focus + .header-origin__text,
+  .header-origin__flag-btn:focus-visible + .header-origin__text {
+    transform: translateY(0);
   }
   .hero-panel,
   .panel {
