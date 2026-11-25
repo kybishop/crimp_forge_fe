@@ -1,0 +1,10 @@
+[tools]
+node = "26.13.1"
+
+[tasks.dev]
+description = "Run local hot-reloading static dev server on http://localhost:8000"
+run = "node scripts/dev-server.mjs"
+
+[tasks.test]
+description = "Run CV and order client test suites"
+run = "node tests/verify_cv.mjs && node tests/verify_order_client.mjs"

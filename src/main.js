@@ -12,6 +12,7 @@ import { CameraModal } from './ui/cameraModal.js';
 import { renderEdgePreviewSvg } from './ui/edgePreview.js';
 import { formatSpecJson, formatVal } from './ui/exporter.js';
 import { createCustomOrderCheckout, validateSpecForOrdering } from './ui/orderClient.js';
+import { clearDevSession, isLocalDevHost, loadDevSession, saveDevSession } from './devShotStore.js';
 
 /**
  * CrimpForge: Main application controller.
@@ -235,10 +236,86 @@ const cameraModal = new CameraModal(dom.cameraModal, (capturedCanvas) => {
   addDecodedCanvasAsShot(capturedCanvas, null, false, true);
 });
 
+let devSaveTimer = null;
+function scheduleSaveDevSession() {
+  if (!isLocalDevHost()) return;
+  clearTimeout(devSaveTimer);
+  devSaveTimer = setTimeout(() => {
+    saveDevSession(state.shots, state.activeShotId, state.viewMode);
+  }, 250);
+}
+
+async function restoreDevSessionIfPresent() {
+  if (!isLocalDevHost()) return;
+  const saved = await loadDevSession();
+  if (!saved || !Array.isArray(saved.shots) || !saved.shots.length) return;
+
+  const gen = state.sessionGen;
+  let restoredActiveId = null;
+
+  for (const item of saved.shots) {
+    if (gen !== state.sessionGen) return;
+    if (!item?.imageBlob) continue;
+    try {
+      const blobUrl = URL.createObjectURL(item.imageBlob);
+      let img;
+      try {
+        img = await loadImageElement(blobUrl);
+      } finally {
+        URL.revokeObjectURL(blobUrl);
+      }
+      if (gen !== state.sessionGen) return;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0);
+
+      if (!addDecodedCanvasAsShot(canvas, item.focalLength35mm ?? null, false, false)) {
+        continue;
+      }
+
+      const shot = state.shots[state.shots.length - 1];
+      if (item.hand === 'left' || item.hand === 'right') {
+        shot.hand = item.hand;
+        shot.handAuto = Boolean(item.handAuto);
+      }
+      if (typeof item.baselineAngleDeg === 'number' && Number.isFinite(item.baselineAngleDeg)) {
+        shot.baselineAngleDeg = item.baselineAngleDeg;
+      }
+      if (item.calibrationManuallyEdited && Array.isArray(item.cardCornersPx) && item.cardCornersPx.length === 4) {
+        const calib = buildCardCalibration(item.cardCornersPx, shot.sourceW, shot.sourceH, shot.focalLength35mm);
+        if (calib) {
+          shot.calibration = calib;
+          shot.calibrationManuallyEdited = true;
+        }
+      }
+      if (item.fingersManuallyEdited && item.fingers) {
+        shot.fingers = item.fingers;
+        shot.fingersManuallyEdited = true;
+      }
+      recomputeShotMetrics(shot);
+      if (item.wasActive) restoredActiveId = shot.id;
+    } catch {
+      // Ignore any corrupted local dev shot
+    }
+  }
+
+  if (state.shots.length) {
+    if (saved.viewMode === 'original' || saved.viewMode === 'rectified') {
+      state.viewMode = saved.viewMode;
+    }
+    if (restoredActiveId) state.activeShotId = restoredActiveId;
+    syncActiveShotToUI();
+  }
+}
+
 function init() {
   initAdSlots();
   bindControls();
   syncToggleUI();
+  restoreDevSessionIfPresent();
   window.addEventListener('pageshow', (event) => {
     resetCheckoutButton();
     if (event.persisted) {
@@ -694,6 +771,8 @@ function clearAllShots() {
   dom.shotTray.hidden = true;
   dom.shotTrayList.innerHTML = '';
   dom.shotTrayList.dataset.layoutKey = '';
+  clearTimeout(devSaveTimer);
+  clearDevSession();
   dom.captureSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
@@ -820,6 +899,7 @@ function recomputeCombinedAndRender({ skipEditorSync = false, restoreTrayFocus =
 
   renderShotTray({ restoreFocus: restoreTrayFocus });
   renderResults();
+  scheduleSaveDevSession();
 }
 
 function swapFingerLabels(shot) {
