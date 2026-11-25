@@ -152,7 +152,7 @@ export async function createCustomOrderCheckout({
         material: options.material || 'matte_asa',
         color: options.color || 'charcoal_black',
         cord_color: options.cordColor || 'black_silver',
-        edge_depth_mm: Number(options.edgeDepthMm ?? 22.0),
+        edge_depth_mm: Number(options.edgeDepthMm ?? 30.0),
         quantity: Number(options.quantity ?? 1),
       },
     ],

@@ -92,9 +92,6 @@ const dom = {
   downloadScadBtn: document.getElementById('download-scad-btn'),
   orderCard: document.getElementById('order-card'),
   turnstileWidget: document.getElementById('turnstile-widget'),
-  orderColor: document.getElementById('order-color'),
-  orderCordColor: document.getElementById('order-cord-color'),
-  orderEdgeDepth: document.getElementById('order-edge-depth'),
   orderQty: document.getElementById('order-qty'),
   orderCheckoutBtn: document.getElementById('order-checkout-btn'),
   orderCardNote: document.getElementById('order-card-note'),
@@ -466,9 +463,6 @@ function bindControls() {
         specPayload,
         turnstileToken,
         options: {
-          color: dom.orderColor?.value || 'charcoal_black',
-          cordColor: dom.orderCordColor?.value || 'black_silver',
-          edgeDepthMm: Number(dom.orderEdgeDepth?.value || 22),
           quantity: Number(dom.orderQty?.value || 1),
         },
       });

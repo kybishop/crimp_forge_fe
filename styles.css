@@ -1510,6 +1510,10 @@ body {
   gap: 10px;
 }
 
+.order-card__options--compact {
+  grid-template-columns: minmax(110px, 160px);
+}
+
 .order-card__options label {
   display: flex;
   flex-direction: column;
