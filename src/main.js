@@ -10,14 +10,7 @@ import { renderSampleDemoCanvas } from './cv/sampleGenerator.js';
 import { CanvasEditor } from './ui/canvasEditor.js';
 import { CameraModal } from './ui/cameraModal.js';
 import { renderEdgePreviewSvg } from './ui/edgePreview.js';
-import {
-  downloadSpecCardPng,
-  downloadTextFile,
-  formatOpenScad,
-  formatSpecJson,
-  formatSpecText,
-  formatVal,
-} from './ui/exporter.js';
+import { formatSpecJson, formatVal } from './ui/exporter.js';
 import { createCustomOrderCheckout, validateSpecForOrdering } from './ui/orderClient.js';
 
 /**
@@ -86,10 +79,6 @@ const dom = {
   unreliableBanner: document.getElementById('unreliable-banner'),
   unreliableBannerText: document.getElementById('unreliable-banner-text'),
 
-  copyTextBtn: document.getElementById('copy-text-btn'),
-  copyJsonBtn: document.getElementById('copy-json-btn'),
-  downloadPngBtn: document.getElementById('download-png-btn'),
-  downloadScadBtn: document.getElementById('download-scad-btn'),
   orderCard: document.getElementById('order-card'),
   turnstileWidget: document.getElementById('turnstile-widget'),
   orderQty: document.getElementById('order-qty'),
@@ -376,56 +365,6 @@ function bindControls() {
       if (e.key === 'Escape') setPoseHintOpen(false);
     });
   }
-
-  // Export actions (always export the combined multi-shot spec sheet)
-  dom.copyTextBtn.addEventListener('click', async () => {
-    if (!state.combinedMetrics) return;
-    try {
-      const hand = state.combinedMetrics.multiShot?.hand || getActiveShot()?.hand || 'right';
-      await copyToClipboard(formatSpecText(state.combinedMetrics, hand));
-      showToast('Copied spec sheet to clipboard!');
-      trackEvent('export_copy_text', { shots: state.shots.length });
-    } catch {
-      showToast('Could not copy to clipboard. Check browser clipboard permissions.');
-    }
-  });
-  dom.copyJsonBtn.addEventListener('click', async () => {
-    if (!state.combinedMetrics) return;
-    try {
-      const hand = state.combinedMetrics.multiShot?.hand || getActiveShot()?.hand || 'right';
-      await copyToClipboard(formatSpecJson(state.combinedMetrics, hand));
-      showToast('Copied JSON specs to clipboard!');
-      trackEvent('export_copy_json', { shots: state.shots.length });
-    } catch {
-      showToast('Could not copy to clipboard. Check browser clipboard permissions.');
-    }
-  });
-  dom.downloadPngBtn.addEventListener('click', async () => {
-    if (!state.combinedMetrics) return;
-    try {
-      const hand = state.combinedMetrics.multiShot?.hand || getActiveShot()?.hand || 'right';
-      await downloadSpecCardPng(state.combinedMetrics, hand);
-      showToast('Downloaded PNG spec card!');
-      trackEvent('export_png', { shots: state.shots.length });
-    } catch {
-      showToast('Could not generate PNG spec card.');
-    }
-  });
-  dom.downloadScadBtn.addEventListener('click', () => {
-    if (!state.combinedMetrics) return;
-    try {
-      const hand = state.combinedMetrics.multiShot?.hand || getActiveShot()?.hand || 'right';
-      const isBi = Boolean(state.combinedMetrics.multiShot?.isBilateral);
-      const filename = isBi
-        ? `crimpforge-bilateral-${hand}-edge.scad`
-        : `crimpforge-${hand}-edge.scad`;
-      downloadTextFile(filename, formatOpenScad(state.combinedMetrics, hand));
-      showToast('Downloaded OpenSCAD 3D-print file!');
-      trackEvent('export_scad', { shots: state.shots.length });
-    } catch {
-      showToast('Could not generate OpenSCAD file.');
-    }
-  });
 
   if (dom.orderCard && !SITE_CONFIG.ORDERING_ENABLED) {
     dom.orderCard.hidden = true;
@@ -1253,28 +1192,6 @@ function renderQualityReport(shot, ms) {
       `,
     )
     .join('');
-}
-
-async function copyToClipboard(text) {
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    try {
-      await navigator.clipboard.writeText(text);
-      return;
-    } catch {
-      // Fall back to legacy execCommand copy below
-    }
-  }
-  const ta = document.createElement('textarea');
-  ta.value = text;
-  ta.style.position = 'fixed';
-  ta.style.opacity = '0';
-  document.body.appendChild(ta);
-  ta.select();
-  const ok = document.execCommand('copy');
-  ta.remove();
-  if (!ok) {
-    throw new Error('Clipboard copy failed');
-  }
 }
 
 let toastTimer = null;
