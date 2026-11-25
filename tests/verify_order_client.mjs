@@ -77,22 +77,14 @@ assert(extractOrderTokenFromHash('#token=short') === null, 'rejects short order 
 assert(extractOrderTokenFromHash('#token=%E0%A4%A') === null, 'returns null on malformed percent-encoding');
 assert(extractOrderTokenFromHash('') === null, 'handles empty hash');
 
-// End-to-end mocked checkout & status flow
+// End-to-end mocked single-step checkout (zero DB before payment + Turnstile) & status flow
 const calls = [];
 const mockFetch = async (url, init) => {
   calls.push({ url, init });
-  if (url.endsWith('/api/v1/hand-specs')) {
-    return {
-      ok: true,
-      json: async () => ({
-        public_token: 'cf_spec_testtoken1234567890',
-        estimated_bbox_mm: { w: 120.0, h: 120.0, d: 30.0 },
-      }),
-    };
-  }
   if (url.endsWith('/api/v1/checkout-sessions')) {
     return {
       ok: true,
+      status: 201,
       json: async () => ({
         checkout_url: 'https://checkout.stripe.com/pay/cs_test_999',
         status_token: 'tok_status_12345678901234567890',
@@ -102,6 +94,7 @@ const mockFetch = async (url, init) => {
   if (url.endsWith('/api/v1/orders/status')) {
     return {
       ok: true,
+      status: 200,
       json: async () => ({
         order_number: 1042,
         status: 'in_production',
@@ -109,23 +102,27 @@ const mockFetch = async (url, init) => {
       }),
     };
   }
-  return { ok: false, json: async () => ({ error: 'unexpected_url' }) };
+  return { ok: false, status: 404, json: async () => ({ error: 'unexpected_url' }) };
 };
 
 (async () => {
   const res = await createCustomOrderCheckout({
     specPayload: validSpec,
+    turnstileToken: 'cf-turnstile-token-abc123',
     options: { color: 'slate', edgeDepthMm: 20, quantity: 2 },
     apiBaseUrl: 'https://api.crimpforge.com',
     fetchImpl: mockFetch,
   });
 
   assert(res.checkoutUrl === 'https://checkout.stripe.com/pay/cs_test_999', 'returns checkoutUrl');
-  assert(res.handSpecToken === 'cf_spec_testtoken1234567890', 'returns handSpecToken');
-  assert(calls.length === 2, 'made 2 API calls for checkout');
+  assert(res.statusToken === 'tok_status_12345678901234567890', 'returns statusToken');
+  assert(calls.length === 1, 'made 1 API call for zero-DB checkout');
+  const sentBody = JSON.parse(calls[0].init.body);
+  assert(sentBody.turnstile_token === 'cf-turnstile-token-abc123', 'sent turnstile_token on checkout');
+  assert(sentBody.items[0].hand_spec.hand === 'both', 'sent inline hand_spec in checkout payload');
   assert(
-    typeof calls[1].init.headers['Idempotency-Key'] === 'string' &&
-      calls[1].init.headers['Idempotency-Key'].length >= 16,
+    typeof calls[0].init.headers['Idempotency-Key'] === 'string' &&
+      calls[0].init.headers['Idempotency-Key'].length >= 16,
     'sent Idempotency-Key header on checkout',
   );
 
@@ -135,7 +132,20 @@ const mockFetch = async (url, init) => {
     fetchImpl: mockFetch,
   });
   assert(status.order_number === 1042, 'fetched order status');
-  assert(calls[2].init.headers['X-Order-Token'] === res.statusToken, 'sent X-Order-Token header');
+  assert(calls[1].init.headers['X-Order-Token'] === res.statusToken, 'sent X-Order-Token header');
+
+  // Verify 404 error carries status code for webhook confirmation retry
+  let status404 = 0;
+  try {
+    await fetchOrderStatus({
+      token: res.statusToken,
+      apiBaseUrl: 'https://api.crimpforge.com',
+      fetchImpl: async () => ({ ok: false, status: 404, json: async () => ({ error: 'not_found' }) }),
+    });
+  } catch (err) {
+    status404 = err.status;
+  }
+  assert(status404 === 404, 'fetchOrderStatus preserves HTTP status code on 404');
 
   // Verify details formatting when server returns validation_failed without message
   let formattedErr = '';
@@ -145,6 +155,7 @@ const mockFetch = async (url, init) => {
       apiBaseUrl: 'https://api.crimpforge.com',
       fetchImpl: async () => ({
         ok: false,
+        status: 422,
         json: async () => ({
           error: 'validation_failed',
           details: { left_pinky_offset_mm: ['must be less than or equal to 5.0'] },

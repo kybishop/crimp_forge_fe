@@ -52,7 +52,22 @@ async function loadStatus(token, attempt = 0) {
       }
     }
   } catch (err) {
-    showError(err.message || 'Could not load order status.');
+    // Under zero-DB-before-payment, the order row is created when Stripe's webhook completes
+    // (typically < 1-2s after redirect), so retry 404 briefly before showing an error.
+    if (err.status === 404 && attempt < 10) {
+      errorEl.hidden = true;
+      headingEl.textContent = 'Confirming Your Order';
+      pillEl.textContent = STATUS_LABELS.draft;
+      subtitleEl.textContent = 'Waiting a moment for Stripe payment confirmation...';
+      pollTimer = setTimeout(() => loadStatus(token, attempt + 1), 2500);
+      return;
+    }
+
+    showError(
+      err.status === 404
+        ? 'Your order is still confirming or the status link is invalid. Click Refresh Status to check again.'
+        : err.message || 'Could not load order status.',
+    );
     if (refreshWrapEl) refreshWrapEl.hidden = false;
   }
 }

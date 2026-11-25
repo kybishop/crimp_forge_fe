@@ -91,6 +91,7 @@ const dom = {
   downloadPngBtn: document.getElementById('download-png-btn'),
   downloadScadBtn: document.getElementById('download-scad-btn'),
   orderCard: document.getElementById('order-card'),
+  turnstileWidget: document.getElementById('turnstile-widget'),
   orderColor: document.getElementById('order-color'),
   orderCordColor: document.getElementById('order-cord-color'),
   orderEdgeDepth: document.getElementById('order-edge-depth'),
@@ -117,6 +118,70 @@ const dom = {
 
 const DEFAULT_ORDER_CARD_NOTE =
   'Only your numeric millimeter profile is sent on checkout. Your photos never leave your device.';
+const DEFAULT_CHECKOUT_BTN_TEXT = 'Order Custom Unlevel Alpha';
+
+let turnstileToken = null;
+let turnstileWidgetId = null;
+
+function initTurnstileWidget() {
+  const siteKey = SITE_CONFIG.TURNSTILE_SITE_KEY;
+  if (!SITE_CONFIG.ORDERING_ENABLED || !siteKey || !dom.turnstileWidget) return;
+
+  dom.turnstileWidget.hidden = false;
+
+  const renderWidget = () => {
+    if (!window.turnstile || turnstileWidgetId !== null) return;
+    turnstileWidgetId = window.turnstile.render(dom.turnstileWidget, {
+      sitekey: siteKey,
+      theme: 'dark',
+      callback: (token) => {
+        turnstileToken = token;
+      },
+      'expired-callback': () => {
+        turnstileToken = null;
+      },
+      'error-callback': () => {
+        turnstileToken = null;
+      },
+    });
+  };
+
+  if (window.turnstile) {
+    renderWidget();
+    return;
+  }
+
+  const existing = document.querySelector('script[data-turnstile-script]');
+  if (existing) {
+    existing.addEventListener('load', renderWidget, { once: true });
+    return;
+  }
+
+  const script = document.createElement('script');
+  script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+  script.async = true;
+  script.defer = true;
+  script.dataset.turnstileScript = '1';
+  script.addEventListener('load', renderWidget, { once: true });
+  document.head.appendChild(script);
+}
+
+function resetTurnstileWidget() {
+  turnstileToken = null;
+  if (window.turnstile && turnstileWidgetId !== null) {
+    try {
+      window.turnstile.reset(turnstileWidgetId);
+    } catch {
+      // Ignore reset errors if widget was unmounted
+    }
+  }
+}
+
+function resetCheckoutButton() {
+  if (!dom.orderCheckoutBtn) return;
+  dom.orderCheckoutBtn.disabled = false;
+  dom.orderCheckoutBtn.textContent = DEFAULT_CHECKOUT_BTN_TEXT;
+}
 
 function getActiveShot() {
   return state.shots.find((s) => s.id === state.activeShotId) || null;
@@ -171,7 +236,12 @@ const cameraModal = new CameraModal(dom.cameraModal, (capturedCanvas) => {
 function init() {
   initAdSlots();
   bindControls();
+  initTurnstileWidget();
   syncToggleUI();
+  window.addEventListener('pageshow', () => {
+    resetCheckoutButton();
+    resetTurnstileWidget();
+  });
 }
 
 function bindControls() {
@@ -381,14 +451,20 @@ function bindControls() {
       showToast(check.message);
       return;
     }
+    if (SITE_CONFIG.TURNSTILE_SITE_KEY && !turnstileToken) {
+      const msg = 'Please wait a moment for the bot check above to finish, then try again.';
+      if (dom.orderCardNote) dom.orderCardNote.textContent = msg;
+      showToast(msg);
+      return;
+    }
     if (dom.orderCardNote) dom.orderCardNote.textContent = DEFAULT_ORDER_CARD_NOTE;
 
-    const originalText = dom.orderCheckoutBtn.textContent;
     dom.orderCheckoutBtn.disabled = true;
     dom.orderCheckoutBtn.textContent = 'Starting Stripe Checkout...';
     try {
       const { checkoutUrl } = await createCustomOrderCheckout({
         specPayload,
+        turnstileToken,
         options: {
           color: dom.orderColor?.value || 'charcoal_black',
           cordColor: dom.orderCordColor?.value || 'black_silver',
@@ -405,8 +481,8 @@ function bindControls() {
     } catch (err) {
       if (dom.orderCardNote) dom.orderCardNote.textContent = err.message || 'Could not start checkout.';
       showToast(err.message || 'Could not start checkout.');
-      dom.orderCheckoutBtn.disabled = false;
-      dom.orderCheckoutBtn.textContent = originalText;
+      resetCheckoutButton();
+      resetTurnstileWidget();
     }
   });
 }

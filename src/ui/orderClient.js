@@ -134,6 +134,7 @@ export function generateIdempotencyKey() {
 export async function createCustomOrderCheckout({
   specPayload,
   options = {},
+  turnstileToken = null,
   apiBaseUrl = SITE_CONFIG.API_BASE_URL,
   fetchImpl = globalThis.fetch,
 }) {
@@ -143,20 +144,10 @@ export async function createCustomOrderCheckout({
   }
 
   const base = apiBaseUrl.replace(/\/+$/, '');
-  const specRes = await fetchImpl(`${base}/api/v1/hand-specs`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(specPayload),
-  });
-  const specData = await specRes.json().catch(() => ({}));
-  if (!specRes.ok || !specData.public_token) {
-    throw new Error(formatApiError(specData, 'Could not save your hand measurements. Please try again.'));
-  }
-
   const checkoutBody = {
     items: [
       {
-        hand_spec_token: specData.public_token,
+        hand_spec: specPayload,
         sku: options.sku || 'unlevel_alpha_v1',
         material: options.material || 'matte_asa',
         color: options.color || 'charcoal_black',
@@ -166,6 +157,10 @@ export async function createCustomOrderCheckout({
       },
     ],
   };
+
+  if (typeof turnstileToken === 'string' && turnstileToken.trim()) {
+    checkoutBody.turnstile_token = turnstileToken.trim();
+  }
 
   const idempotencyKey = generateIdempotencyKey();
   const sessionRes = await fetchImpl(`${base}/api/v1/checkout-sessions`, {
@@ -184,8 +179,6 @@ export async function createCustomOrderCheckout({
   return {
     checkoutUrl: sessionData.checkout_url,
     statusToken: sessionData.status_token,
-    handSpecToken: specData.public_token,
-    estimatedBboxMm: specData.estimated_bbox_mm,
   };
 }
 
@@ -225,7 +218,9 @@ export async function fetchOrderStatus({
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.message || data.error || 'Could not look up your order status.');
+    const err = new Error(data.message || data.error || 'Could not look up your order status.');
+    err.status = res.status;
+    throw err;
   }
   return data;
 }

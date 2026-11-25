@@ -120,11 +120,12 @@ body {
 
 .header-origin__text {
   position: absolute;
-  right: calc(100% + 10px);
-  top: 50%;
-  transform: translate(6px, -50%);
+  right: 0;
+  top: calc(100% + 8px);
+  transform: translateY(-4px);
   opacity: 0;
   pointer-events: none;
+  z-index: 40;
   white-space: nowrap;
   font-size: 0.78rem;
   font-weight: 500;
@@ -138,9 +139,10 @@ body {
 }
 
 .header-origin__flag-btn:hover + .header-origin__text,
+.header-origin__flag-btn:focus + .header-origin__text,
 .header-origin__flag-btn:focus-visible + .header-origin__text {
   opacity: 1;
-  transform: translate(0, -50%);
+  transform: translateY(0);
 }
 
 /* Main */
@@ -1524,6 +1526,10 @@ body {
   color: var(--text);
   padding: 8px 10px;
   font-size: 0.85rem;
+}
+
+.turnstile-slot {
+  margin-top: 14px;
 }
 
 .order-card__foot {

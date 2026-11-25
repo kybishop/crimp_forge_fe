@@ -42,6 +42,8 @@ export const SITE_CONFIG = {
   APP_VERSION: '1.0.0',
   API_BASE_URL: 'https://api.crimpforge.com',
   ORDERING_ENABLED: true,
+  /** Cloudflare Turnstile public site key (leave empty for local dev without bot checks) */
+  TURNSTILE_SITE_KEY: '',
   ADS_ENABLED: false,
   /** 'none' | 'plausible' | 'ga4' | 'custom' */
   ANALYTICS_PROVIDER: 'none',
