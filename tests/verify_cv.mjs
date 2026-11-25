@@ -340,7 +340,7 @@ function assertClose(actual, expected, tol, label) {
   const textOut = formatSpecText(fRes.metrics, fRes.hand);
   const jsonOut = JSON.parse(formatSpecJson(fRes.metrics, fRes.hand));
   const scadOut = formatOpenScad(fRes.metrics, fRes.hand);
-  assert(textOut.includes('MeasureMyCrimp'), 'Spec text contains brand');
+  assert(textOut.includes('CrimpForge'), 'Spec text contains brand');
   assert(jsonOut.hand === 'right' && typeof jsonOut.totalSpanMm === 'number', 'Spec JSON valid');
   assert(scadOut.includes('finger_widths') && scadOut.includes('finger_drops'), 'OpenSCAD export valid');
 

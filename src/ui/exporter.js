@@ -275,7 +275,7 @@ export function downloadSpecCardPng(metrics, hand = 'right') {
   // Header
   ctx.fillStyle = '#f4f2ee';
   ctx.font = '700 32px system-ui, -apple-system, sans-serif';
-  ctx.fillText('MeasureMyCrimp', 48, 66);
+  ctx.fillText(SITE_CONFIG.APP_NAME, 48, 66);
 
   ctx.fillStyle = '#94a3b8';
   ctx.font = '500 18px ui-monospace, SFMono-Regular, monospace';
@@ -431,8 +431,8 @@ export function downloadSpecCardPng(metrics, hand = 'right') {
       const a = document.createElement('a');
       a.href = url;
       a.download = ms?.isBilateral
-        ? `measuremycrimp-bilateral-${hand}-spec.png`
-        : `measuremycrimp-${hand}-spec.png`;
+        ? `crimpforge-bilateral-${hand}-spec.png`
+        : `crimpforge-${hand}-spec.png`;
       document.body.appendChild(a);
       a.click();
       a.remove();

@@ -1,5 +1,5 @@
 /**
- * MeasureMyCrimp configuration & physical constants.
+ * CrimpForge configuration & physical constants.
  * All image processing runs 100% locally in the browser; no photos are uploaded.
  */
 
@@ -38,7 +38,7 @@ export const FINGER_META = {
  * in index.html when ready to monetize. Ad containers stay hidden until enabled.
  */
 export const SITE_CONFIG = {
-  APP_NAME: 'MeasureMyCrimp',
+  APP_NAME: 'CrimpForge',
   APP_VERSION: '1.0.0',
   ADS_ENABLED: false,
   /** 'none' | 'plausible' | 'ga4' | 'custom' */

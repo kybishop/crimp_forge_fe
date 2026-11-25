@@ -20,7 +20,7 @@ import {
 } from './ui/exporter.js';
 
 /**
- * MeasureMyCrimp: Main application controller.
+ * CrimpForge: Main application controller.
  * 100% client-side static web app: photo decoding, ID-1 card calibration,
  * hand silhouette detection, uniform parallax correction, multi-photo consensus,
  * and spec exports.
@@ -325,8 +325,8 @@ function bindControls() {
       const hand = state.combinedMetrics.multiShot?.hand || getActiveShot()?.hand || 'right';
       const isBi = Boolean(state.combinedMetrics.multiShot?.isBilateral);
       const filename = isBi
-        ? `measuremycrimp-bilateral-${hand}-edge.scad`
-        : `measuremycrimp-${hand}-edge.scad`;
+        ? `crimpforge-bilateral-${hand}-edge.scad`
+        : `crimpforge-${hand}-edge.scad`;
       downloadTextFile(filename, formatOpenScad(state.combinedMetrics, hand));
       showToast('Downloaded OpenSCAD 3D-print file!');
       trackEvent('export_scad', { shots: state.shots.length });

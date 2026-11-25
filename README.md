@@ -1,4 +1,4 @@
-# MeasureMyCrimp
+# CrimpForge
 
 **100% client-side, zero-dependency static web app** that automatically measures climbing finger offsets, pad widths, and spacing from a single overhead photo calibrated against any standard ISO/IEC 7810 ID-1 card (`85.60 × 53.98 mm`).
 

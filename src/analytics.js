@@ -7,7 +7,7 @@ import { SITE_CONFIG } from './config.js';
  */
 export function trackEvent(eventName, props = {}) {
   if (SITE_CONFIG.DEBUG_ANALYTICS) {
-    console.debug('[MeasureMyCrimp analytics]', eventName, props);
+    console.debug(`[${SITE_CONFIG.APP_NAME} analytics]`, eventName, props);
   }
 
   if (SITE_CONFIG.ANALYTICS_PROVIDER === 'none') {
