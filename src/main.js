@@ -109,9 +109,10 @@ const DEFAULT_CHECKOUT_BTN_TEXT = 'Order Custom Unlevel Alpha';
 let turnstileToken = null;
 let turnstileWidgetId = null;
 
-function initTurnstileWidget() {
+function ensureTurnstileWidget() {
   const siteKey = SITE_CONFIG.TURNSTILE_SITE_KEY;
   if (!SITE_CONFIG.ORDERING_ENABLED || !siteKey || !dom.turnstileWidget) return;
+  if (dom.resultsSection?.hidden) return;
 
   dom.turnstileWidget.hidden = false;
 
@@ -125,6 +126,7 @@ function initTurnstileWidget() {
       },
       'expired-callback': () => {
         turnstileToken = null;
+        resetTurnstileWidget();
       },
       'error-callback': () => {
         turnstileToken = null;
@@ -149,6 +151,14 @@ function initTurnstileWidget() {
   script.defer = true;
   script.dataset.turnstileScript = '1';
   script.addEventListener('load', renderWidget, { once: true });
+  script.addEventListener(
+    'error',
+    () => {
+      turnstileToken = null;
+      script.remove();
+    },
+    { once: true },
+  );
   document.head.appendChild(script);
 }
 
@@ -222,11 +232,12 @@ const cameraModal = new CameraModal(dom.cameraModal, (capturedCanvas) => {
 function init() {
   initAdSlots();
   bindControls();
-  initTurnstileWidget();
   syncToggleUI();
-  window.addEventListener('pageshow', () => {
+  window.addEventListener('pageshow', (event) => {
     resetCheckoutButton();
-    resetTurnstileWidget();
+    if (event.persisted) {
+      resetTurnstileWidget();
+    }
   });
 }
 
@@ -388,7 +399,12 @@ function bindControls() {
       return;
     }
     if (SITE_CONFIG.TURNSTILE_SITE_KEY && !turnstileToken) {
-      const msg = 'Please wait a moment for the bot check above to finish, then try again.';
+      if (turnstileWidgetId === null) {
+        ensureTurnstileWidget();
+      } else {
+        resetTurnstileWidget();
+      }
+      const msg = 'Refreshing the bot check above. Please wait a moment and click Order again.';
       if (dom.orderCardNote) dom.orderCardNote.textContent = msg;
       showToast(msg);
       return;
@@ -1107,6 +1123,7 @@ function renderResults() {
   if (dom.orderCardNote) {
     dom.orderCardNote.textContent = DEFAULT_ORDER_CARD_NOTE;
   }
+  ensureTurnstileWidget();
 }
 
 function renderQualityReport(shot, ms) {

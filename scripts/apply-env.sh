@@ -15,13 +15,16 @@ PRESET_TURNSTILE_SITE_KEY="${TURNSTILE_SITE_KEY-__UNSET__}"
 PRESET_ORDERING_ENABLED="${ORDERING_ENABLED-__UNSET__}"
 
 if [ -f "$ENV_FILE" ]; then
-  while IFS= read -r line || [ -n "$line" ]; do
+  while IFS= read -r raw_line || [ -n "$raw_line" ]; do
+    line=$(printf '%s' "$raw_line" | tr -d '\r')
     case "$line" in
       ''|'#'*) continue ;;
     esac
+    case "$line" in
+      export\ *) line="${line#export }" ;;
+    esac
     key="${line%%=*}"
     val="${line#*=}"
-    # Strip optional matching single/double quotes around value
     case "$val" in
       \"*\") val="${val#\"}"; val="${val%\"}" ;;
       \'*\') val="${val#\'}"; val="${val%\'}" ;;

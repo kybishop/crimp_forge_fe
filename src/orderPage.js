@@ -16,11 +16,21 @@ const MFG_LABELS = {
   cad_ready: '3D model ready for print batch',
   cad_failed: 'Under engineer review',
   batched: 'Scheduled on print plate',
-  printing: 'Printing in Matte ASA',
+  printing: 'Printing your custom block',
   qc_passed: 'Passed quality check',
   shipped: 'Shipped',
   cancelled: 'Cancelled',
 };
+
+function formatSlug(slug) {
+  return String(slug || '')
+    .split('_')
+    .filter(Boolean)
+    .map((part) => (part.toLowerCase() === 'asa' || part.toLowerCase() === 'sls' || part.toLowerCase() === 'pa12'
+      ? part.toUpperCase()
+      : part.charAt(0).toUpperCase() + part.slice(1)))
+    .join(' ');
+}
 
 const headingEl = document.getElementById('order-heading');
 const subtitleEl = document.getElementById('order-subtitle');
@@ -34,12 +44,14 @@ const trackingEl = document.getElementById('order-tracking');
 const trackingTextEl = document.getElementById('order-tracking-text');
 
 let pollTimer = null;
+let activeToken = null;
 
 async function loadStatus(token, attempt = 0) {
   clearTimeout(pollTimer);
   if (refreshWrapEl) refreshWrapEl.hidden = true;
   try {
     const data = await fetchOrderStatus({ token });
+    if (token !== activeToken) return;
     renderOrder(data);
 
     if (data.status === 'draft') {
@@ -52,6 +64,7 @@ async function loadStatus(token, attempt = 0) {
       }
     }
   } catch (err) {
+    if (token !== activeToken) return;
     // Under zero-DB-before-payment, the order row is created when Stripe's webhook completes
     // (typically < 1-2s after redirect), so retry 404 briefly before showing an error.
     if (err.status === 404 && attempt < 10) {
@@ -88,8 +101,8 @@ function renderOrder(data) {
     const row = document.createElement('div');
     row.className = 'order-item-row';
     const title = document.createElement('strong');
-    const material = String(item.material || '').replaceAll('_', ' ');
-    const color = String(item.color || '').replaceAll('_', ' ');
+    const material = formatSlug(item.material);
+    const color = formatSlug(item.color);
     title.textContent = `Block ${idx + 1}: ${material} (${color})`;
     const state = document.createElement('span');
     state.textContent = MFG_LABELS[item.mfg_status] || item.mfg_status;
@@ -110,12 +123,25 @@ function showError(msg) {
   errorEl.hidden = false;
   errorTextEl.textContent = msg;
   pillEl.textContent = 'Unavailable';
+  subtitleEl.textContent = 'A valid private status link is required to view order progress.';
 }
 
-const token = extractOrderTokenFromHash(window.location.hash);
-if (!token) {
-  showError('Open the private status link from your CrimpForge checkout confirmation or receipt email.');
-} else {
-  refreshBtnEl?.addEventListener('click', () => loadStatus(token, 0));
-  loadStatus(token);
+function initFromHash() {
+  clearTimeout(pollTimer);
+  activeToken = extractOrderTokenFromHash(window.location.hash);
+  if (!activeToken) {
+    itemsListEl.innerHTML = '';
+    trackingEl.hidden = true;
+    if (refreshWrapEl) refreshWrapEl.hidden = true;
+    showError('Open the private status link from your CrimpForge checkout confirmation or receipt email.');
+  } else {
+    loadStatus(activeToken, 0);
+  }
 }
+
+refreshBtnEl?.addEventListener('click', () => {
+  if (activeToken) loadStatus(activeToken, 0);
+});
+window.addEventListener('hashchange', initFromHash);
+
+initFromHash();
