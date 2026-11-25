@@ -40,6 +40,8 @@ export const FINGER_META = {
 export const SITE_CONFIG = {
   APP_NAME: 'CrimpForge',
   APP_VERSION: '1.0.0',
+  API_BASE_URL: 'https://api.crimpforge.com',
+  ORDERING_ENABLED: true,
   ADS_ENABLED: false,
   /** 'none' | 'plausible' | 'ga4' | 'custom' */
   ANALYTICS_PROVIDER: 'none',

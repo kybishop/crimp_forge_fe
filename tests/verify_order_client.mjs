@@ -1,0 +1,127 @@
+import {
+  createCustomOrderCheckout,
+  extractOrderTokenFromHash,
+  fetchOrderStatus,
+  generateIdempotencyKey,
+  validateSpecForOrdering,
+} from '../src/ui/orderClient.js';
+
+let passed = 0;
+let failed = 0;
+
+function assert(cond, msg) {
+  if (cond) {
+    passed += 1;
+  } else {
+    failed += 1;
+    print(`FAIL: ${msg}`);
+  }
+}
+
+const validSpec = {
+  generator: 'CrimpForge',
+  version: '1.0.0',
+  hand: 'both',
+  units: 'mm',
+  offsetsFromMiddleMm: { index: -8.0, middle: 0.0, ring: -5.0, pinky: -20.0 },
+  widthsMm: { index: 19.0, middle: 20.5, ring: 19.0, pinky: 16.0 },
+  byHand: {
+    left: {
+      shotCount: 2,
+      offsetsFromMiddleMm: { index: -8.0, middle: 0.0, ring: -5.0, pinky: -20.0 },
+      widthsMm: { index: 19.0, middle: 20.5, ring: 19.0, pinky: 16.0 },
+    },
+    right: {
+      shotCount: 2,
+      offsetsFromMiddleMm: { index: -8.5, middle: 0.0, ring: -5.5, pinky: -20.5 },
+      widthsMm: { index: 19.5, middle: 21.0, ring: 19.5, pinky: 16.5 },
+    },
+  },
+};
+
+assert(validateSpecForOrdering(validSpec).ok === true, 'valid bilateral spec passes');
+
+const tooDeepSpec = JSON.parse(JSON.stringify(validSpec));
+tooDeepSpec.byHand.left.offsetsFromMiddleMm.index = 5.0;
+tooDeepSpec.byHand.left.offsetsFromMiddleMm.pinky = -35.5;
+assert(validateSpecForOrdering(tooDeepSpec).ok === false, 'asymmetric 40.5mm drop rejected');
+
+const exactMaxDropSpec = JSON.parse(JSON.stringify(validSpec));
+exactMaxDropSpec.byHand.left.offsetsFromMiddleMm.index = 5.0;
+exactMaxDropSpec.byHand.left.offsetsFromMiddleMm.pinky = -35.0;
+assert(validateSpecForOrdering(exactMaxDropSpec).ok === true, 'exact 40.0mm drop passes');
+
+const k1 = generateIdempotencyKey();
+const k2 = generateIdempotencyKey();
+assert(k1.length >= 16 && k1 !== k2, 'idempotency keys are unique and >= 16 chars');
+
+assert(
+  extractOrderTokenFromHash('#token=abcdefghijklmnopqrstuvwxyz123456') === 'abcdefghijklmnopqrstuvwxyz123456',
+  'extracts #token from URL fragment',
+);
+assert(extractOrderTokenFromHash('#token=short') === null, 'rejects short order tokens');
+assert(extractOrderTokenFromHash('') === null, 'handles empty hash');
+
+// End-to-end mocked checkout & status flow
+const calls = [];
+const mockFetch = async (url, init) => {
+  calls.push({ url, init });
+  if (url.endsWith('/api/v1/hand-specs')) {
+    return {
+      ok: true,
+      json: async () => ({
+        public_token: 'cf_spec_testtoken1234567890',
+        estimated_bbox_mm: { w: 120.0, h: 120.0, d: 30.0 },
+      }),
+    };
+  }
+  if (url.endsWith('/api/v1/checkout-sessions')) {
+    return {
+      ok: true,
+      json: async () => ({
+        checkout_url: 'https://checkout.stripe.com/pay/cs_test_999',
+        status_token: 'tok_status_12345678901234567890',
+      }),
+    };
+  }
+  if (url.endsWith('/api/v1/orders/status')) {
+    return {
+      ok: true,
+      json: async () => ({
+        order_number: 1042,
+        status: 'in_production',
+        items: [{ sku: 'unlevel_alpha_v1', material: 'matte_asa', color: 'charcoal_black', mfg_status: 'printing' }],
+      }),
+    };
+  }
+  return { ok: false, json: async () => ({ error: 'unexpected_url' }) };
+};
+
+(async () => {
+  const res = await createCustomOrderCheckout({
+    specPayload: validSpec,
+    options: { color: 'slate', edgeDepthMm: 20, quantity: 2 },
+    apiBaseUrl: 'https://api.crimpforge.com',
+    fetchImpl: mockFetch,
+  });
+
+  assert(res.checkoutUrl === 'https://checkout.stripe.com/pay/cs_test_999', 'returns checkoutUrl');
+  assert(res.handSpecToken === 'cf_spec_testtoken1234567890', 'returns handSpecToken');
+  assert(calls.length === 2, 'made 2 API calls for checkout');
+  assert(
+    typeof calls[1].init.headers['Idempotency-Key'] === 'string' &&
+      calls[1].init.headers['Idempotency-Key'].length >= 16,
+    'sent Idempotency-Key header on checkout',
+  );
+
+  const status = await fetchOrderStatus({
+    token: res.statusToken,
+    apiBaseUrl: 'https://api.crimpforge.com',
+    fetchImpl: mockFetch,
+  });
+  assert(status.order_number === 1042, 'fetched order status');
+  assert(calls[2].init.headers['X-Order-Token'] === res.statusToken, 'sent X-Order-Token header');
+
+  print(`Order client tests: ${passed} passed, ${failed} failed.`);
+  if (failed > 0) throw new Error('Order client tests failed');
+})();

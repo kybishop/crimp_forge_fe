@@ -1,4 +1,4 @@
-import { CARD, DEFAULT_FINGER_HEIGHT_MM, FINGER_META } from './config.js';
+import { CARD, DEFAULT_FINGER_HEIGHT_MM, FINGER_META, SITE_CONFIG } from './config.js';
 import { initAdSlots, trackEvent } from './analytics.js';
 import { parseJpegExif } from './cv/exif.js';
 import { buildCardCalibration } from './cv/homography.js';
@@ -18,6 +18,7 @@ import {
   formatSpecText,
   formatVal,
 } from './ui/exporter.js';
+import { createCustomOrderCheckout, validateSpecForOrdering } from './ui/orderClient.js';
 
 /**
  * CrimpForge: Main application controller.
@@ -89,6 +90,13 @@ const dom = {
   copyJsonBtn: document.getElementById('copy-json-btn'),
   downloadPngBtn: document.getElementById('download-png-btn'),
   downloadScadBtn: document.getElementById('download-scad-btn'),
+  orderCard: document.getElementById('order-card'),
+  orderColor: document.getElementById('order-color'),
+  orderCordColor: document.getElementById('order-cord-color'),
+  orderEdgeDepth: document.getElementById('order-edge-depth'),
+  orderQty: document.getElementById('order-qty'),
+  orderCheckoutBtn: document.getElementById('order-checkout-btn'),
+  orderCardNote: document.getElementById('order-card-note'),
 
   toast: document.getElementById('toast'),
   poseHint: document.getElementById('pose-hint'),
@@ -332,6 +340,43 @@ function bindControls() {
       trackEvent('export_scad', { shots: state.shots.length });
     } catch {
       showToast('Could not generate OpenSCAD file.');
+    }
+  });
+
+  if (dom.orderCard && !SITE_CONFIG.ORDERING_ENABLED) {
+    dom.orderCard.hidden = true;
+  }
+
+  dom.orderCheckoutBtn?.addEventListener('click', async () => {
+    if (!state.combinedMetrics) return;
+    const hand = state.combinedMetrics.multiShot?.hand || getActiveShot()?.hand || 'right';
+    const specPayload = JSON.parse(formatSpecJson(state.combinedMetrics, hand));
+    const check = validateSpecForOrdering(specPayload);
+    if (!check.ok) {
+      if (dom.orderCardNote) dom.orderCardNote.textContent = check.message;
+      showToast(check.message);
+      return;
+    }
+
+    const originalText = dom.orderCheckoutBtn.textContent;
+    dom.orderCheckoutBtn.disabled = true;
+    dom.orderCheckoutBtn.textContent = 'Starting Stripe Checkout...';
+    try {
+      const { checkoutUrl } = await createCustomOrderCheckout({
+        specPayload,
+        options: {
+          color: dom.orderColor?.value || 'charcoal_black',
+          cordColor: dom.orderCordColor?.value || 'black_silver',
+          edgeDepthMm: Number(dom.orderEdgeDepth?.value || 22),
+          quantity: Number(dom.orderQty?.value || 1),
+        },
+      });
+      trackEvent('checkout_started', { shots: state.shots.length });
+      window.location.assign(checkoutUrl);
+    } catch (err) {
+      showToast(err.message || 'Could not start checkout.');
+      dom.orderCheckoutBtn.disabled = false;
+      dom.orderCheckoutBtn.textContent = originalText;
     }
   });
 }
