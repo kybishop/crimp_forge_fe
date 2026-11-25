@@ -5,6 +5,14 @@
   Permissions-Policy: camera=(self), gyroscope=(self), accelerometer=(self)
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.crimpforge.com; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
 
+/order
+  Referrer-Policy: no-referrer
+  Cache-Control: no-store
+
+/order.html
+  Referrer-Policy: no-referrer
+  Cache-Control: no-store
+
 /src/*
   Cache-Control: public, max-age=0, must-revalidate
 

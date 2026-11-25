@@ -115,8 +115,25 @@ const dom = {
   },
 };
 
+const DEFAULT_ORDER_CARD_NOTE =
+  'Only your numeric millimeter profile is sent on checkout. Your photos never leave your device.';
+
 function getActiveShot() {
   return state.shots.find((s) => s.id === state.activeShotId) || null;
+}
+
+function isCheckoutBlocked() {
+  const isDemoOnly = state.shots.length > 0 && state.shots.every((s) => s.isDemo);
+  if (isDemoOnly) {
+    return 'Upload or snap a real photo of your hand before ordering a custom block.';
+  }
+  const activeShot = getActiveShot();
+  const ms = state.combinedMetrics?.multiShot;
+  const isUnreliable = Boolean(ms ? ms.unreliable : activeShot?.qualityReport?.unreliable);
+  if (isUnreliable) {
+    return 'Measurement confidence is too low to order. Retake a clearer photo or drag the handles manually to verify first.';
+  }
+  return null;
 }
 
 const editor = new CanvasEditor(dom.editorCanvas, {
@@ -349,6 +366,13 @@ function bindControls() {
 
   dom.orderCheckoutBtn?.addEventListener('click', async () => {
     if (!state.combinedMetrics) return;
+    const blockReason = isCheckoutBlocked();
+    if (blockReason) {
+      if (dom.orderCardNote) dom.orderCardNote.textContent = blockReason;
+      showToast(blockReason);
+      return;
+    }
+
     const hand = state.combinedMetrics.multiShot?.hand || getActiveShot()?.hand || 'right';
     const specPayload = JSON.parse(formatSpecJson(state.combinedMetrics, hand));
     const check = validateSpecForOrdering(specPayload);
@@ -357,6 +381,7 @@ function bindControls() {
       showToast(check.message);
       return;
     }
+    if (dom.orderCardNote) dom.orderCardNote.textContent = DEFAULT_ORDER_CARD_NOTE;
 
     const originalText = dom.orderCheckoutBtn.textContent;
     dom.orderCheckoutBtn.disabled = true;
@@ -371,9 +396,14 @@ function bindControls() {
           quantity: Number(dom.orderQty?.value || 1),
         },
       });
+      const parsedUrl = new URL(checkoutUrl);
+      if (parsedUrl.protocol !== 'https:') {
+        throw new Error('Checkout redirect URL must use HTTPS.');
+      }
       trackEvent('checkout_started', { shots: state.shots.length });
-      window.location.assign(checkoutUrl);
+      window.location.assign(parsedUrl.toString());
     } catch (err) {
+      if (dom.orderCardNote) dom.orderCardNote.textContent = err.message || 'Could not start checkout.';
       showToast(err.message || 'Could not start checkout.');
       dom.orderCheckoutBtn.disabled = false;
       dom.orderCheckoutBtn.textContent = originalText;
@@ -1064,6 +1094,10 @@ function renderResults() {
 
   // Photo Quality & Repeatability diagnostics
   renderQualityReport(shot, ms);
+
+  if (dom.orderCardNote) {
+    dom.orderCardNote.textContent = DEFAULT_ORDER_CARD_NOTE;
+  }
 }
 
 function renderQualityReport(shot, ms) {

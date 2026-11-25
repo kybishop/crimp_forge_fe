@@ -2,10 +2,37 @@ import { SITE_CONFIG } from '../config.js';
 
 const FINGER_IDS = ['index', 'middle', 'ring', 'pinky'];
 const MAX_PER_HAND_DROP_MM = 40.0;
+const MIN_OFFSET_MM = -45.0;
+const MAX_INDEX_RING_OFFSET_MM = 10.0;
+const MAX_PINKY_OFFSET_MM = 5.0;
+const MAX_MIDDLE_ABS_OFFSET_MM = 0.05;
 const MIN_WIDTH_MM = 7.0;
 const MAX_WIDTH_MM = 34.0;
 const MIN_SPAN_MM = 38.0;
 const MAX_SPAN_MM = 120.0;
+
+function formatApiError(data, fallback) {
+  if (data && typeof data.message === 'string' && data.message.trim()) {
+    return data.message;
+  }
+  if (data && data.details && typeof data.details === 'object') {
+    const parts = [];
+    for (const [field, msgs] of Object.entries(data.details)) {
+      if (Array.isArray(msgs) && msgs.length) {
+        parts.push(`${field}: ${msgs.join(', ')}`);
+      } else if (typeof msgs === 'string') {
+        parts.push(`${field}: ${msgs}`);
+      }
+    }
+    if (parts.length) {
+      return `${fallback} (${parts.join('; ')})`;
+    }
+  }
+  if (data && typeof data.error === 'string' && data.error.trim()) {
+    return `${fallback} (${data.error})`;
+  }
+  return fallback;
+}
 
 /**
  * Mirrors the backend hand_specs printability bounds before sending a network request.
@@ -37,6 +64,30 @@ export function validateSpecForOrdering(specPayload) {
     const offsetVals = [0, off.index, off.ring, off.pinky];
     if (offsetVals.some((v) => typeof v !== 'number' || !Number.isFinite(v))) {
       return { ok: false, message: `${label} hand finger offsets must be valid numbers.` };
+    }
+    if (
+      off.middle !== undefined &&
+      (typeof off.middle !== 'number' || !Number.isFinite(off.middle) || Math.abs(off.middle) > MAX_MIDDLE_ABS_OFFSET_MM)
+    ) {
+      return { ok: false, message: `${label} middle finger offset must be 0.0 mm.` };
+    }
+    if (off.index < MIN_OFFSET_MM || off.index > MAX_INDEX_RING_OFFSET_MM) {
+      return {
+        ok: false,
+        message: `${label} index offset must be between ${MIN_OFFSET_MM} and ${MAX_INDEX_RING_OFFSET_MM} mm.`,
+      };
+    }
+    if (off.ring < MIN_OFFSET_MM || off.ring > MAX_INDEX_RING_OFFSET_MM) {
+      return {
+        ok: false,
+        message: `${label} ring offset must be between ${MIN_OFFSET_MM} and ${MAX_INDEX_RING_OFFSET_MM} mm.`,
+      };
+    }
+    if (off.pinky < MIN_OFFSET_MM || off.pinky > MAX_PINKY_OFFSET_MM) {
+      return {
+        ok: false,
+        message: `${label} pinky offset must be between ${MIN_OFFSET_MM} and ${MAX_PINKY_OFFSET_MM} mm.`,
+      };
     }
     const maxDrop = Math.max(...offsetVals) - Math.min(...offsetVals);
     if (maxDrop > MAX_PER_HAND_DROP_MM) {
@@ -99,7 +150,7 @@ export async function createCustomOrderCheckout({
   });
   const specData = await specRes.json().catch(() => ({}));
   if (!specRes.ok || !specData.public_token) {
-    throw new Error(specData.message || 'Could not save your hand measurements. Please try again.');
+    throw new Error(formatApiError(specData, 'Could not save your hand measurements. Please try again.'));
   }
 
   const checkoutBody = {
@@ -127,7 +178,7 @@ export async function createCustomOrderCheckout({
   });
   const sessionData = await sessionRes.json().catch(() => ({}));
   if (!sessionRes.ok || !sessionData.checkout_url) {
-    throw new Error(sessionData.message || 'Could not start Stripe Checkout. Please try again.');
+    throw new Error(formatApiError(sessionData, 'Could not start Stripe Checkout. Please try again.'));
   }
 
   return {
@@ -144,10 +195,14 @@ export function extractOrderTokenFromHash(hashString) {
   for (const part of cleaned.split('&')) {
     const eqIdx = part.indexOf('=');
     if (eqIdx <= 0) continue;
-    const key = decodeURIComponent(part.slice(0, eqIdx));
-    if (key === 'token') {
-      const token = decodeURIComponent(part.slice(eqIdx + 1));
-      return token.length >= 16 ? token : null;
+    try {
+      const key = decodeURIComponent(part.slice(0, eqIdx));
+      if (key === 'token') {
+        const token = decodeURIComponent(part.slice(eqIdx + 1));
+        return token.length >= 16 ? token : null;
+      }
+    } catch {
+      return null;
     }
   }
   return null;

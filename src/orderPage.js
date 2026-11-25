@@ -28,19 +28,32 @@ const pillEl = document.getElementById('order-state-pill');
 const errorEl = document.getElementById('order-error');
 const errorTextEl = document.getElementById('order-error-text');
 const itemsListEl = document.getElementById('order-items-list');
+const refreshWrapEl = document.getElementById('order-refresh-wrap');
+const refreshBtnEl = document.getElementById('order-refresh-btn');
 const trackingEl = document.getElementById('order-tracking');
 const trackingTextEl = document.getElementById('order-tracking-text');
 
+let pollTimer = null;
+
 async function loadStatus(token, attempt = 0) {
+  clearTimeout(pollTimer);
+  if (refreshWrapEl) refreshWrapEl.hidden = true;
   try {
     const data = await fetchOrderStatus({ token });
     renderOrder(data);
 
-    if (data.status === 'draft' && attempt < 10) {
-      setTimeout(() => loadStatus(token, attempt + 1), 2500);
+    if (data.status === 'draft') {
+      if (attempt < 10) {
+        pollTimer = setTimeout(() => loadStatus(token, attempt + 1), 2500);
+      } else {
+        subtitleEl.textContent =
+          'Payment confirmation is taking longer than expected. Click Refresh Status to check again.';
+        if (refreshWrapEl) refreshWrapEl.hidden = false;
+      }
     }
   } catch (err) {
     showError(err.message || 'Could not load order status.');
+    if (refreshWrapEl) refreshWrapEl.hidden = false;
   }
 }
 
@@ -60,7 +73,9 @@ function renderOrder(data) {
     const row = document.createElement('div');
     row.className = 'order-item-row';
     const title = document.createElement('strong');
-    title.textContent = `Block ${idx + 1}: ${item.material.replace('_', ' ')} (${item.color.replace('_', ' ')})`;
+    const material = String(item.material || '').replaceAll('_', ' ');
+    const color = String(item.color || '').replaceAll('_', ' ');
+    title.textContent = `Block ${idx + 1}: ${material} (${color})`;
     const state = document.createElement('span');
     state.textContent = MFG_LABELS[item.mfg_status] || item.mfg_status;
     row.append(title, state);
@@ -86,5 +101,6 @@ const token = extractOrderTokenFromHash(window.location.hash);
 if (!token) {
   showError('Open the private status link from your CrimpForge checkout confirmation or receipt email.');
 } else {
+  refreshBtnEl?.addEventListener('click', () => loadStatus(token, 0));
   loadStatus(token);
 }

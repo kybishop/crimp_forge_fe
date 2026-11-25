@@ -6,6 +6,8 @@ import {
   validateSpecForOrdering,
 } from '../src/ui/orderClient.js';
 
+const log = typeof print === 'function' ? print : console.log;
+
 let passed = 0;
 let failed = 0;
 
@@ -14,7 +16,7 @@ function assert(cond, msg) {
     passed += 1;
   } else {
     failed += 1;
-    print(`FAIL: ${msg}`);
+    log(`FAIL: ${msg}`);
   }
 }
 
@@ -51,6 +53,18 @@ exactMaxDropSpec.byHand.left.offsetsFromMiddleMm.index = 5.0;
 exactMaxDropSpec.byHand.left.offsetsFromMiddleMm.pinky = -35.0;
 assert(validateSpecForOrdering(exactMaxDropSpec).ok === true, 'exact 40.0mm drop passes');
 
+const badIndexOffset = JSON.parse(JSON.stringify(validSpec));
+badIndexOffset.byHand.left.offsetsFromMiddleMm.index = 12.0;
+assert(validateSpecForOrdering(badIndexOffset).ok === false, 'index offset > 10mm rejected');
+
+const badPinkyOffset = JSON.parse(JSON.stringify(validSpec));
+badPinkyOffset.byHand.right.offsetsFromMiddleMm.pinky = 6.0;
+assert(validateSpecForOrdering(badPinkyOffset).ok === false, 'pinky offset > 5mm rejected');
+
+const badMiddleOffset = JSON.parse(JSON.stringify(validSpec));
+badMiddleOffset.byHand.right.offsetsFromMiddleMm.middle = 1.0;
+assert(validateSpecForOrdering(badMiddleOffset).ok === false, 'non-zero middle offset rejected');
+
 const k1 = generateIdempotencyKey();
 const k2 = generateIdempotencyKey();
 assert(k1.length >= 16 && k1 !== k2, 'idempotency keys are unique and >= 16 chars');
@@ -60,6 +74,7 @@ assert(
   'extracts #token from URL fragment',
 );
 assert(extractOrderTokenFromHash('#token=short') === null, 'rejects short order tokens');
+assert(extractOrderTokenFromHash('#token=%E0%A4%A') === null, 'returns null on malformed percent-encoding');
 assert(extractOrderTokenFromHash('') === null, 'handles empty hash');
 
 // End-to-end mocked checkout & status flow
@@ -122,6 +137,31 @@ const mockFetch = async (url, init) => {
   assert(status.order_number === 1042, 'fetched order status');
   assert(calls[2].init.headers['X-Order-Token'] === res.statusToken, 'sent X-Order-Token header');
 
-  print(`Order client tests: ${passed} passed, ${failed} failed.`);
-  if (failed > 0) throw new Error('Order client tests failed');
+  // Verify details formatting when server returns validation_failed without message
+  let formattedErr = '';
+  try {
+    await createCustomOrderCheckout({
+      specPayload: validSpec,
+      apiBaseUrl: 'https://api.crimpforge.com',
+      fetchImpl: async () => ({
+        ok: false,
+        json: async () => ({
+          error: 'validation_failed',
+          details: { left_pinky_offset_mm: ['must be less than or equal to 5.0'] },
+        }),
+      }),
+    });
+  } catch (err) {
+    formattedErr = err.message;
+  }
+  assert(
+    formattedErr.includes('left_pinky_offset_mm: must be less than or equal to 5.0'),
+    'formats server validation details into readable error message',
+  );
+
+  log(`Order client tests: ${passed} passed, ${failed} failed.`);
+  if (failed > 0) {
+    if (typeof process !== 'undefined') process.exitCode = 1;
+    throw new Error('Order client tests failed');
+  }
 })();
