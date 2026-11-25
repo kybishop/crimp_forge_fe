@@ -8,7 +8,7 @@
     <meta name="referrer" content="no-referrer" />
     <meta name="theme-color" content="#0f1318" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-    <link rel="stylesheet" href="./styles.css?v=22" />
+    <link rel="stylesheet" href="./styles.css?v=23" />
   </head>
   <body>
     <header class="site-header">
@@ -26,39 +26,48 @@
           </div>
         </a>
         <div class="header-right">
-          <div class="header-origin" aria-label="Made with love in Asheville, NC, USA">
-            <span class="header-origin__text">Made with love in Asheville, NC</span>
-            <svg class="header-origin__flag" viewBox="0 0 26 18" width="20" height="14" aria-hidden="true">
-              <rect width="26" height="18" rx="1.5" fill="#ffffff" />
-              <g fill="#dc2626">
-                <rect y="0" width="26" height="1.4" />
-                <rect y="2.8" width="26" height="1.4" />
-                <rect y="5.6" width="26" height="1.4" />
-                <rect y="8.4" width="26" height="1.4" />
-                <rect y="11.2" width="26" height="1.4" />
-                <rect y="14" width="26" height="1.4" />
-                <rect y="16.6" width="26" height="1.4" />
-              </g>
-              <rect width="11.2" height="9.8" fill="#1d4ed8" />
-              <g fill="#ffffff">
-                <circle cx="2.2" cy="2.1" r="0.6" />
-                <circle cx="4.6" cy="2.1" r="0.6" />
-                <circle cx="7.0" cy="2.1" r="0.6" />
-                <circle cx="9.4" cy="2.1" r="0.6" />
-                <circle cx="3.4" cy="4.0" r="0.6" />
-                <circle cx="5.8" cy="4.0" r="0.6" />
-                <circle cx="8.2" cy="4.0" r="0.6" />
-                <circle cx="2.2" cy="5.9" r="0.6" />
-                <circle cx="4.6" cy="5.9" r="0.6" />
-                <circle cx="7.0" cy="5.9" r="0.6" />
-                <circle cx="9.4" cy="5.9" r="0.6" />
-                <circle cx="3.4" cy="7.8" r="0.6" />
-                <circle cx="5.8" cy="7.8" r="0.6" />
-                <circle cx="8.2" cy="7.8" r="0.6" />
-              </g>
-            </svg>
-          </div>
           <a href="./" class="btn btn--ghost btn--sm">Back to Measure Tool</a>
+          <div class="header-origin">
+            <button
+              type="button"
+              class="header-origin__flag-btn"
+              aria-label="Made with love in Asheville, NC"
+              aria-describedby="header-origin-tooltip"
+            >
+              <svg class="header-origin__flag" viewBox="0 0 26 18" width="22" height="15" aria-hidden="true">
+                <rect width="26" height="18" rx="1.5" fill="#ffffff" />
+                <g fill="#dc2626">
+                  <rect y="0" width="26" height="1.4" />
+                  <rect y="2.8" width="26" height="1.4" />
+                  <rect y="5.6" width="26" height="1.4" />
+                  <rect y="8.4" width="26" height="1.4" />
+                  <rect y="11.2" width="26" height="1.4" />
+                  <rect y="14" width="26" height="1.4" />
+                  <rect y="16.6" width="26" height="1.4" />
+                </g>
+                <rect width="11.2" height="9.8" fill="#1d4ed8" />
+                <g fill="#ffffff">
+                  <circle cx="2.2" cy="2.1" r="0.6" />
+                  <circle cx="4.6" cy="2.1" r="0.6" />
+                  <circle cx="7.0" cy="2.1" r="0.6" />
+                  <circle cx="9.4" cy="2.1" r="0.6" />
+                  <circle cx="3.4" cy="4.0" r="0.6" />
+                  <circle cx="5.8" cy="4.0" r="0.6" />
+                  <circle cx="8.2" cy="4.0" r="0.6" />
+                  <circle cx="2.2" cy="5.9" r="0.6" />
+                  <circle cx="4.6" cy="5.9" r="0.6" />
+                  <circle cx="7.0" cy="5.9" r="0.6" />
+                  <circle cx="9.4" cy="5.9" r="0.6" />
+                  <circle cx="3.4" cy="7.8" r="0.6" />
+                  <circle cx="5.8" cy="7.8" r="0.6" />
+                  <circle cx="8.2" cy="7.8" r="0.6" />
+                </g>
+              </svg>
+            </button>
+            <span id="header-origin-tooltip" class="header-origin__text" role="tooltip">
+              Made with love in Asheville, NC
+            </span>
+          </div>
         </div>
       </div>
     </header>
