@@ -133,12 +133,17 @@ body {
   transition: opacity 0.16s ease, transform 0.16s ease;
 }
 
-.header-origin__flag-btn:hover + .header-origin__text,
-.header-origin__flag-btn:focus + .header-origin__text,
 .header-origin__flag-btn:focus-visible + .header-origin__text,
 .header-origin--open .header-origin__text {
   opacity: 1;
   transform: translate(0, -50%);
+}
+
+@media (hover: hover) {
+  .header-origin__flag-btn:hover + .header-origin__text {
+    opacity: 1;
+    transform: translate(0, -50%);
+  }
 }
 
 .header-right .header-origin__text {
@@ -154,11 +159,15 @@ body {
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
 }
 
-.header-right .header-origin__flag-btn:hover + .header-origin__text,
-.header-right .header-origin__flag-btn:focus + .header-origin__text,
 .header-right .header-origin__flag-btn:focus-visible + .header-origin__text,
 .header-right .header-origin--open .header-origin__text {
   transform: translateY(0);
+}
+
+@media (hover: hover) {
+  .header-right .header-origin__flag-btn:hover + .header-origin__text {
+    transform: translateY(0);
+  }
 }
 
 /* Main */
@@ -1485,8 +1494,6 @@ body {
     padding: 3px 8px;
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
   }
-  .header-origin__flag-btn:hover + .header-origin__text,
-  .header-origin__flag-btn:focus + .header-origin__text,
   .header-origin__flag-btn:focus-visible + .header-origin__text,
   .header-origin--open .header-origin__text {
     transform: translateY(0);
@@ -1497,9 +1504,6 @@ body {
   .hero-panel,
   .panel {
     padding: 16px;
-  }
-  .order-card {
-    padding: 14px;
   }
   .btn {
     width: 100%;
@@ -1693,4 +1697,10 @@ body {
   margin: 4px 0 0;
   font-family: var(--mono);
   font-size: 0.85rem;
+}
+
+@media (max-width: 600px) {
+  .order-card {
+    padding: 14px;
+  }
 }

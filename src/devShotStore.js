@@ -122,10 +122,11 @@ export async function loadDevSession() {
 
 export async function clearDevSession() {
   if (!isLocalDevHost()) return;
-  ++writeGen;
+  const gen = ++writeGen;
   try {
     const db = await openDb();
     try {
+      if (gen !== writeGen) return;
       await new Promise((resolve, reject) => {
         const tx = db.transaction(STORE_NAME, 'readwrite');
         tx.objectStore(STORE_NAME).delete(SESSION_KEY);

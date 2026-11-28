@@ -60,6 +60,11 @@ function setRefreshing(busy) {
 async function loadStatus(token, attempt = 0) {
   clearTimeout(pollTimer);
   const seq = ++activeSeq;
+  errorEl.hidden = true;
+  if (attempt === 0) {
+    pillEl.textContent = 'Loading';
+    pillEl.classList.remove('shot-tray__pill--done');
+  }
   if (refreshWrapEl) refreshWrapEl.hidden = true;
   setRefreshing(true);
 
@@ -94,7 +99,7 @@ async function loadStatus(token, attempt = 0) {
       return;
     }
 
-    const isTokenIssue = !err.status || err.status === 401 || err.status === 404;
+    const isTokenIssue = err.status === 401 || err.status === 404;
     showError(
       err.status === 404
         ? 'Your order is still confirming or the status link is invalid. Click Refresh Status to check again.'
@@ -156,7 +161,8 @@ function bindOriginTooltip() {
   if (!originEl || !flagBtn) return;
   flagBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    originEl.classList.toggle('header-origin--open');
+    const isOpen = originEl.classList.toggle('header-origin--open');
+    if (!isOpen) flagBtn.blur();
   });
   document.addEventListener('click', (e) => {
     if (!originEl.contains(e.target)) originEl.classList.remove('header-origin--open');

@@ -121,10 +121,12 @@ function ensureTurnstileWidget() {
 
   const renderWidget = () => {
     if (!window.turnstile || turnstileWidgetId !== null || dom.resultsSection?.hidden || isCheckoutBlocked()) return;
+    const widgetSize =
+      dom.turnstileWidget.clientWidth > 0 && dom.turnstileWidget.clientWidth < 300 ? 'compact' : 'flexible';
     const widgetId = window.turnstile.render(dom.turnstileWidget, {
       sitekey: siteKey,
       theme: 'dark',
-      size: 'flexible',
+      size: widgetSize,
       callback: (token) => {
         turnstileToken = token;
         turnstileErrored = false;
@@ -286,107 +288,118 @@ async function restoreDevSessionIfPresent() {
   if (restoreGen !== devRestoreGen) return;
   if (!saved || !Array.isArray(saved.shots) || !saved.shots.length) return;
 
-  restoringDevSession = true;
+  const restoredShots = [];
   let restoredActiveId = null;
 
-  try {
-    for (const item of saved.shots) {
-      if (restoreGen !== devRestoreGen) return;
-      if (state.shots.length >= MAX_SHOTS) break;
-      if (!item?.imageBlob) continue;
+  for (const item of saved.shots) {
+    if (restoreGen !== devRestoreGen) {
+      restoredShots.forEach(releaseShotResources);
+      return;
+    }
+    if (restoredShots.length >= MAX_SHOTS) break;
+    if (!item?.imageBlob) continue;
+    try {
+      const blobUrl = URL.createObjectURL(item.imageBlob);
+      let img;
       try {
-        const blobUrl = URL.createObjectURL(item.imageBlob);
-        let img;
-        try {
-          img = await loadImageElement(blobUrl);
-        } finally {
-          URL.revokeObjectURL(blobUrl);
-        }
-        if (restoreGen !== devRestoreGen) return;
-        if (!img.naturalWidth || !img.naturalHeight) continue;
+        img = await loadImageElement(blobUrl);
+      } finally {
+        URL.revokeObjectURL(blobUrl);
+      }
+      if (restoreGen !== devRestoreGen) {
+        restoredShots.forEach(releaseShotResources);
+        return;
+      }
+      if (!img.naturalWidth || !img.naturalHeight) continue;
 
-        const canvas = document.createElement('canvas');
-        canvas.width = img.naturalWidth;
-        canvas.height = img.naturalHeight;
-        const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        ctx.drawImage(img, 0, 0);
-        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const canvas = document.createElement('canvas');
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0);
+      const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
 
-        const shot = {
-          id: `shot-${state.nextShotSeq++}`,
-          isDemo: false,
-          _cachedDevBlob: item.imageBlob,
-          thumbUrl: createThumbnailDataUrl(canvas),
-          sourceCanvas: canvas,
-          sourceRgba: imgData.data,
-          sourceW: canvas.width,
-          sourceH: canvas.height,
-          focalLength35mm: item.focalLength35mm ?? null,
+      const shot = {
+        id: `shot-${state.nextShotSeq++}`,
+        isDemo: false,
+        _cachedDevBlob: item.imageBlob,
+        thumbUrl: createThumbnailDataUrl(canvas),
+        sourceCanvas: canvas,
+        sourceRgba: imgData.data,
+        sourceW: canvas.width,
+        sourceH: canvas.height,
+        focalLength35mm: item.focalLength35mm ?? null,
 
-          hand: item.hand === 'left' || item.hand === 'right' ? item.hand : 'right',
-          handAuto: item.hand === 'left' || item.hand === 'right' ? Boolean(item.handAuto) : true,
-          fingerHeightMm: DEFAULT_FINGER_HEIGHT_MM,
-          baselineAngleDeg:
-            typeof item.baselineAngleDeg === 'number' && Number.isFinite(item.baselineAngleDeg)
-              ? item.baselineAngleDeg
-              : 0,
+        hand: item.hand === 'left' || item.hand === 'right' ? item.hand : 'right',
+        handAuto: item.hand === 'left' || item.hand === 'right' ? Boolean(item.handAuto) : true,
+        fingerHeightMm: DEFAULT_FINGER_HEIGHT_MM,
+        baselineAngleDeg:
+          typeof item.baselineAngleDeg === 'number' && Number.isFinite(item.baselineAngleDeg)
+            ? item.baselineAngleDeg
+            : 0,
 
-          calibration: null,
-          cardDetected: false,
-          cardConfidence: 0,
-          cardInfo: null,
-          fingerInfo: null,
-          calibrationManuallyEdited: false,
+        calibration: null,
+        cardDetected: false,
+        cardConfidence: 0,
+        cardInfo: null,
+        fingerInfo: null,
+        calibrationManuallyEdited: false,
 
-          fingers: null,
-          fingersManuallyEdited: false,
-          silhouetteImg: [],
-          metrics: null,
-          qualityReport: null,
-          lastElapsedMs: 0,
-        };
+        fingers: null,
+        fingersManuallyEdited: false,
+        silhouetteImg: [],
+        metrics: null,
+        qualityReport: null,
+        lastElapsedMs: 0,
+      };
 
-        const manualCalib =
-          item.calibrationManuallyEdited && Array.isArray(item.cardCornersPx) && item.cardCornersPx.length === 4
-            ? buildCardCalibration(item.cardCornersPx, shot.sourceW, shot.sourceH, shot.focalLength35mm)
-            : null;
+      const manualCalib =
+        item.calibrationManuallyEdited && Array.isArray(item.cardCornersPx) && item.cardCornersPx.length === 4
+          ? buildCardCalibration(item.cardCornersPx, shot.sourceW, shot.sourceH, shot.focalLength35mm)
+          : null;
 
-        if (manualCalib) {
-          shot.calibration = manualCalib;
-          shot.calibrationManuallyEdited = true;
-          if (item.fingersManuallyEdited && item.fingers) {
-            shot.fingers = item.fingers;
-            shot.fingersManuallyEdited = true;
-            recomputeShotMetrics(shot);
-          } else {
-            runFingerDetectionForShot(shot);
-          }
+      if (manualCalib) {
+        shot.calibration = manualCalib;
+        shot.calibrationManuallyEdited = true;
+        if (item.fingersManuallyEdited && item.fingers) {
+          shot.fingers = item.fingers;
+          shot.fingersManuallyEdited = true;
+          recomputeShotMetrics(shot);
         } else {
-          runFullDetectionForShot(shot);
-          if (item.fingersManuallyEdited && item.fingers) {
-            shot.fingers = item.fingers;
-            shot.fingersManuallyEdited = true;
-            recomputeShotMetrics(shot);
-          }
+          runFingerDetectionForShot(shot);
         }
-
-        state.shots.push(shot);
-        if (item.wasActive) restoredActiveId = shot.id;
-      } catch {
-        // Ignore any corrupted local dev shot
+      } else {
+        runFullDetectionForShot(shot);
+        if (item.fingersManuallyEdited && item.fingers) {
+          shot.fingers = item.fingers;
+          shot.fingersManuallyEdited = true;
+          recomputeShotMetrics(shot);
+        }
       }
-    }
 
-    if (restoreGen !== devRestoreGen) return;
-    if (state.shots.length) {
-      if (saved.viewMode === 'original' || saved.viewMode === 'rectified') {
-        state.viewMode = saved.viewMode;
-      }
-      state.activeShotId = restoredActiveId || state.shots[state.shots.length - 1].id;
-      dom.workspaceSection.hidden = false;
-      dom.resultsSection.hidden = false;
-      syncActiveShotToUI();
+      restoredShots.push(shot);
+      if (item.wasActive) restoredActiveId = shot.id;
+    } catch {
+      // Ignore any corrupted local dev shot
     }
+  }
+
+  if (restoreGen !== devRestoreGen) {
+    restoredShots.forEach(releaseShotResources);
+    return;
+  }
+  if (!restoredShots.length) return;
+
+  restoringDevSession = true;
+  try {
+    state.shots.push(...restoredShots);
+    if (saved.viewMode === 'original' || saved.viewMode === 'rectified') {
+      state.viewMode = saved.viewMode;
+    }
+    state.activeShotId = restoredActiveId || state.shots[state.shots.length - 1].id;
+    dom.workspaceSection.hidden = false;
+    dom.resultsSection.hidden = false;
+    syncActiveShotToUI();
   } finally {
     restoringDevSession = false;
   }
@@ -549,7 +562,8 @@ function bindControls() {
   if (originEl && originFlagBtn) {
     originFlagBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      originEl.classList.toggle('header-origin--open');
+      const isOpen = originEl.classList.toggle('header-origin--open');
+      if (!isOpen) originFlagBtn.blur();
     });
     document.addEventListener('click', (e) => {
       if (!originEl.contains(e.target)) originEl.classList.remove('header-origin--open');

@@ -16,7 +16,14 @@ const ROOT_DIR = fs.realpathSync(path.resolve(__dirname, '..'));
 const PORT = Number(process.env.PORT || 8000);
 const HOST = process.env.HOST || '127.0.0.1';
 
-const BLOCKED_TOP_LEVEL = new Set(['scripts', 'tests', 'mise.toml', 'README.md', '_headers', '_redirects']);
+const BLOCKED_TOP_LEVEL = new Set(['scripts', 'tests', 'mise.toml', 'readme.md', '_headers', '_redirects']);
+
+function isBlockedRelativeSegments(segments) {
+  if (!segments.length) return true;
+  if (segments.some((seg) => seg.startsWith('.'))) return true;
+  if (BLOCKED_TOP_LEVEL.has(segments[0].toLowerCase())) return true;
+  return false;
+}
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -71,9 +78,8 @@ let debounceTimer = null;
 let pendingEvent = null;
 
 function isIgnoredWatchPath(rel) {
-  const parts = rel.split('/');
-  if (parts.some((seg) => seg.startsWith('.'))) return true;
-  if (BLOCKED_TOP_LEVEL.has(parts[0])) return true;
+  const parts = rel.split('/').filter(Boolean);
+  if (isBlockedRelativeSegments(parts)) return true;
   if (rel.endsWith('.swp') || rel.endsWith('~') || rel.endsWith('.tmp')) return true;
   return false;
 }
@@ -132,9 +138,7 @@ function resolveFilePath(urlPath) {
 
   const normalized = path.posix.normalize(decoded);
   const segments = normalized.split('/').filter(Boolean);
-  if (segments.length === 0) return null;
-  if (segments.some((seg) => seg.startsWith('.'))) return null;
-  if (BLOCKED_TOP_LEVEL.has(segments[0])) return null;
+  if (isBlockedRelativeSegments(segments)) return null;
 
   const resolved = path.resolve(ROOT_DIR, ...segments);
   if (!resolved.startsWith(ROOT_DIR + path.sep) && resolved !== ROOT_DIR) {
@@ -188,7 +192,12 @@ const server = http.createServer((req, res) => {
   }
 
   fs.realpath(filePath, (rpErr, realPath) => {
-    if (rpErr || (!realPath.startsWith(ROOT_DIR + path.sep) && realPath !== ROOT_DIR)) {
+    const relSegments = rpErr ? [] : path.relative(ROOT_DIR, realPath).split(path.sep).filter(Boolean);
+    if (
+      rpErr ||
+      (!realPath.startsWith(ROOT_DIR + path.sep) && realPath !== ROOT_DIR) ||
+      isBlockedRelativeSegments(relSegments)
+    ) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
       res.end('Not Found');
       return;
