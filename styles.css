@@ -135,7 +135,8 @@ body {
 
 .header-origin__flag-btn:hover + .header-origin__text,
 .header-origin__flag-btn:focus + .header-origin__text,
-.header-origin__flag-btn:focus-visible + .header-origin__text {
+.header-origin__flag-btn:focus-visible + .header-origin__text,
+.header-origin--open .header-origin__text {
   opacity: 1;
   transform: translate(0, -50%);
 }
@@ -155,7 +156,8 @@ body {
 
 .header-right .header-origin__flag-btn:hover + .header-origin__text,
 .header-right .header-origin__flag-btn:focus + .header-origin__text,
-.header-right .header-origin__flag-btn:focus-visible + .header-origin__text {
+.header-right .header-origin__flag-btn:focus-visible + .header-origin__text,
+.header-right .header-origin--open .header-origin__text {
   transform: translateY(0);
 }
 
@@ -881,8 +883,7 @@ body {
 
 .results-panel--unreliable .spec-cards-grid,
 .results-panel--unreliable .spacing-summary,
-.results-panel--unreliable .edge-preview-card,
-.results-panel--unreliable .export-bar {
+.results-panel--unreliable .edge-preview-card {
   opacity: 0.45;
   transition: opacity 0.2s;
 }
@@ -1204,13 +1205,6 @@ body {
   display: block;
 }
 
-.export-bar {
-  margin-top: 16px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
 /* Reserved Ad Slots (Hidden by default; zero CLS when enabled) */
 .ad-slot {
   display: none;
@@ -1473,7 +1467,13 @@ body {
 }
 
 @media (max-width: 600px) {
-  .header-origin__text {
+  .header-origin__flag-btn {
+    min-width: 44px;
+    min-height: 44px;
+    margin: -11px;
+  }
+  .header-origin__text,
+  .header-right .header-origin__text {
     right: 0;
     top: calc(100% + 8px);
     transform: translateY(-4px);
@@ -1487,18 +1487,24 @@ body {
   }
   .header-origin__flag-btn:hover + .header-origin__text,
   .header-origin__flag-btn:focus + .header-origin__text,
-  .header-origin__flag-btn:focus-visible + .header-origin__text {
+  .header-origin__flag-btn:focus-visible + .header-origin__text,
+  .header-origin--open .header-origin__text {
     transform: translateY(0);
+  }
+  .header-right {
+    gap: 8px;
   }
   .hero-panel,
   .panel {
     padding: 16px;
   }
+  .order-card {
+    padding: 14px;
+  }
   .btn {
     width: 100%;
   }
-  .btn--sm,
-  .export-bar .btn {
+  .btn--sm {
     width: auto;
   }
   .camera-dialog__foot {

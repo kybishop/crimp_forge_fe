@@ -370,7 +370,7 @@ export function combineShotMetrics(shots, preferredHand = null) {
   } else if (repeatabilityMm <= 1.0) {
     topTip = `${matched.length}-photo${bilateralTag} consensus locked in (±${repeatabilityMm.toFixed(1)} mm ${isBilateral ? 'bilateral spread' : 'repeatability'}). Measurements are well within your target tolerance.`;
   } else if (isBilateral) {
-    topTip = `${matched.length}-photo Left & Right average active (±${repeatabilityMm.toFixed(1)} mm bilateral spread across ${lCnt}L + ${rCnt}R). Exports include Left, Right, and Combined averages.`;
+    topTip = `${matched.length}-photo Left & Right average active (±${repeatabilityMm.toFixed(1)} mm bilateral spread across ${lCnt}L + ${rCnt}R). Your custom block uses your individual Left and Right hand profiles.`;
   } else {
     topTip = `${matched.length}-photo average active (±${repeatabilityMm.toFixed(1)} mm spread). Click through shots above to verify markers or re-shoot keeping the back of your hand level.`;
   }

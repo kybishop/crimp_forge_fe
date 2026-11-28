@@ -10,6 +10,7 @@ const MIN_WIDTH_MM = 7.0;
 const MAX_WIDTH_MM = 34.0;
 const MIN_SPAN_MM = 38.0;
 const MAX_SPAN_MM = 120.0;
+const TOKEN_REGEX = /^[A-Za-z0-9._~-]+$/;
 
 function formatApiError(data, fallback) {
   if (data && typeof data.message === 'string' && data.message.trim()) {
@@ -47,6 +48,10 @@ export function validateSpecForOrdering(specPayload) {
     if (!specPayload.byHand?.left || !specPayload.byHand?.right) {
       return { ok: false, message: 'Both left and right hand measurements are required.' };
     }
+    const topMiddle = specPayload.offsetsFromMiddleMm?.middle;
+    if (typeof topMiddle !== 'number' || !Number.isFinite(topMiddle) || Math.abs(topMiddle) > MAX_MIDDLE_ABS_OFFSET_MM) {
+      return { ok: false, message: 'Middle finger baseline offset must be 0.0 mm.' };
+    }
     handsToCheck.push(['Left', specPayload.byHand.left], ['Right', specPayload.byHand.right]);
   } else if (specPayload.hand === 'left' || specPayload.hand === 'right') {
     handsToCheck.push([specPayload.hand === 'left' ? 'Left' : 'Right', specPayload]);
@@ -66,8 +71,9 @@ export function validateSpecForOrdering(specPayload) {
       return { ok: false, message: `${label} hand finger offsets must be valid numbers.` };
     }
     if (
-      off.middle !== undefined &&
-      (typeof off.middle !== 'number' || !Number.isFinite(off.middle) || Math.abs(off.middle) > MAX_MIDDLE_ABS_OFFSET_MM)
+      typeof off.middle !== 'number' ||
+      !Number.isFinite(off.middle) ||
+      Math.abs(off.middle) > MAX_MIDDLE_ABS_OFFSET_MM
     ) {
       return { ok: false, message: `${label} middle finger offset must be 0.0 mm.` };
     }
@@ -108,10 +114,11 @@ export function validateSpecForOrdering(specPayload) {
       }
       span += w;
     }
-    if (span < MIN_SPAN_MM || span > MAX_SPAN_MM) {
+    const roundedSpan = Math.round(span * 100) / 100;
+    if (roundedSpan < MIN_SPAN_MM || roundedSpan > MAX_SPAN_MM) {
       return {
         ok: false,
-        message: `${label} hand total finger width (${span.toFixed(1)} mm) must be between ${MIN_SPAN_MM} and ${MAX_SPAN_MM} mm.`,
+        message: `${label} hand total finger width (${roundedSpan.toFixed(1)} mm) must be between ${MIN_SPAN_MM} and ${MAX_SPAN_MM} mm.`,
       };
     }
   }
@@ -192,7 +199,7 @@ export function extractOrderTokenFromHash(hashString) {
       const key = decodeURIComponent(part.slice(0, eqIdx));
       if (key === 'token') {
         const token = decodeURIComponent(part.slice(eqIdx + 1));
-        return token.length >= 16 ? token : null;
+        return token.length >= 16 && TOKEN_REGEX.test(token) ? token : null;
       }
     } catch {
       return null;

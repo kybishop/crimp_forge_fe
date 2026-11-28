@@ -45,13 +45,28 @@ const trackingTextEl = document.getElementById('order-tracking-text');
 
 let pollTimer = null;
 let activeToken = null;
+let activeSeq = 0;
+
+function clearOrderDetails() {
+  itemsListEl.innerHTML = '';
+  trackingEl.hidden = true;
+  pillEl.classList.remove('shot-tray__pill--done');
+}
+
+function setRefreshing(busy) {
+  if (refreshBtnEl) refreshBtnEl.disabled = busy;
+}
 
 async function loadStatus(token, attempt = 0) {
   clearTimeout(pollTimer);
+  const seq = ++activeSeq;
   if (refreshWrapEl) refreshWrapEl.hidden = true;
+  setRefreshing(true);
+
   try {
     const data = await fetchOrderStatus({ token });
-    if (token !== activeToken) return;
+    if (seq !== activeSeq) return;
+    setRefreshing(false);
     renderOrder(data);
 
     if (data.status === 'draft') {
@@ -64,7 +79,10 @@ async function loadStatus(token, attempt = 0) {
       }
     }
   } catch (err) {
-    if (token !== activeToken) return;
+    if (seq !== activeSeq) return;
+    setRefreshing(false);
+    clearOrderDetails();
+
     // Under zero-DB-before-payment, the order row is created when Stripe's webhook completes
     // (typically < 1-2s after redirect), so retry 404 briefly before showing an error.
     if (err.status === 404 && attempt < 10) {
@@ -76,10 +94,14 @@ async function loadStatus(token, attempt = 0) {
       return;
     }
 
+    const isTokenIssue = !err.status || err.status === 401 || err.status === 404;
     showError(
       err.status === 404
         ? 'Your order is still confirming or the status link is invalid. Click Refresh Status to check again.'
         : err.message || 'Could not load order status.',
+      isTokenIssue
+        ? 'A valid private status link is required to view order progress.'
+        : 'Temporary error checking order status. Click Refresh Status to try again.',
     );
     if (refreshWrapEl) refreshWrapEl.hidden = false;
   }
@@ -119,22 +141,47 @@ function renderOrder(data) {
   }
 }
 
-function showError(msg) {
+function showError(msg, subtitle = 'A valid private status link is required to view order progress.') {
+  clearOrderDetails();
+  headingEl.textContent = 'Order Status';
   errorEl.hidden = false;
   errorTextEl.textContent = msg;
   pillEl.textContent = 'Unavailable';
-  subtitleEl.textContent = 'A valid private status link is required to view order progress.';
+  subtitleEl.textContent = subtitle;
+}
+
+function bindOriginTooltip() {
+  const originEl = document.querySelector('.header-origin');
+  const flagBtn = originEl?.querySelector('.header-origin__flag-btn');
+  if (!originEl || !flagBtn) return;
+  flagBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    originEl.classList.toggle('header-origin--open');
+  });
+  document.addEventListener('click', (e) => {
+    if (!originEl.contains(e.target)) originEl.classList.remove('header-origin--open');
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      originEl.classList.remove('header-origin--open');
+      if (document.activeElement === flagBtn) flagBtn.blur();
+    }
+  });
 }
 
 function initFromHash() {
   clearTimeout(pollTimer);
+  activeSeq += 1;
+  setRefreshing(false);
+  clearOrderDetails();
   activeToken = extractOrderTokenFromHash(window.location.hash);
   if (!activeToken) {
-    itemsListEl.innerHTML = '';
-    trackingEl.hidden = true;
     if (refreshWrapEl) refreshWrapEl.hidden = true;
     showError('Open the private status link from your CrimpForge checkout confirmation or receipt email.');
   } else {
+    headingEl.textContent = 'Order Status';
+    pillEl.textContent = 'Loading';
+    subtitleEl.textContent = 'Checking your custom Unlevel Alpha build progress...';
     loadStatus(activeToken, 0);
   }
 }
@@ -144,4 +191,5 @@ refreshBtnEl?.addEventListener('click', () => {
 });
 window.addEventListener('hashchange', initFromHash);
 
+bindOriginTooltip();
 initFromHash();

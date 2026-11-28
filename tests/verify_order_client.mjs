@@ -1,4 +1,5 @@
 import { resolveApiBaseUrl } from '../src/config.js';
+import { isLocalDevHost } from '../src/devShotStore.js';
 import {
   createCustomOrderCheckout,
   extractOrderTokenFromHash,
@@ -44,6 +45,17 @@ const validSpec = {
 
 assert(validateSpecForOrdering(validSpec).ok === true, 'valid bilateral spec passes');
 
+// Single-hand left & right validation
+const singleLeft = {
+  hand: 'left',
+  units: 'mm',
+  offsetsFromMiddleMm: { index: -7.0, middle: 0.0, ring: -4.5, pinky: -19.0 },
+  widthsMm: { index: 18.5, middle: 19.5, ring: 18.0, pinky: 15.5 },
+};
+assert(validateSpecForOrdering(singleLeft).ok === true, 'valid single left-hand spec passes');
+assert(validateSpecForOrdering({ ...singleLeft, hand: 'right' }).ok === true, 'valid single right-hand spec passes');
+assert(validateSpecForOrdering({ ...singleLeft, units: 'in' }).ok === false, 'non-mm units rejected');
+
 const tooDeepSpec = JSON.parse(JSON.stringify(validSpec));
 tooDeepSpec.byHand.left.offsetsFromMiddleMm.index = 5.0;
 tooDeepSpec.byHand.left.offsetsFromMiddleMm.pinky = -35.5;
@@ -66,25 +78,79 @@ const badMiddleOffset = JSON.parse(JSON.stringify(validSpec));
 badMiddleOffset.byHand.right.offsetsFromMiddleMm.middle = 1.0;
 assert(validateSpecForOrdering(badMiddleOffset).ok === false, 'non-zero middle offset rejected');
 
+const missingMiddle = JSON.parse(JSON.stringify(validSpec));
+delete missingMiddle.byHand.right.offsetsFromMiddleMm.middle;
+assert(validateSpecForOrdering(missingMiddle).ok === false, 'missing per-hand middle offset rejected');
+
+const missingTopMiddle = JSON.parse(JSON.stringify(validSpec));
+delete missingTopMiddle.offsetsFromMiddleMm.middle;
+assert(validateSpecForOrdering(missingTopMiddle).ok === false, 'missing top-level middle offset rejected');
+
+// Width & span bounds + floating-point boundary precision
+const narrowWidth = JSON.parse(JSON.stringify(singleLeft));
+narrowWidth.widthsMm.pinky = 6.5;
+assert(validateSpecForOrdering(narrowWidth).ok === false, 'width < 7mm rejected');
+
+const wideWidth = JSON.parse(JSON.stringify(singleLeft));
+wideWidth.widthsMm.middle = 34.5;
+assert(validateSpecForOrdering(wideWidth).ok === false, 'width > 34mm rejected');
+
+const narrowSpan = JSON.parse(JSON.stringify(singleLeft));
+narrowSpan.widthsMm = { index: 9.0, middle: 9.0, ring: 9.0, pinky: 9.0 };
+assert(validateSpecForOrdering(narrowSpan).ok === false, 'total span < 38mm rejected');
+
+const wideSpan = JSON.parse(JSON.stringify(singleLeft));
+wideSpan.widthsMm = { index: 31.0, middle: 31.0, ring: 31.0, pinky: 31.0 };
+assert(validateSpecForOrdering(wideSpan).ok === false, 'total span > 120mm rejected');
+
+const exactMaxSpanFloat = JSON.parse(JSON.stringify(singleLeft));
+exactMaxSpanFloat.widthsMm = { index: 30.1, middle: 30.1, ring: 30.1, pinky: 29.7 };
+assert(validateSpecForOrdering(exactMaxSpanFloat).ok === true, 'exact 120.0mm float sum passes');
+
+const nanOffset = JSON.parse(JSON.stringify(singleLeft));
+nanOffset.offsetsFromMiddleMm.index = Number.NaN;
+assert(validateSpecForOrdering(nanOffset).ok === false, 'NaN offset rejected');
+
+const infWidth = JSON.parse(JSON.stringify(singleLeft));
+infWidth.widthsMm.index = Number.POSITIVE_INFINITY;
+assert(validateSpecForOrdering(infWidth).ok === false, 'Infinity width rejected');
+
 const k1 = generateIdempotencyKey();
 const k2 = generateIdempotencyKey();
 assert(k1.length >= 16 && k1 !== k2, 'idempotency keys are unique and >= 16 chars');
 
+// Hash token extraction & ASCII/multi-param validation
 assert(
   extractOrderTokenFromHash('#token=abcdefghijklmnopqrstuvwxyz123456') === 'abcdefghijklmnopqrstuvwxyz123456',
   'extracts #token from URL fragment',
 );
+assert(
+  extractOrderTokenFromHash('#foo=bar&token=abcdefghijklmnopqrstuvwxyz123456&baz=1') ===
+    'abcdefghijklmnopqrstuvwxyz123456',
+  'extracts #token from multi-param fragment',
+);
 assert(extractOrderTokenFromHash('#token=short') === null, 'rejects short order tokens');
 assert(extractOrderTokenFromHash('#token=%E0%A4%A') === null, 'returns null on malformed percent-encoding');
+assert(
+  extractOrderTokenFromHash('#token=abcdefghijklmnop%E2%80%8B') === null,
+  'rejects non-ASCII / zero-width characters in token',
+);
 assert(extractOrderTokenFromHash('') === null, 'handles empty hash');
 
+// API base URL & local-dev isolation checks
 assert(resolveApiBaseUrl(null, 'localhost') === 'http://localhost:4000', 'defaults to localhost:4000 on localhost');
 assert(resolveApiBaseUrl(null, '127.0.0.1') === 'http://localhost:4000', 'defaults to localhost:4000 on 127.0.0.1');
+assert(resolveApiBaseUrl(null, '[::1]') === 'http://localhost:4000', 'defaults to localhost:4000 on [::1]');
+assert(resolveApiBaseUrl(null, '::1') === 'http://localhost:4000', 'defaults to localhost:4000 on ::1');
 assert(resolveApiBaseUrl(null, 'crimpforge.com') === 'https://api.crimpforge.com', 'defaults to prod API on crimpforge.com');
+assert(resolveApiBaseUrl('   ', 'crimpforge.com') === 'https://api.crimpforge.com', 'ignores whitespace ENV override');
 assert(
   resolveApiBaseUrl('https://staging.crimpforge.com/', 'localhost') === 'https://staging.crimpforge.com',
   'respects explicit ENV.API_BASE_URL override',
 );
+assert(isLocalDevHost('crimpforge.com', true) === false, 'devShotStore disabled on production host');
+assert(isLocalDevHost('localhost', true) === true, 'devShotStore enabled on localhost with IndexedDB');
+assert(isLocalDevHost('localhost', false) === false, 'devShotStore disabled when IndexedDB unavailable');
 
 // End-to-end mocked single-step checkout (zero DB before payment + Turnstile) & status flow
 const calls = [];
@@ -138,6 +204,23 @@ const mockFetch = async (url, init) => {
     'sent Idempotency-Key header on checkout',
   );
 
+  // Verify blank/null turnstileToken omits turnstile_token key
+  let capturedBlankBody = null;
+  await createCustomOrderCheckout({
+    specPayload: validSpec,
+    turnstileToken: '   ',
+    apiBaseUrl: 'https://api.crimpforge.com',
+    fetchImpl: async (_url, init) => {
+      capturedBlankBody = JSON.parse(init.body);
+      return {
+        ok: true,
+        status: 201,
+        json: async () => ({ checkout_url: 'https://checkout.stripe.com/pay/cs_2', status_token: 'tok_2_12345678901234' }),
+      };
+    },
+  });
+  assert(!('turnstile_token' in capturedBlankBody), 'omits turnstile_token when blank');
+
   const status = await fetchOrderStatus({
     token: res.statusToken,
     apiBaseUrl: 'https://api.crimpforge.com',
@@ -158,6 +241,42 @@ const mockFetch = async (url, init) => {
     status404 = err.status;
   }
   assert(status404 === 404, 'fetchOrderStatus preserves HTTP status code on 404');
+
+  // Verify non-JSON 502, missing checkout_url, 403, and 429 error handling
+  for (const [label, resp, expectedSub] of [
+    [
+      'non-JSON 502',
+      { ok: false, status: 502, json: async () => { throw new SyntaxError('bad json'); } },
+      'Could not start Stripe Checkout',
+    ],
+    [
+      '200 missing checkout_url',
+      { ok: true, status: 200, json: async () => ({ status_token: 'abc' }) },
+      'Could not start Stripe Checkout',
+    ],
+    [
+      '403 bot_verification_failed',
+      { ok: false, status: 403, json: async () => ({ error: 'bot_verification_failed', message: 'Bot check failed.' }) },
+      'Bot check failed.',
+    ],
+    [
+      '429 rate_limited',
+      { ok: false, status: 429, json: async () => ({ error: 'rate_limited', message: 'Too many requests' }) },
+      'Too many requests',
+    ],
+  ]) {
+    let msg = '';
+    try {
+      await createCustomOrderCheckout({
+        specPayload: validSpec,
+        apiBaseUrl: 'https://api.crimpforge.com',
+        fetchImpl: async () => resp,
+      });
+    } catch (err) {
+      msg = err.message;
+    }
+    assert(msg.includes(expectedSub), `handles ${label} cleanly`);
+  }
 
   // Verify details formatting when server returns validation_failed without message
   let formattedErr = '';

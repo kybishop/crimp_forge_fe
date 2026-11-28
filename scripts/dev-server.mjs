@@ -12,9 +12,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const ROOT_DIR = path.resolve(__dirname, '..');
+const ROOT_DIR = fs.realpathSync(path.resolve(__dirname, '..'));
 const PORT = Number(process.env.PORT || 8000);
 const HOST = process.env.HOST || '127.0.0.1';
+
+const BLOCKED_TOP_LEVEL = new Set(['scripts', 'tests', 'mise.toml', 'README.md', '_headers', '_redirects']);
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -34,6 +36,7 @@ const DEV_RELOAD_SNIPPET = `
 <script>
 (() => {
   const es = new EventSource('/__dev_events');
+  window.addEventListener('pagehide', () => es.close());
   es.addEventListener('css', () => {
     const bust = Date.now();
     document.querySelectorAll('link[rel="stylesheet"]').forEach((link) => {
@@ -43,6 +46,7 @@ const DEV_RELOAD_SNIPPET = `
     });
   });
   es.addEventListener('reload', () => {
+    es.close();
     window.location.reload();
   });
 })();
@@ -50,33 +54,34 @@ const DEV_RELOAD_SNIPPET = `
 `;
 
 const sseClients = new Set();
+const watchers = [];
 
 function broadcast(eventName, payload = '') {
   const msg = `event: ${eventName}\ndata: ${payload}\n\n`;
-  for (const res of sseClients) {
-    try {
-      res.write(msg);
-    } catch {
+  for (const res of Array.from(sseClients)) {
+    if (res.destroyed || res.writableEnded) {
       sseClients.delete(res);
+      continue;
     }
+    res.write(msg);
   }
 }
 
 let debounceTimer = null;
 let pendingEvent = null;
 
+function isIgnoredWatchPath(rel) {
+  const parts = rel.split('/');
+  if (parts.some((seg) => seg.startsWith('.'))) return true;
+  if (BLOCKED_TOP_LEVEL.has(parts[0])) return true;
+  if (rel.endsWith('.swp') || rel.endsWith('~') || rel.endsWith('.tmp')) return true;
+  return false;
+}
+
 function scheduleBroadcast(filename) {
   if (!filename) return;
-  const rel = filename.replaceAll('\\', '/');
-  if (
-    rel.startsWith('.git/') ||
-    rel.startsWith('tests/') ||
-    rel.startsWith('scripts/') ||
-    rel.endsWith('.swp') ||
-    rel.endsWith('~')
-  ) {
-    return;
-  }
+  const rel = String(filename).replaceAll('\\', '/');
+  if (isIgnoredWatchPath(rel)) return;
 
   const nextEvent = rel.endsWith('.css') ? 'css' : 'reload';
   // Escalate css -> reload if both changed within the debounce window
@@ -94,14 +99,21 @@ function scheduleBroadcast(filename) {
 }
 
 try {
-  fs.watch(ROOT_DIR, { recursive: true }, (_eventType, filename) => {
-    scheduleBroadcast(filename);
-  });
+  watchers.push(
+    fs.watch(ROOT_DIR, { recursive: true }, (_eventType, filename) => {
+      scheduleBroadcast(filename);
+    }),
+  );
 } catch (err) {
   console.warn('[dev-server] recursive fs.watch unavailable; watching top-level + src:', err.message);
-  for (const dir of [ROOT_DIR, path.join(ROOT_DIR, 'src'), path.join(ROOT_DIR, 'src', 'cv'), path.join(ROOT_DIR, 'src', 'ui')]) {
+  for (const dir of [
+    ROOT_DIR,
+    path.join(ROOT_DIR, 'src'),
+    path.join(ROOT_DIR, 'src', 'cv'),
+    path.join(ROOT_DIR, 'src', 'ui'),
+  ]) {
     if (fs.existsSync(dir)) {
-      fs.watch(dir, (_eventType, filename) => scheduleBroadcast(filename));
+      watchers.push(fs.watch(dir, (_eventType, filename) => scheduleBroadcast(filename)));
     }
   }
 }
@@ -113,11 +125,18 @@ function resolveFilePath(urlPath) {
   } catch {
     return null;
   }
+  if (decoded.includes('\0')) return null;
 
   if (decoded === '/' || decoded === '') decoded = '/index.html';
   if (decoded === '/order') decoded = '/order.html';
 
-  const resolved = path.resolve(ROOT_DIR, '.' + decoded);
+  const normalized = path.posix.normalize(decoded);
+  const segments = normalized.split('/').filter(Boolean);
+  if (segments.length === 0) return null;
+  if (segments.some((seg) => seg.startsWith('.'))) return null;
+  if (BLOCKED_TOP_LEVEL.has(segments[0])) return null;
+
+  const resolved = path.resolve(ROOT_DIR, ...segments);
   if (!resolved.startsWith(ROOT_DIR + path.sep) && resolved !== ROOT_DIR) {
     return null;
   }
@@ -125,7 +144,20 @@ function resolveFilePath(urlPath) {
 }
 
 const server = http.createServer((req, res) => {
-  const parsed = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.writeHead(405, { 'Content-Type': 'text/plain; charset=utf-8', Allow: 'GET, HEAD' });
+    res.end('Method Not Allowed');
+    return;
+  }
+
+  let parsed;
+  try {
+    parsed = new URL(req.url || '/', 'http://localhost');
+  } catch {
+    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Bad Request');
+    return;
+  }
 
   if (parsed.pathname === '/__dev_events') {
     res.writeHead(200, {
@@ -135,7 +167,10 @@ const server = http.createServer((req, res) => {
     });
     res.write(': connected\n\n');
     sseClients.add(res);
-    req.on('close', () => sseClients.delete(res));
+    const cleanup = () => sseClients.delete(res);
+    req.on('close', cleanup);
+    res.on('close', cleanup);
+    res.on('error', cleanup);
     return;
   }
 
@@ -147,48 +182,106 @@ const server = http.createServer((req, res) => {
 
   const filePath = resolveFilePath(parsed.pathname);
   if (!filePath) {
-    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
-    res.end('Bad Request');
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Not Found');
     return;
   }
 
-  fs.stat(filePath, (statErr, stats) => {
-    if (statErr || !stats.isFile()) {
+  fs.realpath(filePath, (rpErr, realPath) => {
+    if (rpErr || (!realPath.startsWith(ROOT_DIR + path.sep) && realPath !== ROOT_DIR)) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
       res.end('Not Found');
       return;
     }
 
-    const ext = path.extname(filePath).toLowerCase();
-    const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+    fs.stat(realPath, (statErr, stats) => {
+      if (statErr || !stats.isFile()) {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('Not Found');
+        return;
+      }
 
-    if (ext === '.html') {
-      fs.readFile(filePath, 'utf8', (readErr, html) => {
-        if (readErr) {
-          res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
-          res.end('Internal Server Error');
-          return;
-        }
-        const injected = html.includes('</body>')
-          ? html.replace('</body>', `${DEV_RELOAD_SNIPPET}</body>`)
-          : html + DEV_RELOAD_SNIPPET;
+      const ext = path.extname(realPath).toLowerCase();
+      const contentType = MIME_TYPES[ext] || 'application/octet-stream';
 
+      if (ext === '.html') {
+        fs.readFile(realPath, 'utf8', (readErr, html) => {
+          if (readErr) {
+            if (!res.headersSent) {
+              res.writeHead(readErr.code === 'ENOENT' ? 404 : 500, { 'Content-Type': 'text/plain; charset=utf-8' });
+            }
+            res.end(readErr.code === 'ENOENT' ? 'Not Found' : 'Internal Server Error');
+            return;
+          }
+          const injected = html.includes('</body>')
+            ? html.replace('</body>', `${DEV_RELOAD_SNIPPET}</body>`)
+            : html + DEV_RELOAD_SNIPPET;
+
+          res.writeHead(200, {
+            'Content-Type': contentType,
+            'Cache-Control': 'no-store',
+          });
+          res.end(req.method === 'HEAD' ? undefined : injected);
+        });
+        return;
+      }
+
+      if (req.method === 'HEAD') {
+        res.writeHead(200, {
+          'Content-Type': contentType,
+          'Content-Length': stats.size,
+          'Cache-Control': 'no-store',
+        });
+        res.end();
+        return;
+      }
+
+      const stream = fs.createReadStream(realPath);
+      stream.on('open', () => {
         res.writeHead(200, {
           'Content-Type': contentType,
           'Cache-Control': 'no-store',
         });
-        res.end(injected);
+        stream.pipe(res);
       });
-      return;
-    }
-
-    res.writeHead(200, {
-      'Content-Type': contentType,
-      'Cache-Control': 'no-store',
+      stream.on('error', (err) => {
+        if (!res.headersSent) {
+          res.writeHead(err.code === 'ENOENT' ? 404 : 500, { 'Content-Type': 'text/plain; charset=utf-8' });
+          res.end(err.code === 'ENOENT' ? 'Not Found' : 'Internal Server Error');
+        } else {
+          res.destroy();
+        }
+      });
+      res.on('close', () => {
+        if (!stream.destroyed) stream.destroy();
+      });
     });
-    fs.createReadStream(filePath).pipe(res);
   });
 });
+
+function shutdown() {
+  clearTimeout(debounceTimer);
+  for (const w of watchers) {
+    try {
+      w.close();
+    } catch {
+      // Ignore close errors
+    }
+  }
+  for (const res of Array.from(sseClients)) {
+    try {
+      res.end();
+    } catch {
+      // Ignore end errors
+    }
+  }
+  sseClients.clear();
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 500).unref();
+}
+
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
 
 server.listen(PORT, HOST, () => {
   console.log(`CrimpForge dev server listening on http://localhost:${PORT}`);

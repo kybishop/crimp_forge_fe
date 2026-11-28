@@ -110,19 +110,21 @@ const DEFAULT_CHECKOUT_BTN_TEXT = 'Order Custom Unlevel Alpha';
 let turnstileToken = null;
 let turnstileWidgetId = null;
 let turnstileErrored = false;
+let turnstileScriptLoading = false;
 
 function ensureTurnstileWidget() {
   const siteKey = SITE_CONFIG.TURNSTILE_SITE_KEY;
   if (!SITE_CONFIG.ORDERING_ENABLED || !siteKey || !dom.turnstileWidget) return;
-  if (dom.resultsSection?.hidden) return;
+  if (dom.resultsSection?.hidden || isCheckoutBlocked()) return;
 
   dom.turnstileWidget.hidden = false;
 
   const renderWidget = () => {
-    if (!window.turnstile || turnstileWidgetId !== null || dom.resultsSection?.hidden) return;
-    turnstileWidgetId = window.turnstile.render(dom.turnstileWidget, {
+    if (!window.turnstile || turnstileWidgetId !== null || dom.resultsSection?.hidden || isCheckoutBlocked()) return;
+    const widgetId = window.turnstile.render(dom.turnstileWidget, {
       sitekey: siteKey,
       theme: 'dark',
+      size: 'flexible',
       callback: (token) => {
         turnstileToken = token;
         turnstileErrored = false;
@@ -132,11 +134,20 @@ function ensureTurnstileWidget() {
         turnstileErrored = false;
         resetTurnstileWidget();
       },
+      'timeout-callback': () => {
+        turnstileToken = null;
+        turnstileErrored = true;
+      },
       'error-callback': () => {
         turnstileToken = null;
         turnstileErrored = true;
       },
     });
+    if (widgetId !== undefined && widgetId !== null) {
+      turnstileWidgetId = widgetId;
+    } else {
+      turnstileErrored = true;
+    }
   };
 
   if (window.turnstile) {
@@ -144,21 +155,40 @@ function ensureTurnstileWidget() {
     return;
   }
 
+  if (turnstileScriptLoading) return;
+
   const existing = document.querySelector('script[data-turnstile-script]');
   if (existing) {
-    existing.addEventListener('load', renderWidget, { once: true });
+    turnstileScriptLoading = true;
+    existing.addEventListener(
+      'load',
+      () => {
+        turnstileScriptLoading = false;
+        renderWidget();
+      },
+      { once: true },
+    );
     return;
   }
 
+  turnstileScriptLoading = true;
   const script = document.createElement('script');
   script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
   script.async = true;
   script.defer = true;
   script.dataset.turnstileScript = '1';
-  script.addEventListener('load', renderWidget, { once: true });
+  script.addEventListener(
+    'load',
+    () => {
+      turnstileScriptLoading = false;
+      renderWidget();
+    },
+    { once: true },
+  );
   script.addEventListener(
     'error',
     () => {
+      turnstileScriptLoading = false;
       turnstileToken = null;
       turnstileErrored = true;
       script.remove();
@@ -232,13 +262,17 @@ const editor = new CanvasEditor(dom.editorCanvas, {
 });
 
 const cameraModal = new CameraModal(dom.cameraModal, (capturedCanvas) => {
+  devRestoreGen += 1;
   trackEvent('photo_captured_camera', { shotCount: state.shots.length + 1 });
   addDecodedCanvasAsShot(capturedCanvas, null, false, true);
 });
 
 let devSaveTimer = null;
+let devRestoreGen = 0;
+let restoringDevSession = false;
+
 function scheduleSaveDevSession() {
-  if (!isLocalDevHost()) return;
+  if (!isLocalDevHost() || restoringDevSession) return;
   clearTimeout(devSaveTimer);
   devSaveTimer = setTimeout(() => {
     saveDevSession(state.shots, state.activeShotId, state.viewMode);
@@ -247,67 +281,114 @@ function scheduleSaveDevSession() {
 
 async function restoreDevSessionIfPresent() {
   if (!isLocalDevHost()) return;
+  const restoreGen = devRestoreGen;
   const saved = await loadDevSession();
+  if (restoreGen !== devRestoreGen) return;
   if (!saved || !Array.isArray(saved.shots) || !saved.shots.length) return;
 
-  const gen = state.sessionGen;
+  restoringDevSession = true;
   let restoredActiveId = null;
 
-  for (const item of saved.shots) {
-    if (gen !== state.sessionGen) return;
-    if (!item?.imageBlob) continue;
-    try {
-      const blobUrl = URL.createObjectURL(item.imageBlob);
-      let img;
+  try {
+    for (const item of saved.shots) {
+      if (restoreGen !== devRestoreGen) return;
+      if (state.shots.length >= MAX_SHOTS) break;
+      if (!item?.imageBlob) continue;
       try {
-        img = await loadImageElement(blobUrl);
-      } finally {
-        URL.revokeObjectURL(blobUrl);
-      }
-      if (gen !== state.sessionGen) return;
-
-      const canvas = document.createElement('canvas');
-      canvas.width = img.naturalWidth;
-      canvas.height = img.naturalHeight;
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
-      ctx.drawImage(img, 0, 0);
-
-      if (!addDecodedCanvasAsShot(canvas, item.focalLength35mm ?? null, false, false)) {
-        continue;
-      }
-
-      const shot = state.shots[state.shots.length - 1];
-      if (item.hand === 'left' || item.hand === 'right') {
-        shot.hand = item.hand;
-        shot.handAuto = Boolean(item.handAuto);
-      }
-      if (typeof item.baselineAngleDeg === 'number' && Number.isFinite(item.baselineAngleDeg)) {
-        shot.baselineAngleDeg = item.baselineAngleDeg;
-      }
-      if (item.calibrationManuallyEdited && Array.isArray(item.cardCornersPx) && item.cardCornersPx.length === 4) {
-        const calib = buildCardCalibration(item.cardCornersPx, shot.sourceW, shot.sourceH, shot.focalLength35mm);
-        if (calib) {
-          shot.calibration = calib;
-          shot.calibrationManuallyEdited = true;
+        const blobUrl = URL.createObjectURL(item.imageBlob);
+        let img;
+        try {
+          img = await loadImageElement(blobUrl);
+        } finally {
+          URL.revokeObjectURL(blobUrl);
         }
-      }
-      if (item.fingersManuallyEdited && item.fingers) {
-        shot.fingers = item.fingers;
-        shot.fingersManuallyEdited = true;
-      }
-      recomputeShotMetrics(shot);
-      if (item.wasActive) restoredActiveId = shot.id;
-    } catch {
-      // Ignore any corrupted local dev shot
-    }
-  }
+        if (restoreGen !== devRestoreGen) return;
+        if (!img.naturalWidth || !img.naturalHeight) continue;
 
-  if (state.shots.length) {
-    if (saved.viewMode === 'original' || saved.viewMode === 'rectified') {
-      state.viewMode = saved.viewMode;
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0);
+        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+
+        const shot = {
+          id: `shot-${state.nextShotSeq++}`,
+          isDemo: false,
+          _cachedDevBlob: item.imageBlob,
+          thumbUrl: createThumbnailDataUrl(canvas),
+          sourceCanvas: canvas,
+          sourceRgba: imgData.data,
+          sourceW: canvas.width,
+          sourceH: canvas.height,
+          focalLength35mm: item.focalLength35mm ?? null,
+
+          hand: item.hand === 'left' || item.hand === 'right' ? item.hand : 'right',
+          handAuto: item.hand === 'left' || item.hand === 'right' ? Boolean(item.handAuto) : true,
+          fingerHeightMm: DEFAULT_FINGER_HEIGHT_MM,
+          baselineAngleDeg:
+            typeof item.baselineAngleDeg === 'number' && Number.isFinite(item.baselineAngleDeg)
+              ? item.baselineAngleDeg
+              : 0,
+
+          calibration: null,
+          cardDetected: false,
+          cardConfidence: 0,
+          cardInfo: null,
+          fingerInfo: null,
+          calibrationManuallyEdited: false,
+
+          fingers: null,
+          fingersManuallyEdited: false,
+          silhouetteImg: [],
+          metrics: null,
+          qualityReport: null,
+          lastElapsedMs: 0,
+        };
+
+        const manualCalib =
+          item.calibrationManuallyEdited && Array.isArray(item.cardCornersPx) && item.cardCornersPx.length === 4
+            ? buildCardCalibration(item.cardCornersPx, shot.sourceW, shot.sourceH, shot.focalLength35mm)
+            : null;
+
+        if (manualCalib) {
+          shot.calibration = manualCalib;
+          shot.calibrationManuallyEdited = true;
+          if (item.fingersManuallyEdited && item.fingers) {
+            shot.fingers = item.fingers;
+            shot.fingersManuallyEdited = true;
+            recomputeShotMetrics(shot);
+          } else {
+            runFingerDetectionForShot(shot);
+          }
+        } else {
+          runFullDetectionForShot(shot);
+          if (item.fingersManuallyEdited && item.fingers) {
+            shot.fingers = item.fingers;
+            shot.fingersManuallyEdited = true;
+            recomputeShotMetrics(shot);
+          }
+        }
+
+        state.shots.push(shot);
+        if (item.wasActive) restoredActiveId = shot.id;
+      } catch {
+        // Ignore any corrupted local dev shot
+      }
     }
-    if (restoredActiveId) state.activeShotId = restoredActiveId;
-    syncActiveShotToUI();
+
+    if (restoreGen !== devRestoreGen) return;
+    if (state.shots.length) {
+      if (saved.viewMode === 'original' || saved.viewMode === 'rectified') {
+        state.viewMode = saved.viewMode;
+      }
+      state.activeShotId = restoredActiveId || state.shots[state.shots.length - 1].id;
+      dom.workspaceSection.hidden = false;
+      dom.resultsSection.hidden = false;
+      syncActiveShotToUI();
+    }
+  } finally {
+    restoringDevSession = false;
   }
 }
 
@@ -334,6 +415,7 @@ function bindControls() {
         editor.setState({ viewMode: state.viewMode }, { render: false });
         editor.resizeAndRender();
       }
+      scheduleSaveDevSession();
     });
   });
 
@@ -404,6 +486,7 @@ function bindControls() {
 
   // Built-in synthetic demo photo
   dom.demoBtn.addEventListener('click', () => {
+    devRestoreGen += 1;
     trackEvent('demo_loaded');
     const { canvas, focalLength35mm } = renderSampleDemoCanvas();
     addDecodedCanvasAsShot(canvas, focalLength35mm, true, true);
@@ -460,6 +543,25 @@ function bindControls() {
     });
   }
 
+  // Header US flag origin tap/Escape toggle (desktop also works on hover/focus)
+  const originEl = document.querySelector('.header-origin');
+  const originFlagBtn = originEl?.querySelector('.header-origin__flag-btn');
+  if (originEl && originFlagBtn) {
+    originFlagBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      originEl.classList.toggle('header-origin--open');
+    });
+    document.addEventListener('click', (e) => {
+      if (!originEl.contains(e.target)) originEl.classList.remove('header-origin--open');
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        originEl.classList.remove('header-origin--open');
+        if (document.activeElement === originFlagBtn) originFlagBtn.blur();
+      }
+    });
+  }
+
   if (dom.orderCard && !SITE_CONFIG.ORDERING_ENABLED) {
     dom.orderCard.hidden = true;
   }
@@ -505,8 +607,11 @@ function bindControls() {
         },
       });
       const parsedUrl = new URL(checkoutUrl);
-      if (parsedUrl.protocol !== 'https:') {
-        throw new Error('Checkout redirect URL must use HTTPS.');
+      if (
+        parsedUrl.protocol !== 'https:' ||
+        (parsedUrl.hostname !== 'checkout.stripe.com' && !parsedUrl.hostname.endsWith('.stripe.com'))
+      ) {
+        throw new Error('Unexpected checkout redirect host.');
       }
       trackEvent('checkout_started', { shots: state.shots.length });
       window.location.assign(parsedUrl.toString());
@@ -569,6 +674,7 @@ function releaseShotResources(shot) {
 }
 
 async function handleUploadedFiles(files) {
+  devRestoreGen += 1;
   const gen = state.sessionGen;
   const isDemoOnly = state.shots.length === 1 && state.shots[0].isDemo;
   const wasEmpty = state.shots.length === 0 || isDemoOnly;
@@ -759,6 +865,7 @@ function removeShot(shotId, { restoreTrayFocus = false } = {}) {
 }
 
 function clearAllShots() {
+  devRestoreGen += 1;
   state.sessionGen += 1;
   state.shots.forEach(releaseShotResources);
   state.shots = [];
@@ -1209,7 +1316,9 @@ function renderResults() {
   if (dom.orderCardNote) {
     dom.orderCardNote.textContent = DEFAULT_ORDER_CARD_NOTE;
   }
-  ensureTurnstileWidget();
+  if (!isCheckoutBlocked()) {
+    ensureTurnstileWidget();
+  }
 }
 
 function renderQualityReport(shot, ms) {

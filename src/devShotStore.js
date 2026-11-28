@@ -8,12 +8,13 @@ const DB_NAME = 'crimpforge_dev_state_v1';
 const STORE_NAME = 'session';
 const SESSION_KEY = 'current';
 
-export function isLocalDevHost() {
-  return (
-    typeof globalThis.window !== 'undefined' &&
-    typeof globalThis.indexedDB !== 'undefined' &&
-    LOCAL_HOSTS.has(globalThis.window.location?.hostname || '')
-  );
+let writeGen = 0;
+
+export function isLocalDevHost(
+  hostname = typeof globalThis.window !== 'undefined' ? globalThis.window.location?.hostname : '',
+  hasIndexedDb = typeof globalThis.indexedDB !== 'undefined',
+) {
+  return Boolean(hasIndexedDb && typeof hostname === 'string' && LOCAL_HOSTS.has(hostname));
 }
 
 function openDb() {
@@ -32,12 +33,28 @@ function openDb() {
 
 function canvasToBlob(canvas) {
   return new Promise((resolve) => {
-    canvas.toBlob((blob) => resolve(blob), 'image/jpeg', 0.92);
+    if (!canvas || canvas.width <= 0 || canvas.height <= 0) {
+      resolve(null);
+      return;
+    }
+    try {
+      canvas.toBlob((blob) => resolve(blob), 'image/jpeg', 0.92);
+    } catch {
+      resolve(null);
+    }
   });
+}
+
+async function getShotBlob(shot) {
+  if (shot._cachedDevBlob) return shot._cachedDevBlob;
+  const blob = await canvasToBlob(shot.sourceCanvas);
+  if (blob) shot._cachedDevBlob = blob;
+  return blob;
 }
 
 export async function saveDevSession(shots, activeShotId, viewMode) {
   if (!isLocalDevHost()) return;
+  const gen = ++writeGen;
   const realShots = shots.filter((s) => !s.isDemo && s.sourceCanvas);
   if (!realShots.length) {
     await clearDevSession();
@@ -47,7 +64,8 @@ export async function saveDevSession(shots, activeShotId, viewMode) {
   try {
     const serialized = [];
     for (const shot of realShots) {
-      const blob = await canvasToBlob(shot.sourceCanvas);
+      const blob = await getShotBlob(shot);
+      if (gen !== writeGen) return;
       if (!blob) continue;
       serialized.push({
         imageBlob: blob,
@@ -63,14 +81,20 @@ export async function saveDevSession(shots, activeShotId, viewMode) {
       });
     }
 
+    if (gen !== writeGen) return;
     const db = await openDb();
-    await new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.objectStore(STORE_NAME).put({ viewMode, shots: serialized }, SESSION_KEY);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-    db.close();
+    try {
+      if (gen !== writeGen) return;
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).put({ viewMode, shots: serialized }, SESSION_KEY);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error || new Error('IndexedDB write aborted'));
+      });
+    } finally {
+      db.close();
+    }
   } catch {
     // Non-fatal dev convenience
   }
@@ -80,14 +104,17 @@ export async function loadDevSession() {
   if (!isLocalDevHost()) return null;
   try {
     const db = await openDb();
-    const record = await new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readonly');
-      const req = tx.objectStore(STORE_NAME).get(SESSION_KEY);
-      req.onsuccess = () => resolve(req.result || null);
-      req.onerror = () => reject(req.error);
-    });
-    db.close();
-    return record;
+    try {
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readonly');
+        const req = tx.objectStore(STORE_NAME).get(SESSION_KEY);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+        tx.onabort = () => reject(tx.error || new Error('IndexedDB read aborted'));
+      });
+    } finally {
+      db.close();
+    }
   } catch {
     return null;
   }
@@ -95,15 +122,20 @@ export async function loadDevSession() {
 
 export async function clearDevSession() {
   if (!isLocalDevHost()) return;
+  ++writeGen;
   try {
     const db = await openDb();
-    await new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.objectStore(STORE_NAME).delete(SESSION_KEY);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-    db.close();
+    try {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).delete(SESSION_KEY);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error || new Error('IndexedDB delete aborted'));
+      });
+    } finally {
+      db.close();
+    }
   } catch {
     // Non-fatal dev convenience
   }
