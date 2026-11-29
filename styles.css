@@ -935,6 +935,11 @@ body {
   margin-bottom: 14px;
 }
 
+.panel-header > div:first-child {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
 .panel-header h2 {
   margin: 0;
   font-size: 1.2rem;
@@ -1460,6 +1465,7 @@ body {
 /* Photo Quality & Accuracy Diagnostics */
 .quality-badge-wrap {
   position: relative;
+  flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
 }

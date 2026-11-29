@@ -66,7 +66,6 @@ const dom = {
 
   statusBanner: document.getElementById('status-banner'),
   statusText: document.getElementById('status-text'),
-  statusMeta: document.getElementById('status-meta'),
 
   resetMarkersBtn: document.getElementById('reset-markers-btn'),
 
@@ -1247,6 +1246,7 @@ function updateStatusBanner(shot) {
   const fingersReady = Boolean(shot.fingerInfo?.detected) || shot.fingersManuallyEdited;
 
   if (shot.qualityReport?.unreliable || shot.qualityReport?.grade === 'poor') {
+    dom.statusBanner.hidden = false;
     dom.statusBanner.classList.add('status-banner--bad');
     const reason =
       shot.qualityReport.unreliableReasons?.[0] ||
@@ -1254,25 +1254,21 @@ function updateStatusBanner(shot) {
       'Could not reliably detect a card and 4 fingers.';
     dom.statusText.textContent = `${shotTag}Low confidence: ${reason} Retake a clearer photo or drag the handles manually.`;
   } else if (shot.qualityReport?.grade === 'fair') {
+    dom.statusBanner.hidden = false;
     dom.statusBanner.classList.add('status-banner--warn');
     dom.statusText.textContent = `${shotTag}Verify alignment: ${shot.qualityReport.topTip}`;
   } else if (cardReady && fingersReady) {
-    dom.statusBanner.classList.add('status-banner--ok');
-    const manuallyVerified =
-      (!shot.cardDetected && shot.calibrationManuallyEdited) ||
-      (!shot.fingerInfo?.detected && shot.fingersManuallyEdited);
-    dom.statusText.textContent = manuallyVerified
-      ? `${shotTag}Card & fingers verified! Nudge any handle if needed, or switch to Rectified Grid to verify alignment.`
-      : `${shotTag}ID-1 card & fingers detected! Nudge any handle if needed, or switch to Rectified Grid to verify alignment.`;
+    dom.statusBanner.hidden = true;
+    dom.statusText.textContent = '';
   } else if (cardReady) {
+    dom.statusBanner.hidden = false;
     dom.statusBanner.classList.add('status-banner--warn');
     dom.statusText.textContent = `${shotTag}Card ready, but finger contrast was low. Drag the 4 colored markers onto your finger tips.`;
   } else {
+    dom.statusBanner.hidden = false;
     dom.statusBanner.classList.add('status-banner--warn');
     dom.statusText.textContent = `${shotTag}Low card contrast: drag the 4 blue corners onto your card edges, or retake with a contrasting card.`;
   }
-
-  dom.statusMeta.textContent = `Processed locally in ${shot.lastElapsedMs} ms · ${shot.sourceW}×${shot.sourceH}px`;
 }
 
 function syncCaptureSectionMode() {
