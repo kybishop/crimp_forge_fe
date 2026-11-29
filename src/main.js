@@ -486,7 +486,7 @@ function bindControls() {
   };
 
   const scrollToPhotoControls = () => {
-    const target = dom.captureSection && !dom.captureSection.hidden ? dom.captureSection : dom.workspaceSection;
+    const target = dom.dropZone && !dom.dropZone.hidden ? dom.captureSection : dom.workspaceSection;
     if (!target) return;
     target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     target.classList.remove('hero-panel--pulse');
@@ -1255,8 +1255,8 @@ function syncCaptureSectionMode() {
   const hasRealPhotos = realCount > 0;
   const atMaxShots = realCount >= MAX_SHOTS;
 
-  if (dom.captureSection) {
-    dom.captureSection.hidden = hasRealPhotos;
+  if (dom.dropZone) {
+    dom.dropZone.hidden = hasRealPhotos;
   }
 
   if (dom.addPhotoBtn) dom.addPhotoBtn.disabled = atMaxShots;
