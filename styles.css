@@ -2182,28 +2182,6 @@ body {
   }
 }
 
-.order-batch-bar {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
-  padding: 5px 11px;
-  border-radius: 999px;
-  background: rgba(245, 158, 11, 0.12);
-  border: 1px solid rgba(245, 158, 11, 0.35);
-  color: #fde68a;
-  font-size: 0.76rem;
-  font-weight: 600;
-}
-
-.order-batch-bar__dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--accent);
-  flex-shrink: 0;
-}
-
 .order-card__head {
   display: flex;
   flex-wrap: wrap;
