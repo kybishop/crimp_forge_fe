@@ -743,11 +743,14 @@ async function hydrateSavedSpecFromToken(token, { replaceExisting = false } = {}
     if (mySpecGen !== specLoadGen || loadGen !== state.sessionGen) return;
     if (!replaceExisting && state.shots.length > 0) return;
 
+    const combinedMetrics = buildCombinedMetricsFromSavedSpec(data.hand_spec, data.quality_summary || {});
+
     if (replaceExisting) {
       state.sessionGen += 1;
       saveSpecSubmitGen += 1;
       saveSpecInFlight = false;
       closeSaveSpecModal({ restoreFocus: false });
+      resetSaveSpecTurnstileWidget();
       if (state.shots.length > 0) {
         state.shots.forEach(releaseShotResources);
         state.shots = [];
@@ -760,7 +763,6 @@ async function hydrateSavedSpecFromToken(token, { replaceExisting = false } = {}
       }
     }
 
-    const combinedMetrics = buildCombinedMetricsFromSavedSpec(data.hand_spec, data.quality_summary || {});
     state.savedSpecSession = {
       specToken: data.spec_token || token,
       handSpec: data.hand_spec,
