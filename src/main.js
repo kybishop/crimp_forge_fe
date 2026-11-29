@@ -117,8 +117,11 @@ const dom = {
   },
 };
 
-const DEFAULT_ORDER_CARD_NOTE =
-  'Free continental US shipping via USPS Ground Advantage (3–5 business days). Only your numeric millimeter profile is sent; photos never leave your device.';
+function setOrderCardNote(msg = '') {
+  if (!dom.orderCardNote) return;
+  dom.orderCardNote.textContent = msg;
+  dom.orderCardNote.hidden = !msg;
+}
 
 function formatCheckoutBtnText() {
   const qty = Math.max(1, Number(dom.orderQty?.value || 1));
@@ -728,7 +731,7 @@ function bindControls() {
     if (!state.combinedMetrics) return;
     const blockReason = isCheckoutBlocked();
     if (blockReason) {
-      if (dom.orderCardNote) dom.orderCardNote.textContent = blockReason;
+      setOrderCardNote(blockReason);
       showToast(blockReason);
       return;
     }
@@ -737,7 +740,7 @@ function bindControls() {
     const specPayload = JSON.parse(formatSpecJson(state.combinedMetrics, hand));
     const check = validateSpecForOrdering(specPayload);
     if (!check.ok) {
-      if (dom.orderCardNote) dom.orderCardNote.textContent = check.message;
+      setOrderCardNote(check.message);
       showToast(check.message);
       return;
     }
@@ -748,11 +751,11 @@ function bindControls() {
         resetTurnstileWidget();
       }
       const msg = 'Please complete the bot check above, then click Order again.';
-      if (dom.orderCardNote) dom.orderCardNote.textContent = msg;
+      setOrderCardNote(msg);
       showToast(msg);
       return;
     }
-    if (dom.orderCardNote) dom.orderCardNote.textContent = DEFAULT_ORDER_CARD_NOTE;
+    setOrderCardNote('');
 
     dom.orderCheckoutBtn.disabled = true;
     dom.orderCheckoutBtn.textContent = 'Starting Stripe Checkout...';
@@ -777,7 +780,7 @@ function bindControls() {
       trackEvent('checkout_started', { shots: state.shots.length, blockQty, insertKitQty });
       window.location.assign(parsedUrl.toString());
     } catch (err) {
-      if (dom.orderCardNote) dom.orderCardNote.textContent = err.message || 'Could not start checkout.';
+      setOrderCardNote(err.message || 'Could not start checkout.');
       showToast(err.message || 'Could not start checkout.');
       resetCheckoutButton();
       resetTurnstileWidget();
@@ -1651,9 +1654,7 @@ function renderResults() {
   // Live Perfect-Fit Guarantee eligibility indicator & nudge
   renderGuaranteeStatus(ms);
 
-  if (dom.orderCardNote) {
-    dom.orderCardNote.textContent = DEFAULT_ORDER_CARD_NOTE;
-  }
+  setOrderCardNote('');
   if (!isCheckoutBlocked()) {
     ensureTurnstileWidget();
     if (!state.trackedResultsReady) {
