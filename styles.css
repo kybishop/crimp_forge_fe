@@ -75,31 +75,12 @@ body {
   color: var(--text);
 }
 
-.brand__text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
 .brand__name {
   display: block;
   font-weight: 800;
   font-size: 1.05rem;
   letter-spacing: -0.02em;
-  line-height: 1.1;
-}
-
-.brand__tagline {
-  display: block;
-  font-family: var(--mono);
-  font-size: 0.68rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   line-height: 1.15;
-  color: var(--accent);
-  white-space: nowrap;
 }
 
 .header-right {
@@ -260,27 +241,6 @@ body {
   grid-template-columns: minmax(0, 1.18fr) minmax(290px, 0.92fr);
   gap: 28px;
   align-items: center;
-}
-
-.hero-eyebrow {
-  display: none;
-  margin-bottom: 10px;
-  font-family: var(--mono);
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--accent);
-}
-
-@media (max-width: 760px) {
-  .brand__tagline {
-    display: none;
-  }
-
-  .hero-eyebrow {
-    display: inline-block;
-  }
 }
 
 .product-hero__copy h1 {
