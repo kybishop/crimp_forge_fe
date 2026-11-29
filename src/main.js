@@ -303,8 +303,9 @@ const editor = new CanvasEditor(dom.editorCanvas, {
 
 const cameraModal = new CameraModal(dom.cameraModal, (capturedCanvas) => {
   devRestoreGen += 1;
-  trackEvent('photo_captured_camera', { shotCount: state.shots.length + 1 });
-  addDecodedCanvasAsShot(capturedCanvas, null, false, true);
+  if (addDecodedCanvasAsShot(capturedCanvas, null, false, true)) {
+    trackEvent('photo_captured_camera', { shotCount: state.shots.length });
+  }
 });
 
 let devSaveTimer = null;
@@ -568,6 +569,7 @@ function bindControls() {
 
   const loadSampleDemo = (source = 'scanner') => {
     devRestoreGen += 1;
+    state.sessionGen += 1;
     trackEvent('demo_loaded', { source });
     const { canvas, focalLength35mm } = renderSampleDemoCanvas();
     addDecodedCanvasAsShot(canvas, focalLength35mm, true, true);
@@ -587,21 +589,47 @@ function bindControls() {
     loadSampleDemo('hero');
   });
 
-  // Hero Product Gallery placeholder tabs
-  dom.galleryTabs.forEach((tab) => {
-    tab.addEventListener('click', () => {
-      const targetIdx = tab.dataset.galleryTab;
-      dom.galleryTabs.forEach((t) => {
-        const active = t.dataset.galleryTab === targetIdx;
-        t.classList.toggle('hero-gallery__tab--active', active);
-        t.setAttribute('aria-selected', active ? 'true' : 'false');
-      });
-      dom.gallerySlides.forEach((slide) => {
-        const active = slide.dataset.gallerySlide === targetIdx;
-        slide.hidden = !active;
-        slide.classList.toggle('hero-gallery__slide--active', active);
-      });
+  // Hero Product Gallery placeholder tabs (click + WAI-ARIA Arrow/Home/End keyboard navigation)
+  const galleryTabsArr = Array.from(dom.galleryTabs);
+  const activateGalleryTab = (targetIdx, { focus = false } = {}) => {
+    galleryTabsArr.forEach((t) => {
+      const active = t.dataset.galleryTab === String(targetIdx);
+      t.classList.toggle('hero-gallery__tab--active', active);
+      t.setAttribute('aria-selected', active ? 'true' : 'false');
+      t.tabIndex = active ? 0 : -1;
+      if (active && focus) t.focus();
     });
+    dom.gallerySlides.forEach((slide) => {
+      const active = slide.dataset.gallerySlide === String(targetIdx);
+      slide.hidden = !active;
+      slide.classList.toggle('hero-gallery__slide--active', active);
+    });
+  };
+  galleryTabsArr.forEach((tab, idx) => {
+    tab.addEventListener('click', () => activateGalleryTab(tab.dataset.galleryTab));
+    tab.addEventListener('keydown', (e) => {
+      let nextIdx = null;
+      if (e.key === 'ArrowRight') nextIdx = (idx + 1) % galleryTabsArr.length;
+      else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + galleryTabsArr.length) % galleryTabsArr.length;
+      else if (e.key === 'Home') nextIdx = 0;
+      else if (e.key === 'End') nextIdx = galleryTabsArr.length - 1;
+      if (nextIdx !== null) {
+        e.preventDefault();
+        activateGalleryTab(galleryTabsArr[nextIdx].dataset.galleryTab, { focus: true });
+      }
+    });
+  });
+
+  // Dismiss any open shot-card quality tooltips on outside click or Escape
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.shot-card__grade-wrap')) {
+      closeAllShotGradeTips();
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeAllShotGradeTips({ blurActive: true });
+    }
   });
 
   // Shareable PNG Spec Card download
@@ -929,10 +957,15 @@ async function handleUploadedFiles(files) {
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
       ctx.drawImage(img, 0, 0, w, h);
 
-      if (addDecodedCanvasAsShot(canvas, focal35, false, false, fileHash)) {
+      const addResult = addDecodedCanvasAsShot(canvas, focal35, false, false, fileHash);
+      if (addResult === true) {
         seenHashes.add(fileHash);
         added++;
       } else {
+        if (addResult === 'duplicate') {
+          seenHashes.add(fileHash);
+          skippedDuplicates++;
+        }
         canvas.width = 0;
         canvas.height = 0;
       }
@@ -1012,6 +1045,10 @@ function addDecodedCanvasAsShot(
     state.shots.forEach(releaseShotResources);
     state.shots = [];
     state.activeShotId = null;
+  }
+
+  if (!isDemo && fileHash && state.shots.some((s) => !s.isDemo && s.fileHash === fileHash)) {
+    return 'duplicate';
   }
 
   if (state.shots.length >= MAX_SHOTS) {
@@ -1113,6 +1150,11 @@ function clearAllShots() {
   if (dom.shotTrayHandTip) {
     dom.shotTrayHandTip.hidden = true;
     dom.shotTrayHandTip.innerHTML = '';
+    dom.shotTrayHandTip.dataset.tipKey = '';
+  }
+  resetTurnstileWidget();
+  if (dom.turnstileWidget) {
+    dom.turnstileWidget.hidden = true;
   }
   syncCaptureSectionMode();
   clearTimeout(devSaveTimer);
@@ -1309,6 +1351,30 @@ function syncCaptureSectionMode() {
   if (dom.guaranteeAddPhotoBtn) dom.guaranteeAddPhotoBtn.disabled = atMaxShots;
 }
 
+function closeAllShotGradeTips({ except = null, blurActive = false } = {}) {
+  dom.shotTrayList?.querySelectorAll('.shot-card__grade-wrap--open').forEach((wrap) => {
+    if (wrap === except) return;
+    wrap.classList.remove('shot-card__grade-wrap--open');
+    const btn = wrap.querySelector('.shot-card__grade');
+    if (btn) {
+      btn.setAttribute('aria-expanded', 'false');
+      if (blurActive && document.activeElement === btn) btn.blur();
+    }
+  });
+}
+
+function positionShotGradeTip(wrap) {
+  if (!wrap || window.innerWidth <= 600) {
+    wrap?.classList.remove('shot-card__grade-wrap--align-right');
+    return;
+  }
+  const rect = wrap.getBoundingClientRect();
+  const estimatedTipWidth = Math.min(260, window.innerWidth * 0.78);
+  const wouldClipRight = rect.left + estimatedTipWidth > window.innerWidth - 16;
+  const hasRoomOnLeft = rect.right - estimatedTipWidth >= 16;
+  wrap.classList.toggle('shot-card__grade-wrap--align-right', wouldClipRight && hasRoomOnLeft);
+}
+
 function renderShotTray({ restoreFocus = false } = {}) {
   syncCaptureSectionMode();
   if (!state.shots.length) {
@@ -1456,8 +1522,8 @@ function renderShotTray({ restoreFocus = false } = {}) {
         return `
           <div class="shot-card shot-card--q-${vm.qualityGrade} ${vm.isActive ? 'shot-card--active' : ''} ${vm.warnCls}" role="listitem" data-shot-id="${vm.shot.id}" tabindex="0"${vm.isActive ? ' aria-current="true"' : ''}>
             <span class="shot-card__grade-wrap">
-              <span class="shot-card__grade shot-card__grade--${vm.qualityGrade}" tabindex="0">${vm.qualityLabel}</span>
-              <span class="shot-card__grade-tip" role="tooltip">${vm.gradeTipHtml}</span>
+              <button type="button" class="shot-card__grade shot-card__grade--${vm.qualityGrade}" aria-expanded="false" aria-describedby="shot-tip-${vm.shot.id}">${vm.qualityLabel}</button>
+              <span id="shot-tip-${vm.shot.id}" class="shot-card__grade-tip" role="tooltip">${vm.gradeTipHtml}</span>
             </span>
             <img class="shot-card__thumb" src="${vm.shot.thumbUrl}" alt="Shot ${vm.index + 1}" />
             <div class="shot-card__meta">
@@ -1474,18 +1540,34 @@ function renderShotTray({ restoreFocus = false } = {}) {
     dom.shotTrayList.innerHTML = cardsHtml;
     dom.shotTrayList.dataset.layoutKey = layoutKey;
 
-    // Bind click / keyboard handlers on shot cards & remove buttons
+    // Bind click / keyboard handlers on shot cards, quality grade tips, & remove buttons
     dom.shotTrayList.querySelectorAll('[data-shot-id]').forEach((el) => {
       el.addEventListener('click', (e) => {
-        if (e.target.closest('[data-remove-shot]')) return;
+        if (e.target.closest('[data-remove-shot]') || e.target.closest('.shot-card__grade-wrap')) return;
         selectShot(el.dataset.shotId, { restoreTrayFocus: true });
       });
       el.addEventListener('keydown', (e) => {
-        if (e.target.closest('[data-remove-shot]')) return;
+        if (e.target.closest('[data-remove-shot]') || e.target.closest('.shot-card__grade-wrap')) return;
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           selectShot(el.dataset.shotId, { restoreTrayFocus: true });
         }
+      });
+    });
+
+    dom.shotTrayList.querySelectorAll('.shot-card__grade-wrap').forEach((wrap) => {
+      const gradeBtn = wrap.querySelector('.shot-card__grade');
+      if (!gradeBtn) return;
+      wrap.addEventListener('mouseenter', () => positionShotGradeTip(wrap));
+      gradeBtn.addEventListener('focus', () => positionShotGradeTip(wrap));
+      gradeBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const willOpen = !wrap.classList.contains('shot-card__grade-wrap--open');
+        closeAllShotGradeTips({ except: wrap });
+        if (willOpen) positionShotGradeTip(wrap);
+        wrap.classList.toggle('shot-card__grade-wrap--open', willOpen);
+        gradeBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        if (!willOpen) gradeBtn.blur();
       });
     });
 
@@ -1559,18 +1641,22 @@ function renderShotTray({ restoreFocus = false } = {}) {
     dom.shotTrayHandTip.hidden = !showHandTip;
     if (showHandTip) {
       const otherHand = hasRight ? 'left' : 'right';
-      dom.shotTrayHandTip.innerHTML = `
-        <div class="shot-tray__hand-tip-copy">
-          <span class="shot-tray__pill">Optional Tip</span>
-          <span>Every climber's left and right hands are distinct. Add a photo of your <strong>${otherHand} hand</strong> (even more photos help!) so we can custom-mold each side of your double-sided block for an even better fit.</span>
-        </div>
-        <button type="button" class="shot-tray__hand-tip-close" id="shot-tray-hand-tip-close" aria-label="Dismiss optional tip" title="Dismiss">×</button>
-      `;
-      document.getElementById('shot-tray-hand-tip-close')?.addEventListener('click', () => {
-        state.handTipDismissed = true;
-        dom.shotTrayHandTip.hidden = true;
-      });
-    } else {
+      if (dom.shotTrayHandTip.dataset.tipKey !== otherHand) {
+        dom.shotTrayHandTip.dataset.tipKey = otherHand;
+        dom.shotTrayHandTip.innerHTML = `
+          <div class="shot-tray__hand-tip-copy">
+            <span class="shot-tray__pill">Optional Tip</span>
+            <span>Every climber's left and right hands are distinct. Add a photo of your <strong>${otherHand} hand</strong> (even more photos help!) so we can custom-mold each side of your double-sided block for an even better fit.</span>
+          </div>
+          <button type="button" class="shot-tray__hand-tip-close" id="shot-tray-hand-tip-close" aria-label="Dismiss optional tip" title="Dismiss">×</button>
+        `;
+        document.getElementById('shot-tray-hand-tip-close')?.addEventListener('click', () => {
+          state.handTipDismissed = true;
+          dom.shotTrayHandTip.hidden = true;
+        });
+      }
+    } else if (dom.shotTrayHandTip.dataset.tipKey) {
+      dom.shotTrayHandTip.dataset.tipKey = '';
       dom.shotTrayHandTip.innerHTML = '';
     }
   }
@@ -1664,6 +1750,8 @@ function renderResults() {
         isBilateral: Boolean(ms?.isBilateral),
       });
     }
+  } else if (dom.turnstileWidget) {
+    dom.turnstileWidget.hidden = true;
   }
 }
 
@@ -1675,17 +1763,16 @@ function renderGuaranteeStatus(ms) {
 
   let highQualityCount = 0;
   let realShotCount = 0;
+  let outlierCount = 0;
   for (const s of state.shots) {
     if (s.isDemo) continue;
     realShotCount += 1;
     const st = statusById.get(s.id);
     const grade = s.qualityReport?.grade;
-    const isHighQuality =
-      !s.qualityReport?.unreliable &&
-      !st?.unreliable &&
-      !st?.isOutlier &&
-      (grade === 'great' || grade === 'good');
-    if (isHighQuality) {
+    const isGoodOrGreat = !s.qualityReport?.unreliable && !st?.unreliable && (grade === 'great' || grade === 'good');
+    if (isGoodOrGreat && st?.isOutlier) {
+      outlierCount += 1;
+    } else if (isGoodOrGreat) {
       highQualityCount += 1;
     }
   }
@@ -1737,14 +1824,27 @@ function renderGuaranteeStatus(ms) {
   }
 
   const needed = Math.max(1, RECOMMENDED_SHOTS - highQualityCount);
-  const nonQualifying = Math.max(0, realShotCount - highQualityCount);
+  const lowQualityCount = Math.max(0, realShotCount - highQualityCount - outlierCount);
   dom.orderGuaranteePill.textContent = `${highQualityCount} / ${RECOMMENDED_SHOTS} High-Quality Photos`;
-  const qualityHint =
-    nonQualifying > 0
-      ? ` (${nonQualifying} current photo${nonQualifying === 1 ? ' needs' : 's need'} better clarity or handle verification.)`
-      : '';
-  dom.orderGuaranteeText.textContent =
-    `Add ${needed} more high-quality photo${needed === 1 ? '' : 's'} (rated Good or Great) to unlock our Perfect-Fit Reprint Guarantee.${qualityHint} Breakage under climbing load is always covered.`;
+  const hintParts = [];
+  if (outlierCount > 0) {
+    hintParts.push(
+      `${outlierCount} photo${outlierCount === 1 ? ' was' : 's were'} flagged as an outlier—verify handles or remove ${outlierCount === 1 ? 'it' : 'them'}`,
+    );
+  }
+  if (lowQualityCount > 0) {
+    hintParts.push(
+      `${lowQualityCount} current photo${lowQualityCount === 1 ? ' needs' : 's need'} better clarity or handle verification`,
+    );
+  }
+  const qualityHint = hintParts.length ? ` (${hintParts.join('; ')}.)` : '';
+  if (state.shots.length >= MAX_SHOTS) {
+    dom.orderGuaranteeText.textContent =
+      `Maximum ${MAX_SHOTS} photos reached—remove or verify an existing photo to unlock our Perfect-Fit Reprint Guarantee.${qualityHint} Breakage under climbing load is always covered.`;
+  } else {
+    dom.orderGuaranteeText.textContent =
+      `Add ${needed} more high-quality photo${needed === 1 ? '' : 's'} (rated Good or Great) to unlock our Perfect-Fit Reprint Guarantee.${qualityHint} Breakage under climbing load is always covered.`;
+  }
 }
 
 function renderQualityReport(shot, ms) {

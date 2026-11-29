@@ -1049,7 +1049,8 @@ body {
 }
 
 .shot-card__grade-wrap:hover,
-.shot-card__grade-wrap:focus-within {
+.shot-card__grade-wrap:focus-within,
+.shot-card__grade-wrap--open {
   z-index: 35;
 }
 
@@ -1066,6 +1067,8 @@ body {
   letter-spacing: 0.02em;
   cursor: help;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  appearance: none;
+  -webkit-appearance: none;
 }
 
 .shot-card__grade--great {
@@ -1125,11 +1128,55 @@ body {
   border-top-color: #334155;
 }
 
-.shot-card__grade-wrap:hover .shot-card__grade-tip,
+.shot-card__grade-wrap--align-right .shot-card__grade-tip {
+  left: auto;
+  right: 0;
+}
+
+.shot-card__grade-wrap--align-right .shot-card__grade-tip::after {
+  left: auto;
+  right: 14px;
+}
+
+.shot-card__grade-wrap--open .shot-card__grade-tip,
 .shot-card__grade-wrap:focus-within .shot-card__grade-tip {
   opacity: 1;
   visibility: visible;
+  pointer-events: auto;
   transform: translateY(0);
+}
+
+@media (hover: hover) {
+  .shot-card__grade-wrap:hover .shot-card__grade-tip {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 600px) {
+  .shot-card__grade-tip,
+  .shot-card__grade-wrap--align-right .shot-card__grade-tip {
+    position: fixed;
+    left: 50%;
+    right: auto;
+    bottom: 20px;
+    width: min(300px, calc(100vw - 32px));
+    max-width: calc(100vw - 32px);
+    transform: translate(-50%, 6px);
+    z-index: 60;
+  }
+
+  .shot-card__grade-tip::after,
+  .shot-card__grade-wrap--align-right .shot-card__grade-tip::after {
+    display: none;
+  }
+
+  .shot-card__grade-wrap--open .shot-card__grade-tip,
+  .shot-card__grade-wrap:focus-within .shot-card__grade-tip {
+    transform: translate(-50%, 0);
+  }
 }
 
 .shot-card__grade-tip strong {
@@ -1561,7 +1608,15 @@ body {
   color: var(--text-muted);
 }
 
-@media (max-width: 680px) {
+@media (max-width: 760px) {
+  .results-panel .panel-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .results-panel .panel-header > div:first-child {
+    flex: 0 0 auto;
+    width: 100%;
+  }
   .quality-badge__tip {
     right: auto;
     left: 0;
@@ -1835,6 +1890,7 @@ body {
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 16px 18px;
+  scroll-margin-top: 84px;
 }
 
 .faq-item h3 {

@@ -137,7 +137,7 @@ function formatAccessoryLabel(sku) {
 function renderOrder(data) {
   errorEl.hidden = true;
   headingEl.textContent = data.order_number ? `Order #${data.order_number}` : 'Confirming Your Order';
-  const label = STATUS_LABELS[data.status] || data.status;
+  const label = STATUS_LABELS[data.status] || formatSlug(data.status);
   pillEl.textContent = label;
   pillEl.classList.toggle('shot-tray__pill--done', data.status === 'shipped' || data.status === 'delivered');
 
@@ -158,12 +158,13 @@ function renderOrder(data) {
 
   for (const item of items) {
     if (isAccessoryItem(item)) {
+      const qty = Number.isInteger(item.quantity) && item.quantity > 0 ? item.quantity : 1;
       const key = `${item.sku || 'accessory'}::${item.mfg_status || ''}`;
       const existing = groupedAccessories.get(key);
       if (existing) {
-        existing.count += 1;
+        existing.count += qty;
       } else {
-        groupedAccessories.set(key, { sku: item.sku, mfg_status: item.mfg_status, count: 1 });
+        groupedAccessories.set(key, { sku: item.sku, mfg_status: item.mfg_status, count: qty });
       }
       continue;
     }
@@ -174,9 +175,9 @@ function renderOrder(data) {
     const title = document.createElement('strong');
     const material = formatSlug(item.material);
     const color = formatSlug(item.color);
-    title.textContent = `Block ${blockIdx}: ${material} (${color})`;
+    title.textContent = color ? `Block ${blockIdx}: ${material} (${color})` : `Block ${blockIdx}: ${material || 'Custom Block'}`;
     const state = document.createElement('span');
-    state.textContent = MFG_LABELS[item.mfg_status] || item.mfg_status;
+    state.textContent = MFG_LABELS[item.mfg_status] || formatSlug(item.mfg_status);
     row.append(title, state);
     itemsListEl.appendChild(row);
   }
@@ -188,7 +189,7 @@ function renderOrder(data) {
     const name = formatAccessoryLabel(acc.sku);
     title.textContent = acc.count > 1 ? `${acc.count}× ${name}` : name;
     const state = document.createElement('span');
-    state.textContent = MFG_LABELS[acc.mfg_status] || acc.mfg_status;
+    state.textContent = MFG_LABELS[acc.mfg_status] || formatSlug(acc.mfg_status);
     row.append(title, state);
     itemsListEl.appendChild(row);
   }

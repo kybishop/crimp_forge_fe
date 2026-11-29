@@ -337,10 +337,31 @@ const mockFetch = async (url, init) => {
   });
   assert(capturedZeroKitBody.items.length === 1, 'omits insert_kit_v1 when insertKitQuantity is 0');
 
+  // Verify numeric string quantities are accepted cleanly
+  let capturedStringQtyBody = null;
+  await createCustomOrderCheckout({
+    specPayload: validSpec,
+    options: { quantity: '2', insertKitQuantity: '3' },
+    apiBaseUrl: 'https://api.crimpforge.com',
+    fetchImpl: async (_url, init) => {
+      capturedStringQtyBody = JSON.parse(init.body);
+      return {
+        ok: true,
+        status: 201,
+        json: async () => ({ checkout_url: 'https://checkout.stripe.com/pay/cs_str', status_token: 'tok_str_12345678901234' }),
+      };
+    },
+  });
+  assert(capturedStringQtyBody.items[0].quantity === 2, 'accepts numeric string block quantity');
+  assert(capturedStringQtyBody.items[1].quantity === 3, 'accepts numeric string insertKitQuantity');
+
   for (const [label, opts] of [
     ['negative insertKitQuantity', { quantity: 1, insertKitQuantity: -1 }],
     ['float insertKitQuantity', { quantity: 1, insertKitQuantity: 1.5 }],
     ['over-max insertKitQuantity', { quantity: 1, insertKitQuantity: 21 }],
+    ['over-max block quantity', { quantity: 21, insertKitQuantity: 0 }],
+    ['NaN insertKitQuantity', { quantity: 1, insertKitQuantity: Number.NaN }],
+    ['Infinity insertKitQuantity', { quantity: 1, insertKitQuantity: Number.POSITIVE_INFINITY }],
     ['empty-string insertKitQuantity', { quantity: 1, insertKitQuantity: '' }],
     ['whitespace insertKitQuantity', { quantity: 1, insertKitQuantity: '   ' }],
     ['boolean insertKitQuantity', { quantity: 1, insertKitQuantity: true }],

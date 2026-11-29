@@ -21,7 +21,7 @@
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
 
-    <link rel="stylesheet" href="./styles.css?v=48" />
+    <link rel="stylesheet" href="./styles.css?v=49" />
 
     <!-- Structured Data for Search Engines -->
     <script type="application/ld+json">
@@ -154,7 +154,13 @@
           <!-- Interactive Product Gallery Placeholder (Swap real photos here in Chunk 2) -->
           <div class="hero-gallery" role="region" aria-label="Unlevel Alpha product showcase">
             <div class="hero-gallery__stage">
-              <div class="hero-gallery__slide hero-gallery__slide--active" data-gallery-slide="0">
+              <div
+                id="hero-gallery-panel-0"
+                class="hero-gallery__slide hero-gallery__slide--active"
+                role="tabpanel"
+                aria-labelledby="hero-gallery-tab-0"
+                data-gallery-slide="0"
+              >
                 <span class="placeholder-badge">Photo Placeholder · 1 of 3</span>
                 <svg class="hero-gallery__icon" viewBox="0 0 64 64" width="54" height="54" fill="none" aria-hidden="true">
                   <path fill="#38bdf8" d="M18.2 19.7C18.2 18.7 19 17.9 20 17.9H25.3C26.3 17.9 27.1 18.7 27.1 19.7V26.2H18.2V19.7Z" />
@@ -168,7 +174,14 @@
                   Hero shot slot: climber's hand sitting naturally on stepped pads with level knuckles and full pinky engagement vs. a flat edge.
                 </p>
               </div>
-              <div class="hero-gallery__slide" data-gallery-slide="1" hidden>
+              <div
+                id="hero-gallery-panel-1"
+                class="hero-gallery__slide"
+                role="tabpanel"
+                aria-labelledby="hero-gallery-tab-1"
+                data-gallery-slide="1"
+                hidden
+              >
                 <span class="placeholder-badge">Photo Placeholder · 2 of 3</span>
                 <svg class="hero-gallery__icon" viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
                   <path d="M12 3l9 4.5v9L12 21l-9-4.5v-9L12 3z" />
@@ -179,7 +192,14 @@
                   Insert photo slot: removable 10mm depth insert fitted into the 30 mm edge so you can train both deeper comfort pulls and smaller micro-edges.
                 </p>
               </div>
-              <div class="hero-gallery__slide" data-gallery-slide="2" hidden>
+              <div
+                id="hero-gallery-panel-2"
+                class="hero-gallery__slide"
+                role="tabpanel"
+                aria-labelledby="hero-gallery-tab-2"
+                data-gallery-slide="2"
+                hidden
+              >
                 <span class="placeholder-badge">Photo Placeholder · 3 of 3</span>
                 <svg class="hero-gallery__icon" viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
                   <circle cx="12" cy="7" r="4" />
@@ -193,13 +213,40 @@
             </div>
 
             <div class="hero-gallery__tabs" role="tablist" aria-label="Product gallery views">
-              <button type="button" class="hero-gallery__tab hero-gallery__tab--active" role="tab" aria-selected="true" data-gallery-tab="0">
+              <button
+                id="hero-gallery-tab-0"
+                type="button"
+                class="hero-gallery__tab hero-gallery__tab--active"
+                role="tab"
+                aria-selected="true"
+                aria-controls="hero-gallery-panel-0"
+                tabindex="0"
+                data-gallery-tab="0"
+              >
                 In-Hand Fit
               </button>
-              <button type="button" class="hero-gallery__tab" role="tab" aria-selected="false" data-gallery-tab="1">
+              <button
+                id="hero-gallery-tab-1"
+                type="button"
+                class="hero-gallery__tab"
+                role="tab"
+                aria-selected="false"
+                aria-controls="hero-gallery-panel-1"
+                tabindex="-1"
+                data-gallery-tab="1"
+              >
                 10mm Insert
               </button>
-              <button type="button" class="hero-gallery__tab" role="tab" aria-selected="false" data-gallery-tab="2">
+              <button
+                id="hero-gallery-tab-2"
+                type="button"
+                class="hero-gallery__tab"
+                role="tab"
+                aria-selected="false"
+                aria-controls="hero-gallery-panel-2"
+                tabindex="-1"
+                data-gallery-tab="2"
+              >
                 5 mm Cord Rig
               </button>
             </div>
@@ -712,6 +759,6 @@
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <script type="module" src="./src/main.js?v=45"></script>
+    <script type="module" src="./src/main.js?v=46"></script>
   </body>
 </html>
