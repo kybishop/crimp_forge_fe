@@ -32,6 +32,7 @@ const state = {
   combinedMetrics: null,
   trackedResultsReady: false,
   handTipDismissed: false,
+  captureTipsExpanded: false,
 };
 
 // DOM references
@@ -48,10 +49,12 @@ const dom = {
   fileInput: document.getElementById('file-input'),
   uploadBtn: document.getElementById('upload-btn'),
   cameraBtn: document.getElementById('camera-btn'),
+  cameraBtnLabel: document.getElementById('camera-btn-label'),
   demoBtn: document.getElementById('demo-btn'),
 
-  addPhotoBtn: document.getElementById('add-photo-btn'),
-  addCameraBtn: document.getElementById('add-camera-btn'),
+  captureHeading: document.getElementById('capture-heading'),
+  captureTipsWrap: document.getElementById('capture-tips-wrap'),
+  captureTipsToggle: document.getElementById('capture-tips-toggle'),
   clearShotsBtn: document.getElementById('clear-shots-btn'),
 
   shotTray: document.getElementById('shot-tray'),
@@ -486,8 +489,10 @@ function bindControls() {
   };
 
   dom.uploadBtn?.addEventListener('click', triggerFilePicker);
-  dom.addPhotoBtn?.addEventListener('click', triggerFilePicker);
-  dom.addCameraBtn?.addEventListener('click', openCameraIfAllowed);
+  dom.captureTipsToggle?.addEventListener('click', () => {
+    state.captureTipsExpanded = !state.captureTipsExpanded;
+    syncCaptureSectionMode();
+  });
   dom.guaranteeAddPhotoBtn?.addEventListener('click', () => {
     dom.captureSection?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     if (dom.captureSection) {
@@ -1062,6 +1067,7 @@ function clearAllShots() {
   state.combinedMetrics = null;
   state.trackedResultsReady = false;
   state.handTipDismissed = false;
+  state.captureTipsExpanded = false;
   editor.clear();
   dom.workspaceSection.hidden = true;
   dom.resultsSection.hidden = true;
@@ -1072,9 +1078,7 @@ function clearAllShots() {
     dom.shotTrayHandTip.hidden = true;
     dom.shotTrayHandTip.innerHTML = '';
   }
-  if (dom.addPhotoBtn) dom.addPhotoBtn.disabled = false;
-  if (dom.addCameraBtn) dom.addCameraBtn.disabled = false;
-  if (dom.guaranteeAddPhotoBtn) dom.guaranteeAddPhotoBtn.disabled = false;
+  syncCaptureSectionMode();
   clearTimeout(devSaveTimer);
   clearDevSession();
   dom.captureSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1256,7 +1260,42 @@ function updateStatusBanner(shot) {
   dom.statusMeta.textContent = `Processed locally in ${shot.lastElapsedMs} ms · ${shot.sourceW}×${shot.sourceH}px`;
 }
 
+function syncCaptureSectionMode() {
+  const realCount = state.shots.filter((s) => !s.isDemo).length;
+  const isCompact = realCount > 0;
+  const atMaxShots = realCount >= MAX_SHOTS;
+
+  dom.captureSection?.classList.toggle('hero-panel--compact', isCompact);
+
+  if (dom.captureHeading) {
+    dom.captureHeading.textContent = atMaxShots
+      ? `Photo Limit Reached (${realCount}/${MAX_SHOTS})`
+      : isCompact
+        ? 'Add More Photos'
+        : 'Measure your exact finger offsets to preview your custom block';
+  }
+
+  if (dom.captureTipsToggle) {
+    dom.captureTipsToggle.hidden = !isCompact;
+    dom.captureTipsToggle.setAttribute('aria-expanded', state.captureTipsExpanded ? 'true' : 'false');
+    dom.captureTipsToggle.textContent = state.captureTipsExpanded ? 'Hide photo tips ▴' : 'Show photo tips ▾';
+  }
+
+  if (dom.captureTipsWrap) {
+    dom.captureTipsWrap.hidden = isCompact && !state.captureTipsExpanded;
+  }
+
+  if (dom.cameraBtnLabel) {
+    dom.cameraBtnLabel.textContent = isCompact ? 'Open Guided Camera' : 'Open Guided Camera (30s)';
+  }
+
+  if (dom.cameraBtn) dom.cameraBtn.disabled = atMaxShots;
+  if (dom.uploadBtn) dom.uploadBtn.disabled = atMaxShots;
+  if (dom.guaranteeAddPhotoBtn) dom.guaranteeAddPhotoBtn.disabled = atMaxShots;
+}
+
 function renderShotTray({ restoreFocus = false } = {}) {
+  syncCaptureSectionMode();
   if (!state.shots.length) {
     dom.shotTray.hidden = true;
     dom.shotTrayList.innerHTML = '';
@@ -1269,16 +1308,7 @@ function renderShotTray({ restoreFocus = false } = {}) {
   const statusById = new Map((ms?.shotStatuses || []).map((st) => [st.id, st]));
 
   const isDemoOnly = state.shots.length === 1 && state.shots[0].isDemo;
-  const canAddMore = state.shots.length < MAX_SHOTS && !isDemoOnly;
-  const atMaxShots = state.shots.length >= MAX_SHOTS && !isDemoOnly;
-  if (dom.addPhotoBtn) dom.addPhotoBtn.disabled = atMaxShots;
-  if (dom.addCameraBtn) dom.addCameraBtn.disabled = atMaxShots;
-  if (dom.guaranteeAddPhotoBtn) dom.guaranteeAddPhotoBtn.disabled = atMaxShots;
-  const addLabel =
-    state.shots.length < RECOMMENDED_SHOTS
-      ? `+ Add Photo (${state.shots.length}/${RECOMMENDED_SHOTS})`
-      : '+ Add Another';
-  const layoutKey = `${state.shots.map((s) => s.id).join(',')}|${canAddMore ? '1' : '0'}`;
+  const layoutKey = state.shots.map((s) => s.id).join(',');
 
   const GRADE_LABELS = { great: 'Great!', good: 'Good', fair: 'Fair', poor: 'Poor' };
 
@@ -1401,10 +1431,6 @@ function renderShotTray({ restoreFocus = false } = {}) {
         badgeEl.remove();
       }
     }
-    const trayAddBtn = document.getElementById('tray-add-btn');
-    if (trayAddBtn && trayAddBtn.textContent !== addLabel) {
-      trayAddBtn.textContent = addLabel;
-    }
   } else {
     const trayHadFocus = restoreFocus && dom.shotTrayList.contains(document.activeElement);
     const cardsHtml = shotViewModels
@@ -1430,11 +1456,7 @@ function renderShotTray({ restoreFocus = false } = {}) {
       })
       .join('');
 
-    const addCardHtml = canAddMore
-      ? `<div role="listitem"><button type="button" class="shot-card shot-card--add" id="tray-add-btn">${addLabel}</button></div>`
-      : '';
-
-    dom.shotTrayList.innerHTML = cardsHtml + addCardHtml;
+    dom.shotTrayList.innerHTML = cardsHtml;
     dom.shotTrayList.dataset.layoutKey = layoutKey;
 
     // Bind click / keyboard handlers on shot cards & remove buttons
@@ -1458,11 +1480,6 @@ function renderShotTray({ restoreFocus = false } = {}) {
         removeShot(btn.dataset.removeShot, { restoreTrayFocus: true });
       });
     });
-
-    const trayAddBtn = document.getElementById('tray-add-btn');
-    if (trayAddBtn) {
-      trayAddBtn.addEventListener('click', () => dom.fileInput.click());
-    }
 
     if (trayHadFocus && state.activeShotId) {
       dom.shotTrayList

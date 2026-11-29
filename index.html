@@ -21,7 +21,7 @@
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
 
-    <link rel="stylesheet" href="./styles.css?v=40" />
+    <link rel="stylesheet" href="./styles.css?v=41" />
 
     <!-- Structured Data for Search Engines -->
     <script type="application/ld+json">
@@ -262,16 +262,27 @@
         <div class="capture-head">
           <div>
             <span class="step-pill">Step 1 · Free 30-Second Scan</span>
-            <h2>Measure your exact finger offsets to preview your custom block</h2>
+            <h2 id="capture-heading">Measure your exact finger offsets to preview your custom block</h2>
             <p class="panel-sub">
               Start with <strong>1 overhead photo</strong> to see your live 1:1 stepped edge profile immediately.
               Add 2 more shots afterward to tighten accuracy even further.
             </p>
           </div>
+          <button
+            id="capture-tips-toggle"
+            type="button"
+            class="btn btn--ghost btn--sm capture-tips-toggle"
+            aria-expanded="false"
+            aria-controls="capture-tips-wrap"
+            hidden
+          >
+            Show photo tips ▾
+          </button>
         </div>
 
         <!-- Streamlined 3-Step Instructions -->
-        <div class="tips-grid">
+        <div id="capture-tips-wrap" class="capture-tips-wrap">
+          <div class="tips-grid">
           <div class="tip-card">
             <span class="tip-card__num">1</span>
             <div>
@@ -325,6 +336,7 @@
             </div>
           </div>
         </div>
+        </div>
 
         <!-- Upload / Camera Drop Zone -->
         <div id="drop-zone" class="drop-zone">
@@ -335,7 +347,7 @@
                 <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
                 <circle cx="12" cy="13" r="4" />
               </svg>
-              Open Guided Camera (30s)
+              <span id="camera-btn-label">Open Guided Camera (30s)</span>
             </button>
             <button id="upload-btn" type="button" class="btn btn--secondary">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -345,9 +357,11 @@
               </svg>
               Upload Photo(s)
             </button>
-            <button id="demo-btn" type="button" class="btn btn--ghost">Try Sample Demo</button>
           </div>
-          <p class="drop-zone__hint">Drag &amp; drop or select 1–12 photos · 100% local processing in your browser — zero uploads.</p>
+          <p class="drop-zone__hint">
+            Drag &amp; drop or select 1–12 photos · 100% local in your browser — zero uploads.
+            <button id="demo-btn" type="button" class="link-btn">Try sample demo</button>
+          </p>
         </div>
       </section>
 
@@ -359,8 +373,6 @@
             <p class="panel-sub">Drag any blue calibration corner or colored finger marker. A 3× magnifier pops up automatically.</p>
           </div>
           <div class="panel-header__actions">
-            <button id="add-photo-btn" type="button" class="btn btn--primary btn--sm">+ Add Photo</button>
-            <button id="add-camera-btn" type="button" class="btn btn--secondary btn--sm">Snap Another</button>
             <button id="clear-shots-btn" type="button" class="btn btn--ghost btn--sm">Start Over</button>
           </div>
         </div>
@@ -681,6 +693,6 @@
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <script type="module" src="./src/main.js?v=37"></script>
+    <script type="module" src="./src/main.js?v=38"></script>
   </body>
 </html>

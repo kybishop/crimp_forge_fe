@@ -532,12 +532,69 @@ body {
   color: var(--text);
 }
 
-/* Capture Section Header */
+/* Capture Section Header & Compact Mode */
+.capture-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 14px;
+}
+
 .capture-head h2 {
   margin: 8px 0 0;
   font-size: clamp(1.25rem, 2.5vw, 1.55rem);
   line-height: 1.2;
   letter-spacing: -0.02em;
+}
+
+.hero-panel--compact {
+  padding: 16px 20px;
+}
+
+.hero-panel--compact .capture-head {
+  align-items: center;
+}
+
+.hero-panel--compact .step-pill,
+.hero-panel--compact .capture-head .panel-sub {
+  display: none;
+}
+
+.hero-panel--compact .capture-head h2 {
+  margin: 0;
+  font-size: 1.04rem;
+}
+
+.hero-panel--compact .drop-zone {
+  margin-top: 12px;
+  padding: 14px 16px;
+}
+
+.hero-panel--compact .drop-zone__hint {
+  margin-top: 8px;
+}
+
+.hero-panel--compact #demo-btn {
+  display: none;
+}
+
+.link-btn {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  margin-left: 4px;
+  color: var(--cyan);
+  font-family: var(--sans);
+  font-size: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.link-btn:hover {
+  color: #bae6fd;
 }
 
 .step-pill {
@@ -1186,22 +1243,6 @@ body {
 .shot-card__remove:hover {
   background: rgba(244, 63, 94, 0.25);
   color: #fda4af;
-}
-
-.shot-card--add {
-  padding: 10px 14px;
-  border-style: dashed;
-  border-color: #3a4a5e;
-  background: transparent;
-  color: var(--cyan);
-  font-size: 0.8rem;
-  font-weight: 600;
-  min-height: 56px;
-}
-
-.shot-card--add:hover {
-  background: rgba(56, 189, 248, 0.08);
-  border-color: var(--cyan);
 }
 
 .shot-tray__nudge {
