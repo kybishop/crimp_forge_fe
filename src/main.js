@@ -303,7 +303,7 @@ const editor = new CanvasEditor(dom.editorCanvas, {
 
 const cameraModal = new CameraModal(dom.cameraModal, (capturedCanvas) => {
   devRestoreGen += 1;
-  if (addDecodedCanvasAsShot(capturedCanvas, null, false, true)) {
+  if (addDecodedCanvasAsShot(capturedCanvas, null, false, true) === true) {
     trackEvent('photo_captured_camera', { shotCount: state.shots.length });
   }
 });
@@ -1361,6 +1361,15 @@ function closeAllShotGradeTips({ except = null, blurActive = false } = {}) {
       if (blurActive && document.activeElement === btn) btn.blur();
     }
   });
+  if (
+    blurActive &&
+    document.activeElement instanceof HTMLElement &&
+    document.activeElement.classList.contains('shot-card__grade') &&
+    dom.shotTrayList?.contains(document.activeElement) &&
+    (!except || !except.contains(document.activeElement))
+  ) {
+    document.activeElement.blur();
+  }
 }
 
 function positionShotGradeTip(wrap) {
@@ -1521,10 +1530,10 @@ function renderShotTray({ restoreFocus = false } = {}) {
           : '';
         return `
           <div class="shot-card shot-card--q-${vm.qualityGrade} ${vm.isActive ? 'shot-card--active' : ''} ${vm.warnCls}" role="listitem" data-shot-id="${vm.shot.id}" tabindex="0"${vm.isActive ? ' aria-current="true"' : ''}>
-            <span class="shot-card__grade-wrap">
+            <div class="shot-card__grade-wrap">
               <button type="button" class="shot-card__grade shot-card__grade--${vm.qualityGrade}" aria-expanded="false" aria-describedby="shot-tip-${vm.shot.id}">${vm.qualityLabel}</button>
-              <span id="shot-tip-${vm.shot.id}" class="shot-card__grade-tip" role="tooltip">${vm.gradeTipHtml}</span>
-            </span>
+              <div id="shot-tip-${vm.shot.id}" class="shot-card__grade-tip" role="tooltip">${vm.gradeTipHtml}</div>
+            </div>
             <img class="shot-card__thumb" src="${vm.shot.thumbUrl}" alt="Shot ${vm.index + 1}" />
             <div class="shot-card__meta">
               <span class="shot-card__title">Shot ${vm.index + 1}</span>

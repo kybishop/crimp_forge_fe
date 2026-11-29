@@ -175,7 +175,8 @@ function renderOrder(data) {
     const title = document.createElement('strong');
     const material = formatSlug(item.material);
     const color = formatSlug(item.color);
-    title.textContent = color ? `Block ${blockIdx}: ${material} (${color})` : `Block ${blockIdx}: ${material || 'Custom Block'}`;
+    const matLabel = material || 'Custom Block';
+    title.textContent = color ? `Block ${blockIdx}: ${matLabel} (${color})` : `Block ${blockIdx}: ${matLabel}`;
     const state = document.createElement('span');
     state.textContent = MFG_LABELS[item.mfg_status] || formatSlug(item.mfg_status);
     row.append(title, state);

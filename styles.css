@@ -1174,7 +1174,8 @@ body {
   }
 
   .shot-card__grade-wrap--open .shot-card__grade-tip,
-  .shot-card__grade-wrap:focus-within .shot-card__grade-tip {
+  .shot-card__grade-wrap:focus-within .shot-card__grade-tip,
+  .shot-card__grade-wrap:hover .shot-card__grade-tip {
     transform: translate(-50%, 0);
   }
 }
