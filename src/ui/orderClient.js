@@ -426,7 +426,7 @@ export function buildCombinedMetricsFromSavedSpec(handSpec, qualitySummary = {})
     );
     shotCount = Math.max(
       leftCount + rightCount,
-      toFiniteInt(qs.shot_count, toFiniteInt(handSpec.multiShot?.shotCount, leftCount + rightCount)),
+      toFiniteInt(qs.shot_count, toFiniteInt(handSpec.multiShot?.usedCount, leftCount + rightCount)),
     );
   } else {
     const rawSideCount =

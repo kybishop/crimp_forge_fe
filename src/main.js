@@ -293,7 +293,7 @@ function ensureSaveSpecTurnstileWidget() {
 
   slot.hidden = false;
   if (saveSpecTurnstileWidgetId !== null) {
-    if (saveSpecTurnstileNeedsReset || saveSpecTurnstileErrored || !saveSpecTurnstileToken) {
+    if (saveSpecTurnstileNeedsReset || saveSpecTurnstileErrored) {
       resetSaveSpecTurnstileWidget();
     }
     return;
@@ -391,7 +391,9 @@ function isCheckoutBlocked() {
   const ms = state.combinedMetrics?.multiShot;
   const isUnreliable = Boolean(ms ? ms.unreliable : activeShot?.qualityReport?.unreliable);
   if (isUnreliable) {
-    return 'Measurement confidence is too low to order. Retake a clearer photo or drag the handles manually to verify first.';
+    return state.savedSpecSession && state.shots.length === 0
+      ? 'This saved profile has low measurement confidence. Scan clear overhead photos in Step 1 before ordering.'
+      : 'Measurement confidence is too low to order. Retake a clearer photo or drag the handles manually to verify first.';
   }
   return null;
 }
@@ -700,6 +702,11 @@ function handleSaveSpecModalKeydown(e) {
 
   const first = focusable[0];
   const last = focusable[focusable.length - 1];
+  if (!modal.contains(document.activeElement)) {
+    e.preventDefault();
+    (e.shiftKey ? last : first).focus();
+    return;
+  }
   if (e.shiftKey && document.activeElement === first) {
     e.preventDefault();
     last.focus();
@@ -736,15 +743,21 @@ async function hydrateSavedSpecFromToken(token, { replaceExisting = false } = {}
     if (mySpecGen !== specLoadGen || loadGen !== state.sessionGen) return;
     if (!replaceExisting && state.shots.length > 0) return;
 
-    if (replaceExisting && state.shots.length > 0) {
-      state.shots.forEach(releaseShotResources);
-      state.shots = [];
-      state.activeShotId = null;
-      editor.clear();
-      dom.shotTray.hidden = true;
-      dom.shotTrayList.innerHTML = '';
-      dom.shotTrayList.dataset.layoutKey = '';
-      syncCaptureSectionMode();
+    if (replaceExisting) {
+      state.sessionGen += 1;
+      saveSpecSubmitGen += 1;
+      saveSpecInFlight = false;
+      closeSaveSpecModal({ restoreFocus: false });
+      if (state.shots.length > 0) {
+        state.shots.forEach(releaseShotResources);
+        state.shots = [];
+        state.activeShotId = null;
+        editor.clear();
+        dom.shotTray.hidden = true;
+        dom.shotTrayList.innerHTML = '';
+        dom.shotTrayList.dataset.layoutKey = '';
+        syncCaptureSectionMode();
+      }
     }
 
     const combinedMetrics = buildCombinedMetricsFromSavedSpec(data.hand_spec, data.quality_summary || {});
@@ -1109,8 +1122,8 @@ function bindControls() {
     } finally {
       if (mySubmitGen === saveSpecSubmitGen) {
         saveSpecInFlight = false;
+        resetSaveSpecTurnstileWidget();
       }
-      resetSaveSpecTurnstileWidget();
     }
   });
 
@@ -2489,7 +2502,11 @@ function renderQualityReport(shot, ms) {
         bullets.push('An outlier shot was automatically downweighted so it cannot skew your block.');
       }
     } else {
-      bullets.push('Single-photo estimate: adding 3+ flat overhead shots averages out hand pose variation and shrinks ±mm.');
+      bullets.push(
+        isSavedSession
+          ? 'Single-photo saved profile: scanning 3+ flat overhead shots in Step 1 averages out hand pose variation and shrinks ±mm.'
+          : 'Single-photo estimate: adding 3+ flat overhead shots averages out hand pose variation and shrinks ±mm.',
+      );
     }
     bullets.push(
       'Tolerance combines card calibration lock, camera angle, overhead height (parallax), and cross-shot agreement.',
