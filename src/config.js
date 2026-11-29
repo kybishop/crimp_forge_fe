@@ -56,7 +56,9 @@ export const FINGER_META = {
 export const SITE_CONFIG = {
   APP_NAME: 'CrimpForge',
   APP_VERSION: '1.0.0',
-  UNIT_PRICE_USD: 120,
+  UNIT_PRICE_USD: 110,
+  INSERT_KIT_PRICE_USD: 10,
+  INSERT_KIT_REGULAR_PRICE_USD: 20,
   API_BASE_URL: resolveApiBaseUrl(),
   ORDERING_ENABLED: typeof ENV.ORDERING_ENABLED === 'boolean' ? ENV.ORDERING_ENABLED : true,
   /** Cloudflare Turnstile public site key (empty in local dev unless set in .env) */

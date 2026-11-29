@@ -88,6 +88,7 @@ const dom = {
   orderCard: document.getElementById('order-card'),
   turnstileWidget: document.getElementById('turnstile-widget'),
   orderQty: document.getElementById('order-qty'),
+  orderInsertKitQty: document.getElementById('order-insert-kit-qty'),
   orderCheckoutBtn: document.getElementById('order-checkout-btn'),
   orderCardNote: document.getElementById('order-card-note'),
   orderGuarantee: document.getElementById('order-guarantee'),
@@ -117,15 +118,28 @@ const dom = {
 };
 
 const DEFAULT_ORDER_CARD_NOTE =
-  'Ships via USPS Ground Advantage (3–5 business days) at Stripe Checkout. Only your numeric millimeter profile is sent; photos never leave your device.';
+  'Free continental US shipping via USPS Ground Advantage (3–5 business days). Only your numeric millimeter profile is sent; photos never leave your device.';
 
 function formatCheckoutBtnText() {
   const qty = Math.max(1, Number(dom.orderQty?.value || 1));
-  const unitPrice = SITE_CONFIG.UNIT_PRICE_USD || 120;
-  const total = qty * unitPrice;
-  return qty === 1
-    ? `Build My Custom Block — $${total}`
-    : `Build My Custom Blocks (${qty}) — $${total}`;
+  const kitQty = Math.max(0, Number(dom.orderInsertKitQty?.value || 0));
+  const unitPrice = SITE_CONFIG.UNIT_PRICE_USD || 110;
+  const insertKitPrice = SITE_CONFIG.INSERT_KIT_PRICE_USD ?? 10;
+  const total = qty * unitPrice + kitQty * insertKitPrice;
+
+  if (qty === 1 && kitQty === 0) {
+    return `Build My Custom Block — $${total}`;
+  }
+  if (qty === 1 && kitQty === 1) {
+    return `Build My Custom Block + Insert Kit — $${total}`;
+  }
+  if (qty === 1) {
+    return `Build My Custom Block + ${kitQty} Insert Kits — $${total}`;
+  }
+  if (kitQty === 0) {
+    return `Build My Custom Blocks (${qty}) — $${total}`;
+  }
+  return `Build My Order (${qty} Blocks + ${kitQty} Insert Kit${kitQty > 1 ? 's' : ''}) — $${total}`;
 }
 
 let turnstileToken = null;
@@ -603,12 +617,14 @@ function bindControls() {
     }
   });
 
-  // Keep checkout button price synchronized with selected quantity
-  dom.orderQty?.addEventListener('change', () => {
+  // Keep checkout button price synchronized with selected quantities
+  const syncCheckoutBtnText = () => {
     if (dom.orderCheckoutBtn && !dom.orderCheckoutBtn.disabled) {
       dom.orderCheckoutBtn.textContent = formatCheckoutBtnText();
     }
-  });
+  };
+  dom.orderQty?.addEventListener('change', syncCheckoutBtnText);
+  dom.orderInsertKitQty?.addEventListener('change', syncCheckoutBtnText);
 
   // Reset markers back to original auto-detected positions
   dom.resetMarkersBtn?.addEventListener('click', () => {
@@ -741,11 +757,14 @@ function bindControls() {
     dom.orderCheckoutBtn.disabled = true;
     dom.orderCheckoutBtn.textContent = 'Starting Stripe Checkout...';
     try {
+      const blockQty = Number(dom.orderQty?.value || 1);
+      const insertKitQty = Number(dom.orderInsertKitQty?.value || 0);
       const { checkoutUrl } = await createCustomOrderCheckout({
         specPayload,
         turnstileToken,
         options: {
-          quantity: Number(dom.orderQty?.value || 1),
+          quantity: blockQty,
+          insertKitQuantity: insertKitQty,
         },
       });
       const parsedUrl = new URL(checkoutUrl);
@@ -755,7 +774,7 @@ function bindControls() {
       ) {
         throw new Error('Unexpected checkout redirect host.');
       }
-      trackEvent('checkout_started', { shots: state.shots.length });
+      trackEvent('checkout_started', { shots: state.shots.length, blockQty, insertKitQty });
       window.location.assign(parsedUrl.toString());
     } catch (err) {
       if (dom.orderCardNote) dom.orderCardNote.textContent = err.message || 'Could not start checkout.';

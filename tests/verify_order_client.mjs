@@ -301,6 +301,66 @@ const mockFetch = async (url, init) => {
     'formats server validation details into readable error message',
   );
 
+  // Verify Insert Kit add-on line item inclusion & strict integer quantity validation
+  let capturedKitBody = null;
+  await createCustomOrderCheckout({
+    specPayload: validSpec,
+    options: { quantity: 1, insertKitQuantity: 2 },
+    apiBaseUrl: 'https://api.crimpforge.com',
+    fetchImpl: async (_url, init) => {
+      capturedKitBody = JSON.parse(init.body);
+      return {
+        ok: true,
+        status: 201,
+        json: async () => ({ checkout_url: 'https://checkout.stripe.com/pay/cs_kit', status_token: 'tok_kit_12345678901234' }),
+      };
+    },
+  });
+  assert(capturedKitBody.items.length === 2, 'appends insert_kit_v1 line item when insertKitQuantity > 0');
+  assert(capturedKitBody.items[1].sku === 'insert_kit_v1', 'uses insert_kit_v1 SKU');
+  assert(capturedKitBody.items[1].quantity === 2, 'sends requested insertKitQuantity');
+  assert(!('hand_spec' in capturedKitBody.items[1]), 'omits duplicate hand_spec on bundled insert_kit_v1');
+
+  let capturedZeroKitBody = null;
+  await createCustomOrderCheckout({
+    specPayload: validSpec,
+    options: { quantity: 1, insertKitQuantity: 0 },
+    apiBaseUrl: 'https://api.crimpforge.com',
+    fetchImpl: async (_url, init) => {
+      capturedZeroKitBody = JSON.parse(init.body);
+      return {
+        ok: true,
+        status: 201,
+        json: async () => ({ checkout_url: 'https://checkout.stripe.com/pay/cs_kit0', status_token: 'tok_kit0_1234567890123' }),
+      };
+    },
+  });
+  assert(capturedZeroKitBody.items.length === 1, 'omits insert_kit_v1 when insertKitQuantity is 0');
+
+  for (const [label, opts] of [
+    ['negative insertKitQuantity', { quantity: 1, insertKitQuantity: -1 }],
+    ['float insertKitQuantity', { quantity: 1, insertKitQuantity: 1.5 }],
+    ['over-max insertKitQuantity', { quantity: 1, insertKitQuantity: 21 }],
+    ['empty-string insertKitQuantity', { quantity: 1, insertKitQuantity: '' }],
+    ['whitespace insertKitQuantity', { quantity: 1, insertKitQuantity: '   ' }],
+    ['boolean insertKitQuantity', { quantity: 1, insertKitQuantity: true }],
+    ['null insertKitQuantity', { quantity: 1, insertKitQuantity: null }],
+    ['zero block quantity', { quantity: 0, insertKitQuantity: 1 }],
+  ]) {
+    let rejected = false;
+    try {
+      await createCustomOrderCheckout({
+        specPayload: validSpec,
+        options: opts,
+        apiBaseUrl: 'https://api.crimpforge.com',
+        fetchImpl: mockFetch,
+      });
+    } catch {
+      rejected = true;
+    }
+    assert(rejected, `rejects ${label}`);
+  }
+
   log(`Order client tests: ${passed} passed, ${failed} failed.`);
   if (failed > 0) {
     if (typeof process !== 'undefined') process.exitCode = 1;

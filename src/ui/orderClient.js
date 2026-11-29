@@ -138,6 +138,32 @@ export function generateIdempotencyKey() {
   return `cf-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 14)}`;
 }
 
+function parseStrictQuantity(value, { fallback, min, max, label }) {
+  if (value === undefined) return fallback;
+  if (typeof value === 'boolean' || value === null) {
+    throw new Error(`${label} must be a whole number between ${min} and ${max}.`);
+  }
+  let parsed;
+  if (typeof value === 'number') {
+    if (!Number.isInteger(value)) {
+      throw new Error(`${label} must be a whole number between ${min} and ${max}.`);
+    }
+    parsed = value;
+  } else if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!/^\d+$/.test(trimmed)) {
+      throw new Error(`${label} must be a whole number between ${min} and ${max}.`);
+    }
+    parsed = Number(trimmed);
+  } else {
+    throw new Error(`${label} must be a whole number between ${min} and ${max}.`);
+  }
+  if (!Number.isInteger(parsed) || parsed < min || parsed > max) {
+    throw new Error(`${label} must be a whole number between ${min} and ${max}.`);
+  }
+  return parsed;
+}
+
 export async function createCustomOrderCheckout({
   specPayload,
   options = {},
@@ -150,20 +176,42 @@ export async function createCustomOrderCheckout({
     throw new Error(check.message);
   }
 
+  const blockQty = parseStrictQuantity(options.quantity, {
+    fallback: 1,
+    min: 1,
+    max: 20,
+    label: 'Block quantity',
+  });
+  const insertKitQty = parseStrictQuantity(options.insertKitQuantity, {
+    fallback: 0,
+    min: 0,
+    max: 20,
+    label: 'Insert kit quantity',
+  });
+  if (blockQty + insertKitQty > 50) {
+    throw new Error('Maximum 50 total items per order.');
+  }
+
   const base = apiBaseUrl.replace(/\/+$/, '');
-  const checkoutBody = {
-    items: [
-      {
-        hand_spec: specPayload,
-        sku: options.sku || 'unlevel_alpha_v1',
-        material: options.material || 'petg_cf',
-        color: options.color || 'charcoal_black',
-        cord_color: options.cordColor || 'black_silver',
-        edge_depth_mm: Number(options.edgeDepthMm ?? 30.0),
-        quantity: Number(options.quantity ?? 1),
-      },
-    ],
-  };
+  const items = [
+    {
+      hand_spec: specPayload,
+      sku: options.sku || 'unlevel_alpha_v1',
+      material: options.material || 'petg_cf',
+      color: options.color || 'charcoal_black',
+      cord_color: options.cordColor || 'black_silver',
+      edge_depth_mm: Number(options.edgeDepthMm ?? 30.0),
+      quantity: blockQty,
+    },
+  ];
+  if (insertKitQty > 0) {
+    items.push({
+      sku: options.insertKitSku || 'insert_kit_v1',
+      quantity: insertKitQty,
+    });
+  }
+
+  const checkoutBody = { items };
 
   if (typeof turnstileToken === 'string' && turnstileToken.trim()) {
     checkoutBody.turnstile_token = turnstileToken.trim();
