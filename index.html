@@ -21,7 +21,7 @@
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
 
-    <link rel="stylesheet" href="./styles.css?v=51" />
+    <link rel="stylesheet" href="./styles.css?v=52" />
 
     <!-- Structured Data for Search Engines -->
     <script type="application/ld+json">
@@ -55,8 +55,9 @@
             <path fill="#f43f5e" d="M48.8 22.3C48.8 21.3 49.6 20.5 50.6 20.5H55.9C56.9 20.5 57.7 21.3 57.7 22.3V26.2H48.8V22.3Z" />
             <path fill="currentColor" d="M5 29.5C10.1 29.1 14.5 28.2 18.2 28.2H57.7V32.4C57.7 35.6 55.3 38.1 52.1 38.1H47.5C46 41.4 46.1 45 48.6 48L53 51.7V54.5H41.8L39.4 50.8H30.6L28.2 54.5H17V51.7L21.4 48C23.9 45 24 41.4 22.5 38.1C15.1 37.5 9.1 34.4 5 29.5Z" />
           </svg>
-          <div>
+          <div class="brand__text">
             <span class="brand__name">CrimpForge</span>
+            <span class="brand__tagline">For climbers that want to train with the best</span>
           </div>
         </a>
         <div class="header-origin header-origin--visible">
@@ -477,6 +478,17 @@
           </div>
         </div>
 
+        <!-- Saved Profile Resume Banner (only visible when opened from emailed #spec link) -->
+        <div id="saved-spec-banner" class="saved-spec-banner" role="status" hidden>
+          <div class="saved-spec-banner__copy">
+            <strong>Saved Hand Profile Loaded</strong>
+            <span id="saved-spec-banner-text">
+              Your millimeter measurements and scan quality are ready to order below, or upload new photos in Step 1 to update.
+            </span>
+          </div>
+          <button id="saved-spec-clear-btn" type="button" class="btn btn--ghost btn--sm">Start Fresh</button>
+        </div>
+
         <!-- High-Visibility Low-Confidence Warning Banner -->
         <div id="unreliable-banner" class="unreliable-banner" role="alert" hidden>
           <div class="unreliable-banner__icon" aria-hidden="true">!</div>
@@ -489,21 +501,30 @@
           </div>
         </div>
 
-        <!-- Live Scaled Ergonomic Edge Profile SVG + Shareable PNG Download -->
+        <!-- Live Scaled Ergonomic Edge Profile SVG + Shareable PNG Download & Email Save -->
         <div class="edge-preview-card">
           <div class="edge-preview-card__head">
             <div>
               <h3>Your Custom Ergonomic Edge Profile (1:1 Relative Scale)</h3>
-              <span class="edge-preview-card__note">Updates live as you drag markers</span>
+              <span id="edge-preview-note" class="edge-preview-card__note">Updates live as you drag markers</span>
             </div>
-            <button id="download-spec-png-btn" type="button" class="btn btn--secondary btn--sm">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="7 10 12 15 17 10" />
-                <line x1="12" y1="15" x2="12" y2="3" />
-              </svg>
-              Download Spec Card (PNG)
-            </button>
+            <div class="edge-preview-card__actions">
+              <button id="save-spec-email-btn" type="button" class="btn btn--secondary btn--sm">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <rect x="2" y="4" width="20" height="16" rx="2" />
+                  <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                </svg>
+                Email Me My Spec Sheet
+              </button>
+              <button id="download-spec-png-btn" type="button" class="btn btn--secondary btn--sm">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+                Download Spec Card (PNG)
+              </button>
+            </div>
           </div>
           <div id="edge-preview-container" class="edge-preview-container"></div>
         </div>
@@ -627,6 +648,9 @@
                       <span id="batch-countdown-text">Next batch ships Wednesday at 9 AM ET</span>
                     </span>
                   </div>
+                  <button id="order-save-spec-link" type="button" class="order-save-spec-link">
+                    Not ready to order yet? Email me my spec sheet &amp; checkout link →
+                  </button>
                 </div>
               </div>
             </div>
@@ -765,8 +789,45 @@
       </div>
     </div>
 
+    <!-- Email Spec Sheet Modal -->
+    <div id="save-spec-modal" class="camera-modal" role="dialog" aria-modal="true" aria-labelledby="save-spec-modal-title" hidden>
+      <div class="save-spec-dialog">
+        <div class="camera-dialog__head">
+          <strong id="save-spec-modal-title">Email Me My Spec Sheet</strong>
+          <button id="save-spec-close-btn" type="button" class="btn btn--ghost btn--sm">Close</button>
+        </div>
+        <form id="save-spec-form" class="save-spec-dialog__body" novalidate>
+          <p class="save-spec-dialog__lead">
+            We'll email your custom millimeter profile, scan quality, and a one-click resume link so you can jump
+            straight back to checkout anytime.
+          </p>
+          <label class="save-spec-field" for="save-spec-email">
+            <span>Email address</span>
+            <input
+              id="save-spec-email"
+              name="email"
+              type="email"
+              inputmode="email"
+              autocomplete="email"
+              placeholder="climber@example.com"
+              required
+            />
+          </label>
+          <div id="save-spec-turnstile" class="turnstile-slot" hidden></div>
+          <p class="save-spec-dialog__privacy">
+            Only your numeric millimeter profile and scan quality are saved — your photos never leave your device.
+          </p>
+          <p id="save-spec-status" class="save-spec-status" role="status" aria-live="polite" hidden></p>
+          <div class="save-spec-dialog__actions">
+            <button id="save-spec-submit-btn" type="submit" class="btn btn--primary">Send My Spec Sheet</button>
+            <button id="save-spec-cancel-btn" type="button" class="btn btn--ghost">Cancel</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <script type="module" src="./src/main.js?v=48"></script>
+    <script type="module" src="./src/main.js?v=49"></script>
   </body>
 </html>

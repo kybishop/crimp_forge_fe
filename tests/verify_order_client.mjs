@@ -1,11 +1,16 @@
 import { resolveApiBaseUrl } from '../src/config.js';
 import { isLocalDevHost } from '../src/devShotStore.js';
 import { formatBatchCountdown, getNextBatchCutoffMs } from '../src/ui/batchCountdown.js';
+import { formatSpecJson } from '../src/ui/exporter.js';
 import {
+  buildCombinedMetricsFromSavedSpec,
   createCustomOrderCheckout,
   extractOrderTokenFromHash,
+  extractSpecTokenFromHash,
   fetchOrderStatus,
+  fetchSavedSpec,
   generateIdempotencyKey,
+  saveSpecLead,
   validateSpecForOrdering,
 } from '../src/ui/orderClient.js';
 
@@ -421,6 +426,135 @@ const mockFetch = async (url, init) => {
     }
     assert(rejected, `rejects ${label}`);
   }
+
+  // Saved-spec hash extraction (#spec=<token>)
+  assert(
+    extractSpecTokenFromHash('#spec=cf_spec_abcDEF1234567890') === 'cf_spec_abcDEF1234567890',
+    'extracts valid spec token from hash',
+  );
+  assert(
+    extractSpecTokenFromHash('#foo=bar&spec=cf_spec_abcDEF1234567890') === 'cf_spec_abcDEF1234567890',
+    'extracts spec token from multi-param hash',
+  );
+  assert(extractSpecTokenFromHash('#token=cf_spec_abcDEF1234567890') === null, 'ignores order token param');
+  assert(extractSpecTokenFromHash('#spec=short') === null, 'rejects short spec token');
+  assert(extractSpecTokenFromHash('#spec=cf_spec_invalid%20space123') === null, 'rejects invalid chars in spec token');
+  assert(extractSpecTokenFromHash('#spec=%E0%A4%A') === null, 'handles malformed percent-encoding in spec token');
+
+  // saveSpecLead (POST /api/v1/leads)
+  let capturedLeadReq = null;
+  const sampleQuality = {
+    shot_count: 3,
+    high_quality_count: 3,
+    left_count: 1,
+    right_count: 2,
+    combined_error_mm: 0.72,
+    repeatability_mm: 0.85,
+    grade: 'great',
+    unreliable: false,
+  };
+  const savedLead = await saveSpecLead({
+    email: '  climber@example.com  ',
+    specPayload: validSpec,
+    qualitySummary: sampleQuality,
+    turnstileToken: 'cf-lead-turnstile-tok',
+    apiBaseUrl: 'https://api.crimpforge.com/',
+    fetchImpl: async (url, init) => {
+      capturedLeadReq = { url, init, body: JSON.parse(init.body) };
+      return {
+        ok: true,
+        status: 201,
+        json: async () => ({ ok: true, spec_token: 'cf_spec_saved_token_123456' }),
+      };
+    },
+  });
+  assert(savedLead.ok === true && savedLead.specToken === 'cf_spec_saved_token_123456', 'saveSpecLead returns specToken');
+  assert(capturedLeadReq.url === 'https://api.crimpforge.com/api/v1/leads', 'saveSpecLead posts to /api/v1/leads');
+  assert(capturedLeadReq.body.email === 'climber@example.com', 'saveSpecLead trims email');
+  assert(capturedLeadReq.body.turnstile_token === 'cf-lead-turnstile-tok', 'saveSpecLead sends turnstile_token');
+  assert(capturedLeadReq.body.quality_summary.high_quality_count === 3, 'saveSpecLead sends quality_summary');
+
+  for (const [label, args] of [
+    ['invalid email', { email: 'not-an-email', specPayload: validSpec, qualitySummary: sampleQuality }],
+    ['missing qualitySummary', { email: 'a@b.co', specPayload: validSpec, qualitySummary: null }],
+  ]) {
+    let rejected = false;
+    try {
+      await saveSpecLead({ ...args, apiBaseUrl: 'https://api.crimpforge.com', fetchImpl: mockFetch });
+    } catch {
+      rejected = true;
+    }
+    assert(rejected, `saveSpecLead rejects ${label}`);
+  }
+
+  // fetchSavedSpec (GET /api/v1/saved-specs)
+  let capturedSavedSpecReq = null;
+  const fetchedSaved = await fetchSavedSpec({
+    token: 'cf_spec_saved_token_123456',
+    apiBaseUrl: 'https://api.crimpforge.com',
+    fetchImpl: async (url, init) => {
+      capturedSavedSpecReq = { url, init };
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          spec_token: 'cf_spec_saved_token_123456',
+          hand_spec: validSpec,
+          quality_summary: { ...sampleQuality, grade_label: 'Great', is_bilateral: true },
+        }),
+      };
+    },
+  });
+  assert(capturedSavedSpecReq.url === 'https://api.crimpforge.com/api/v1/saved-specs', 'fetchSavedSpec targets /api/v1/saved-specs');
+  assert(capturedSavedSpecReq.init.headers['X-Spec-Token'] === 'cf_spec_saved_token_123456', 'fetchSavedSpec sends X-Spec-Token header');
+  assert(capturedSavedSpecReq.init.cache === 'no-store', 'fetchSavedSpec uses cache: no-store');
+  assert(fetchedSaved.hand_spec.hand === 'both', 'fetchSavedSpec returns hand_spec');
+
+  let savedSpec404 = 0;
+  try {
+    await fetchSavedSpec({
+      token: 'cf_spec_missing_token_1234',
+      apiBaseUrl: 'https://api.crimpforge.com',
+      fetchImpl: async () => ({ ok: false, status: 404, json: async () => ({ error: 'not_found' }) }),
+    });
+  } catch (err) {
+    savedSpec404 = err.status;
+  }
+  assert(savedSpec404 === 404, 'fetchSavedSpec preserves HTTP 404 status');
+
+  // buildCombinedMetricsFromSavedSpec (bilateral + single-hand round-trip through formatSpecJson)
+  const hydratedBilateral = buildCombinedMetricsFromSavedSpec(fetchedSaved.hand_spec, fetchedSaved.quality_summary);
+  assert(hydratedBilateral.multiShot.isBilateral === true, 'hydrates bilateral flag');
+  assert(hydratedBilateral.multiShot.isSavedSpec === true, 'marks hydrated spec as saved session');
+  assert(hydratedBilateral.multiShot.highQualityCount === 3, 'preserves saved highQualityCount');
+  assert(hydratedBilateral.multiShot.grade === 'great' && hydratedBilateral.multiShot.gradeLabel === 'Great', 'preserves grade & label');
+  assert(Math.abs(hydratedBilateral.offsetsFromMiddleMm.pinky - -20.25) < 0.01, 'averages bilateral offsets for preview');
+  const roundTrippedBilateral = JSON.parse(formatSpecJson(hydratedBilateral, hydratedBilateral.multiShot.hand));
+  assert(validateSpecForOrdering(roundTrippedBilateral).ok, 'hydrated bilateral spec round-trips through formatSpecJson + validateSpecForOrdering');
+  assert(roundTrippedBilateral.byHand.left.offsetsFromMiddleMm.pinky === -20.0, 'preserves exact left pinky offset on round-trip');
+  assert(roundTrippedBilateral.byHand.right.offsetsFromMiddleMm.pinky === -20.5, 'preserves exact right pinky offset on round-trip');
+
+  const singleLeftSpec = {
+    hand: 'left',
+    units: 'mm',
+    offsetsFromMiddleMm: { index: -7.5, middle: 0, ring: -6.5, pinky: -20.5 },
+    widthsMm: { index: 18, middle: 19, ring: 17.5, pinky: 15 },
+  };
+  const hydratedSingle = buildCombinedMetricsFromSavedSpec(singleLeftSpec, {
+    shot_count: 1,
+    high_quality_count: 1,
+    left_count: 1,
+    right_count: 0,
+    combined_error_mm: 1.4,
+    grade: 'good',
+    unreliable: true,
+  });
+  assert(hydratedSingle.multiShot.isBilateral === false, 'hydrates single-hand spec');
+  assert(hydratedSingle.multiShot.hand === 'left', 'preserves single-hand side');
+  assert(hydratedSingle.multiShot.highQualityCount === 0, 'forces highQualityCount to 0 when unreliable');
+  const roundTrippedSingle = JSON.parse(formatSpecJson(hydratedSingle, hydratedSingle.multiShot.hand));
+  assert(validateSpecForOrdering(roundTrippedSingle).ok, 'hydrated single-hand spec round-trips cleanly');
+  assert(roundTrippedSingle.hand === 'left', 'round-tripped single-hand preserves left hand');
 
   log(`Order client tests: ${passed} passed, ${failed} failed.`);
   if (failed > 0) {
