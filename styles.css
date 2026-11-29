@@ -533,14 +533,6 @@ body {
   color: var(--text);
 }
 
-/* Capture Section Header */
-.capture-head h2 {
-  margin: 8px 0 0;
-  font-size: clamp(1.25rem, 2.5vw, 1.55rem);
-  line-height: 1.2;
-  letter-spacing: -0.02em;
-}
-
 .link-btn {
   border: 0;
   background: transparent;
@@ -557,20 +549,6 @@ body {
 
 .link-btn:hover {
   color: #bae6fd;
-}
-
-.step-pill {
-  display: inline-block;
-  font-family: var(--mono);
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #7dd3fc;
-  background: rgba(56, 189, 248, 0.12);
-  border: 1px solid rgba(56, 189, 248, 0.32);
-  border-radius: 999px;
-  padding: 3px 10px;
 }
 
 @media (max-width: 860px) {
