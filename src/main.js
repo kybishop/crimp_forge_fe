@@ -2044,20 +2044,21 @@ function renderResults() {
       : 'Updates live as you drag markers';
   }
 
-  // Results subtitle reflects single vs multi-shot consensus (or saved profile / unreliable warning)
+  // Results subtitle reflects multi-shot consensus, saved profile, or unreliable warning (hidden for single photo)
+  let subtitleMsg = '';
   if (ms?.unreliable) {
-    dom.resultsSubtitle.textContent =
+    subtitleMsg =
       'Detection confidence is too low to trust these numbers. Verify handles above or retake the photo.';
   } else if (isSavedSession) {
-    dom.resultsSubtitle.textContent =
+    subtitleMsg =
       ms && ms.shotCount > 1
         ? `Loaded from your saved ${ms.shotCount}-photo profile`
         : 'Loaded from your saved hand profile';
   } else if (ms && ms.usedCount > 1) {
-    dom.resultsSubtitle.textContent = 'Averaged across all your photos';
-  } else {
-    dom.resultsSubtitle.textContent = 'Measured from your photo';
+    subtitleMsg = 'Averaged across all your photos';
   }
+  dom.resultsSubtitle.textContent = subtitleMsg;
+  dom.resultsSubtitle.hidden = !subtitleMsg;
 
   // Finger spec cards
   const order = hand === 'left' ? ['pinky', 'ring', 'middle', 'index'] : ['index', 'middle', 'ring', 'pinky'];
