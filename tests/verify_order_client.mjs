@@ -555,6 +555,129 @@ const mockFetch = async (url, init) => {
   const roundTrippedSingle = JSON.parse(formatSpecJson(hydratedSingle, hydratedSingle.multiShot.hand));
   assert(validateSpecForOrdering(roundTrippedSingle).ok, 'hydrated single-hand spec round-trips cleanly');
   assert(roundTrippedSingle.hand === 'left', 'round-tripped single-hand preserves left hand');
+  assert(hydratedSingle.multiShot.grade === 'poor' && hydratedSingle.multiShot.gradeLabel === 'Retake or Verify', 'forces grade=poor when unreliable');
+
+  // Bilateral spec with empty qualitySummary uses byHand.*.shotCount and preserves bilateral >=2 shotCount
+  const hydratedBilateralEmptyQs = buildCombinedMetricsFromSavedSpec(validSpec, {});
+  assert(hydratedBilateralEmptyQs.multiShot.leftCount === 2, 'bilateral empty qs falls back to byHand.left.shotCount');
+  assert(hydratedBilateralEmptyQs.multiShot.rightCount === 2, 'bilateral empty qs falls back to byHand.right.shotCount');
+  assert(hydratedBilateralEmptyQs.multiShot.shotCount === 4, 'bilateral empty qs sums left + right shotCount');
+
+  // Non-finite / inconsistent counts cannot produce NaN or false bilateral hand flags
+  const hydratedBadCounts = buildCombinedMetricsFromSavedSpec(singleLeftSpec, {
+    shot_count: Number.NaN,
+    high_quality_count: Number.NaN,
+    left_count: 0,
+    right_count: 3,
+    combined_error_mm: Number.NaN,
+    grade: 'great',
+  });
+  assert(hydratedBadCounts.multiShot.shotCount === 1, 'guards NaN shot_count to 1');
+  assert(hydratedBadCounts.multiShot.leftCount === 1 && hydratedBadCounts.multiShot.rightCount === 0, 'enforces unilateral hand counts');
+  assert(hydratedBadCounts.multiShot.highQualityCount === 0, 'guards NaN high_quality_count to 0');
+  assert(Number.isFinite(hydratedBadCounts.multiShot.combinedErrorMm), 'guards NaN combined_error_mm');
+
+  // Preserves saved centerSpacingMm, totalSpanMm, and parallaxCalibration when provided
+  const specWithSpacing = {
+    ...singleLeftSpec,
+    centerSpacingMm: { indexToMiddle: 20.5, middleToRing: 19.8, ringToPinky: 18.2 },
+    totalSpanMm: 76.4,
+    parallaxCalibration: { estimatedCameraHeightMm: 420, fingerHeightMm: 16 },
+  };
+  const hydratedSpacing = buildCombinedMetricsFromSavedSpec(specWithSpacing, { shot_count: 1, left_count: 1, right_count: 0 });
+  assert(hydratedSpacing.centerSpacingMm.indexToMiddle === 20.5, 'preserves saved centerSpacingMm');
+  assert(hydratedSpacing.totalSpanMm === 76.4, 'preserves saved totalSpanMm');
+  assert(hydratedSpacing.cameraHeightMm === 420 && hydratedSpacing.fingerHeightMm === 16, 'preserves parallaxCalibration');
+
+  // saveSpecLead edge cases: blank turnstile omitted, >254 email, comma/NUL email, invalid spec, 403/429/502/missing token
+  let capturedLeadBlankTok = null;
+  await saveSpecLead({
+    email: 'valid@example.com',
+    specPayload: validSpec,
+    qualitySummary: sampleQuality,
+    turnstileToken: '   ',
+    apiBaseUrl: 'https://api.crimpforge.com',
+    fetchImpl: async (_url, init) => {
+      capturedLeadBlankTok = JSON.parse(init.body);
+      return { ok: true, status: 201, json: async () => ({ ok: true, spec_token: 'cf_spec_blank_tok_12345678' }) };
+    },
+  });
+  assert(!('turnstile_token' in capturedLeadBlankTok), 'saveSpecLead omits blank turnstile_token');
+
+  for (const [label, args] of [
+    ['>254 char email', { email: `${'a'.repeat(250)}@b.co`, specPayload: validSpec, qualitySummary: sampleQuality }],
+    ['comma in email', { email: 'a,b@c.com', specPayload: validSpec, qualitySummary: sampleQuality }],
+    ['NUL byte in email', { email: 'a\u0000@c.com', specPayload: validSpec, qualitySummary: sampleQuality }],
+    ['invalid specPayload', { email: 'ok@example.com', specPayload: { hand: 'left', units: 'in' }, qualitySummary: sampleQuality }],
+  ]) {
+    let rejected = false;
+    try {
+      await saveSpecLead({ ...args, apiBaseUrl: 'https://api.crimpforge.com', fetchImpl: mockFetch });
+    } catch {
+      rejected = true;
+    }
+    assert(rejected, `saveSpecLead rejects ${label}`);
+  }
+
+  for (const [label, resp, expectedSub] of [
+    ['non-JSON 502', { ok: false, status: 502, json: async () => { throw new SyntaxError('bad'); } }, 'Could not email'],
+    ['201 missing spec_token', { ok: true, status: 201, json: async () => ({ ok: true }) }, 'Could not email'],
+    ['403 bot check', { ok: false, status: 403, json: async () => ({ message: 'Bot check failed' }) }, 'Bot check failed'],
+    ['429 cooldown', { ok: false, status: 429, json: async () => ({ message: 'Please wait a minute' }) }, 'Please wait a minute'],
+  ]) {
+    let msg = '';
+    try {
+      await saveSpecLead({
+        email: 'ok@example.com',
+        specPayload: validSpec,
+        qualitySummary: sampleQuality,
+        apiBaseUrl: 'https://api.crimpforge.com',
+        fetchImpl: async () => resp,
+      });
+    } catch (err) {
+      msg = err.message;
+    }
+    assert(msg.includes(expectedSub), `saveSpecLead handles ${label}`);
+  }
+
+  for (const badTok of ['', 'short', 'cf_spec_bad space 123456']) {
+    let rejected = false;
+    try {
+      await fetchSavedSpec({ token: badTok, apiBaseUrl: 'https://api.crimpforge.com', fetchImpl: mockFetch });
+    } catch {
+      rejected = true;
+    }
+    assert(rejected, `fetchSavedSpec rejects invalid token "${badTok}"`);
+  }
+
+  // batchCountdown DST transitions + exact Wednesday 9:00:00 AM ET rollover + sub-second before cutoff
+  // Spring-forward 2026: Sun Mar 8 2026 02:00 EST -> EDT; Wed Mar 11 2026 09:00 EDT = 13:00Z
+  const beforeSpringDst = Date.UTC(2026, 2, 7, 14, 0, 0); // Sat Mar 7 09:00 EST
+  assert(
+    getNextBatchCutoffMs(beforeSpringDst) === Date.UTC(2026, 2, 11, 13, 0, 0),
+    'spring-forward DST crossing targets Wed 09:00 EDT (13:00Z)',
+  );
+  // Fall-back 2026: Sun Nov 1 2026 02:00 EDT -> EST; Wed Nov 4 2026 09:00 EST = 14:00Z
+  const beforeFallDst = Date.UTC(2026, 9, 31, 13, 0, 0); // Sat Oct 31 09:00 EDT
+  assert(
+    getNextBatchCutoffMs(beforeFallDst) === Date.UTC(2026, 10, 4, 14, 0, 0),
+    'fall-back DST crossing targets Wed 09:00 EST (14:00Z)',
+  );
+  // Exact Wed Dec 2 2026 09:00:00.000 EST (14:00:00Z) rolls over to next Wed Dec 9 2026 14:00:00Z
+  assert(
+    getNextBatchCutoffMs(Date.UTC(2026, 11, 2, 14, 0, 0)) === Date.UTC(2026, 11, 9, 14, 0, 0),
+    'exact Wednesday 9:00:00 AM ET rolls over to next week',
+  );
+  // 500ms before Wed Dec 2 2026 09:00:00 EST stays on same day & formats as <1m
+  const subSecBefore = Date.UTC(2026, 11, 2, 13, 59, 59, 500);
+  assert(
+    getNextBatchCutoffMs(subSecBefore) === Date.UTC(2026, 11, 2, 14, 0, 0),
+    'sub-second before Wednesday 9:00 AM ET targets same day',
+  );
+  assert(
+    formatBatchCountdown(subSecBefore) === 'Next batch ships in 0m 1s',
+    'formats sub-second remaining time cleanly as 0m 1s',
+  );
 
   log(`Order client tests: ${passed} passed, ${failed} failed.`);
   if (failed > 0) {

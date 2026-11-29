@@ -1,4 +1,4 @@
-import { SITE_CONFIG } from '../config.js';
+import { DEFAULT_FINGER_HEIGHT_MM, SITE_CONFIG } from '../config.js';
 
 const FINGER_IDS = ['index', 'middle', 'ring', 'pinky'];
 const MAX_PER_HAND_DROP_MM = 40.0;
@@ -11,7 +11,7 @@ const MAX_WIDTH_MM = 34.0;
 const MIN_SPAN_MM = 38.0;
 const MAX_SPAN_MM = 120.0;
 const TOKEN_REGEX = /^[A-Za-z0-9._~-]+$/;
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const EMAIL_REGEX = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
 const GRADE_LABELS = {
   great: 'Great',
   good: 'Good',
@@ -346,6 +346,16 @@ export async function fetchSavedSpec({
   return data;
 }
 
+function toFiniteInt(val, fallback) {
+  if (typeof val === 'number' && Number.isFinite(val)) return Math.round(val);
+  if (typeof val === 'string' && /^\d+$/.test(val.trim())) return Number(val.trim());
+  return fallback;
+}
+
+function toFinitePos(val, fallback) {
+  return typeof val === 'number' && Number.isFinite(val) && val > 0 ? val : fallback;
+}
+
 function buildSideMetricsFromSaved(side) {
   const offsetsFromMiddleMm = {
     index: Number(side.offsetsFromMiddleMm.index),
@@ -371,12 +381,14 @@ function buildSideMetricsFromSaved(side) {
     ring: Number(side.widthsMm.ring),
     pinky: Number(side.widthsMm.pinky),
   };
+  const rawSp = side.centerSpacingMm || {};
   const centerSpacingMm = {
-    indexToMiddle: (widthsMm.index + widthsMm.middle) * 0.5,
-    middleToRing: (widthsMm.middle + widthsMm.ring) * 0.5,
-    ringToPinky: (widthsMm.ring + widthsMm.pinky) * 0.5,
+    indexToMiddle: toFinitePos(rawSp.indexToMiddle, (widthsMm.index + widthsMm.middle) * 0.5),
+    middleToRing: toFinitePos(rawSp.middleToRing, (widthsMm.middle + widthsMm.ring) * 0.5),
+    ringToPinky: toFinitePos(rawSp.ringToPinky, (widthsMm.ring + widthsMm.pinky) * 0.5),
   };
-  const totalSpanMm = widthsMm.index + widthsMm.middle + widthsMm.ring + widthsMm.pinky;
+  const defaultSpan = widthsMm.index + widthsMm.middle + widthsMm.ring + widthsMm.pinky;
+  const totalSpanMm = toFinitePos(side.totalSpanMm, defaultSpan);
 
   return {
     offsetsFromMiddleMm,
@@ -397,46 +409,63 @@ export function buildCombinedMetricsFromSavedSpec(handSpec, qualitySummary = {})
     throw new Error(check.message);
   }
 
+  const qs = qualitySummary && typeof qualitySummary === 'object' ? qualitySummary : {};
   const isBilateral = Boolean(handSpec.hand === 'both' && handSpec.byHand?.left && handSpec.byHand?.right);
-  const shotCount = Math.max(1, Number(qualitySummary.shot_count ?? handSpec.multiShot?.shotCount ?? 1));
-  const leftCount = Math.max(
-    0,
-    Number(
-      qualitySummary.left_count ??
-        handSpec.multiShot?.leftCount ??
-        (isBilateral || handSpec.hand === 'left' ? 1 : 0),
-    ),
-  );
-  const rightCount = Math.max(
-    0,
-    Number(
-      qualitySummary.right_count ??
-        handSpec.multiShot?.rightCount ??
-        (isBilateral || handSpec.hand === 'right' ? 1 : 0),
-    ),
-  );
-  const rawGrade = typeof qualitySummary.grade === 'string' ? qualitySummary.grade : 'good';
-  const grade = Object.prototype.hasOwnProperty.call(GRADE_LABELS, rawGrade) ? rawGrade : 'good';
-  const gradeLabel =
-    typeof qualitySummary.grade_label === 'string' && qualitySummary.grade_label.trim()
-      ? qualitySummary.grade_label
+
+  let leftCount;
+  let rightCount;
+  let shotCount;
+  if (isBilateral) {
+    leftCount = Math.max(
+      1,
+      toFiniteInt(qs.left_count, toFiniteInt(handSpec.multiShot?.leftCount, toFiniteInt(handSpec.byHand.left.shotCount, 1))),
+    );
+    rightCount = Math.max(
+      1,
+      toFiniteInt(qs.right_count, toFiniteInt(handSpec.multiShot?.rightCount, toFiniteInt(handSpec.byHand.right.shotCount, 1))),
+    );
+    shotCount = Math.max(
+      leftCount + rightCount,
+      toFiniteInt(qs.shot_count, toFiniteInt(handSpec.multiShot?.shotCount, leftCount + rightCount)),
+    );
+  } else {
+    const rawSideCount =
+      handSpec.hand === 'left'
+        ? toFiniteInt(qs.left_count, toFiniteInt(handSpec.multiShot?.leftCount, 1))
+        : toFiniteInt(qs.right_count, toFiniteInt(handSpec.multiShot?.rightCount, 1));
+    shotCount = Math.max(
+      1,
+      toFiniteInt(qs.shot_count, toFiniteInt(handSpec.multiShot?.shotCount, Math.max(1, rawSideCount))),
+    );
+    leftCount = handSpec.hand === 'left' ? shotCount : 0;
+    rightCount = handSpec.hand === 'right' ? shotCount : 0;
+  }
+
+  const unreliable = Boolean(qs.unreliable);
+  const rawGrade = typeof qs.grade === 'string' ? qs.grade : 'good';
+  const grade = unreliable ? 'poor' : Object.prototype.hasOwnProperty.call(GRADE_LABELS, rawGrade) ? rawGrade : 'good';
+  const gradeLabel = unreliable
+    ? GRADE_LABELS.poor
+    : typeof qs.grade_label === 'string' && qs.grade_label.trim()
+      ? qs.grade_label
       : GRADE_LABELS[grade];
-  const unreliable = Boolean(qualitySummary.unreliable);
   const highQualityCount = unreliable
     ? 0
-    : Math.max(0, Math.min(shotCount, Number(qualitySummary.high_quality_count ?? 0)));
+    : Math.max(0, Math.min(shotCount, toFiniteInt(qs.high_quality_count, 0)));
   const combinedErrorMm =
-    typeof qualitySummary.combined_error_mm === 'number' && Number.isFinite(qualitySummary.combined_error_mm)
-      ? qualitySummary.combined_error_mm
+    typeof qs.combined_error_mm === 'number' && Number.isFinite(qs.combined_error_mm) && qs.combined_error_mm >= 0
+      ? qs.combined_error_mm
       : typeof handSpec.multiShot?.combinedErrorMm === 'number' &&
-          Number.isFinite(handSpec.multiShot.combinedErrorMm)
+          Number.isFinite(handSpec.multiShot.combinedErrorMm) &&
+          handSpec.multiShot.combinedErrorMm >= 0
         ? handSpec.multiShot.combinedErrorMm
         : 1.0;
   const repeatabilityMm =
-    typeof qualitySummary.repeatability_mm === 'number' && Number.isFinite(qualitySummary.repeatability_mm)
-      ? qualitySummary.repeatability_mm
+    typeof qs.repeatability_mm === 'number' && Number.isFinite(qs.repeatability_mm) && qs.repeatability_mm >= 0
+      ? qs.repeatability_mm
       : typeof handSpec.multiShot?.repeatabilityMm === 'number' &&
-          Number.isFinite(handSpec.multiShot.repeatabilityMm)
+          Number.isFinite(handSpec.multiShot.repeatabilityMm) &&
+          handSpec.multiShot.repeatabilityMm >= 0
         ? handSpec.multiShot.repeatabilityMm
         : null;
 
@@ -458,21 +487,36 @@ export function buildCombinedMetricsFromSavedSpec(handSpec, qualitySummary = {})
         ring: (leftSide.widthsMm.ring + rightSide.widthsMm.ring) * 0.5,
         pinky: (leftSide.widthsMm.pinky + rightSide.widthsMm.pinky) * 0.5,
       },
+      centerSpacingMm: {
+        indexToMiddle: (leftSide.centerSpacingMm.indexToMiddle + rightSide.centerSpacingMm.indexToMiddle) * 0.5,
+        middleToRing: (leftSide.centerSpacingMm.middleToRing + rightSide.centerSpacingMm.middleToRing) * 0.5,
+        ringToPinky: (leftSide.centerSpacingMm.ringToPinky + rightSide.centerSpacingMm.ringToPinky) * 0.5,
+      },
+      totalSpanMm: (leftSide.totalSpanMm + rightSide.totalSpanMm) * 0.5,
     };
     primaryMetrics = buildSideMetricsFromSaved(avgSide);
     perHand = {
-      left: { shotCount: Math.max(1, leftCount), ...leftSide },
-      right: { shotCount: Math.max(1, rightCount), ...rightSide },
+      left: { shotCount: leftCount, ...leftSide },
+      right: { shotCount: rightCount, ...rightSide },
     };
   } else {
     primaryMetrics = buildSideMetricsFromSaved(handSpec);
   }
 
+  const cameraHeightMm = toFinitePos(handSpec.parallaxCalibration?.estimatedCameraHeightMm, 350);
+  const fingerHeightMm =
+    typeof handSpec.parallaxCalibration?.fingerHeightMm === 'number' &&
+    Number.isFinite(handSpec.parallaxCalibration.fingerHeightMm) &&
+    handSpec.parallaxCalibration.fingerHeightMm >= 0
+      ? handSpec.parallaxCalibration.fingerHeightMm
+      : DEFAULT_FINGER_HEIGHT_MM;
+  const parallaxPct = cameraHeightMm > 0 ? (fingerHeightMm / cameraHeightMm) * 100 : 4.0;
+
   return {
     ...primaryMetrics,
-    cameraHeightMm: 350,
-    fingerHeightMm: 14,
-    parallaxPct: 4.0,
+    cameraHeightMm,
+    fingerHeightMm,
+    parallaxPct,
     multiShot: {
       hand: isBilateral ? 'right' : handSpec.hand,
       isBilateral,

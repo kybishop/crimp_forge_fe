@@ -179,7 +179,11 @@ let turnstileScriptLoading = false;
 let saveSpecTurnstileToken = null;
 let saveSpecTurnstileWidgetId = null;
 let saveSpecTurnstileErrored = false;
+let saveSpecTurnstileNeedsReset = false;
 let saveSpecLastTriggerEl = null;
+let saveSpecInFlight = false;
+let saveSpecSubmitGen = 0;
+let specLoadGen = 0;
 
 function loadTurnstileScript(onReady, onError) {
   if (window.turnstile) {
@@ -189,7 +193,14 @@ function loadTurnstileScript(onReady, onError) {
 
   const existing = document.querySelector('script[data-turnstile-script]');
   if (existing) {
-    existing.addEventListener('load', onReady, { once: true });
+    existing.addEventListener(
+      'load',
+      () => {
+        if (window.turnstile) onReady();
+        else if (onError) onError();
+      },
+      { once: true },
+    );
     if (onError) existing.addEventListener('error', onError, { once: true });
     return;
   }
@@ -205,6 +216,11 @@ function loadTurnstileScript(onReady, onError) {
     'load',
     () => {
       turnstileScriptLoading = false;
+      if (!window.turnstile) {
+        if (onError) onError();
+        script.remove();
+        return;
+      }
       onReady();
     },
     { once: true },
@@ -270,21 +286,30 @@ function ensureTurnstileWidget() {
 function ensureSaveSpecTurnstileWidget() {
   const siteKey = SITE_CONFIG.TURNSTILE_SITE_KEY;
   const slot = dom.saveSpecModal?.turnstileSlot;
-  if (!siteKey || !slot || turnstileToken) {
+  if (!siteKey || !slot) {
     if (slot) slot.hidden = true;
     return;
   }
 
   slot.hidden = false;
+  if (saveSpecTurnstileWidgetId !== null) {
+    if (saveSpecTurnstileNeedsReset || saveSpecTurnstileErrored || !saveSpecTurnstileToken) {
+      resetSaveSpecTurnstileWidget();
+    }
+    return;
+  }
+
   const renderWidget = () => {
     if (!window.turnstile || saveSpecTurnstileWidgetId !== null || dom.saveSpecModal?.modal?.hidden) return;
+    const widgetSize = slot.clientWidth > 0 && slot.clientWidth < 300 ? 'compact' : 'flexible';
     const widgetId = window.turnstile.render(slot, {
       sitekey: siteKey,
       theme: 'dark',
-      size: 'flexible',
+      size: widgetSize,
       callback: (token) => {
         saveSpecTurnstileToken = token;
         saveSpecTurnstileErrored = false;
+        saveSpecTurnstileNeedsReset = false;
       },
       'expired-callback': () => {
         saveSpecTurnstileToken = null;
@@ -316,12 +341,19 @@ function ensureSaveSpecTurnstileWidget() {
 function resetSaveSpecTurnstileWidget() {
   saveSpecTurnstileToken = null;
   saveSpecTurnstileErrored = false;
-  if (window.turnstile && saveSpecTurnstileWidgetId !== null) {
-    try {
-      window.turnstile.reset(saveSpecTurnstileWidgetId);
-    } catch {
-      // Ignore reset errors if widget was unmounted
-    }
+  if (saveSpecTurnstileWidgetId === null) {
+    saveSpecTurnstileNeedsReset = false;
+    return;
+  }
+  if (dom.saveSpecModal?.modal?.hidden || !window.turnstile) {
+    saveSpecTurnstileNeedsReset = true;
+    return;
+  }
+  saveSpecTurnstileNeedsReset = false;
+  try {
+    window.turnstile.reset(saveSpecTurnstileWidgetId);
+  } catch {
+    // Ignore reset errors if widget was unmounted
   }
 }
 
@@ -364,18 +396,40 @@ function isCheckoutBlocked() {
   return null;
 }
 
-function buildCurrentQualitySummary() {
+function buildCurrentQualitySummary(specPayload = null) {
   const m = state.combinedMetrics;
   const ms = m?.multiShot;
-  if (state.savedSpecSession && state.shots.length === 0 && ms) {
+  const specHand = specPayload?.hand || (ms?.isBilateral ? 'both' : ms?.hand || getActiveShot()?.hand || 'right');
+
+  const normalizeHandCounts = (rawLeft, rawRight, rawTotal) => {
+    if (specHand === 'both') {
+      const lc = Math.max(1, Math.min(MAX_SHOTS - 1, Math.round(rawLeft || 1)));
+      const rc = Math.max(1, Math.min(MAX_SHOTS - lc, Math.round(rawRight || 1)));
+      return { shotCount: lc + rc, leftCount: lc, rightCount: rc };
+    }
+    const sc = Math.max(1, Math.min(MAX_SHOTS, Math.round(rawTotal || 1)));
     return {
-      shot_count: Math.max(1, Math.min(MAX_SHOTS, Math.round(ms.shotCount || 1))),
-      high_quality_count: Math.max(
-        0,
-        Math.min(Math.round(ms.shotCount || 1), Math.round(ms.highQualityCount || 0)),
-      ),
-      left_count: Math.max(0, Math.min(MAX_SHOTS, Math.round(ms.leftCount || 0))),
-      right_count: Math.max(0, Math.min(MAX_SHOTS, Math.round(ms.rightCount || 0))),
+      shotCount: sc,
+      leftCount: specHand === 'left' ? sc : 0,
+      rightCount: specHand === 'right' ? sc : 0,
+    };
+  };
+
+  if (state.savedSpecSession && state.shots.length === 0 && ms) {
+    const isUnreliable = Boolean(ms.unreliable);
+    const { shotCount, leftCount, rightCount } = normalizeHandCounts(ms.leftCount, ms.rightCount, ms.shotCount);
+    const grade = isUnreliable
+      ? 'poor'
+      : ['great', 'good', 'fair', 'poor'].includes(ms.grade)
+        ? ms.grade
+        : 'good';
+    return {
+      shot_count: shotCount,
+      high_quality_count: isUnreliable
+        ? 0
+        : Math.max(0, Math.min(shotCount, Math.round(ms.highQualityCount || 0))),
+      left_count: leftCount,
+      right_count: rightCount,
       combined_error_mm: Number(
         Math.max(0, Math.min(25, Number.isFinite(ms.combinedErrorMm) ? ms.combinedErrorMm : 1.0)).toFixed(2),
       ),
@@ -383,23 +437,25 @@ function buildCurrentQualitySummary() {
         typeof ms.repeatabilityMm === 'number' && Number.isFinite(ms.repeatabilityMm)
           ? Number(Math.max(0, Math.min(25, ms.repeatabilityMm)).toFixed(2))
           : null,
-      grade: ['great', 'good', 'fair', 'poor'].includes(ms.grade) ? ms.grade : 'good',
-      unreliable: Boolean(ms.unreliable),
+      grade,
+      unreliable: isUnreliable,
     };
   }
 
   const realShots = state.shots.filter((s) => !s.isDemo);
   const statusById = new Map((ms?.shotStatuses || []).map((st) => [st.id, st]));
   let highQualityCount = 0;
-  let leftCount = 0;
-  let rightCount = 0;
+  let validLeftCount = 0;
+  let validRightCount = 0;
   for (const s of realShots) {
-    if (s.hand === 'left') leftCount += 1;
-    else if (s.hand === 'right') rightCount += 1;
     const st = statusById.get(s.id);
+    const isShotUnreliable = Boolean(s.qualityReport?.unreliable || st?.unreliable);
+    if (!isShotUnreliable) {
+      if (s.hand === 'left') validLeftCount += 1;
+      else if (s.hand === 'right') validRightCount += 1;
+    }
     const grade = s.qualityReport?.grade;
-    const isGoodOrGreat =
-      !s.qualityReport?.unreliable && !st?.unreliable && (grade === 'great' || grade === 'good');
+    const isGoodOrGreat = !isShotUnreliable && (grade === 'great' || grade === 'good');
     if (isGoodOrGreat && !st?.isOutlier) {
       highQualityCount += 1;
     }
@@ -407,24 +463,34 @@ function buildCurrentQualitySummary() {
 
   const activeShot = getActiveShot();
   const isMulti = Boolean(ms && ms.shotCount > 1);
-  const shotCount = Math.max(1, Math.min(MAX_SHOTS, realShots.length || 1));
+  const isUnreliable = Boolean(ms ? ms.unreliable : activeShot?.qualityReport?.unreliable);
+  const rawTotal = validLeftCount + validRightCount || realShots.length || 1;
+  const { shotCount, leftCount, rightCount } = normalizeHandCounts(
+    ms?.leftCount ?? validLeftCount,
+    ms?.rightCount ?? validRightCount,
+    rawTotal,
+  );
   const rawErr = isMulti ? ms.combinedErrorMm : activeShot?.qualityReport?.estimatedErrorMm;
   const rawGrade = isMulti ? ms.grade : activeShot?.qualityReport?.grade;
-  const isUnreliable = Boolean(ms ? ms.unreliable : activeShot?.qualityReport?.unreliable);
+  const grade = isUnreliable
+    ? 'poor'
+    : ['great', 'good', 'fair', 'poor'].includes(rawGrade)
+      ? rawGrade
+      : 'good';
 
   return {
     shot_count: shotCount,
     high_quality_count: isUnreliable ? 0 : Math.min(shotCount, highQualityCount),
-    left_count: Math.min(MAX_SHOTS, leftCount),
-    right_count: Math.min(MAX_SHOTS, rightCount),
+    left_count: leftCount,
+    right_count: rightCount,
     combined_error_mm: Number(
       Math.max(0, Math.min(25, Number.isFinite(rawErr) ? rawErr : 1.0)).toFixed(2),
     ),
     repeatability_mm:
-      isMulti && typeof ms.repeatabilityMm === 'number' && Number.isFinite(ms.repeatabilityMm)
+      isMulti && shotCount > 1 && typeof ms.repeatabilityMm === 'number' && Number.isFinite(ms.repeatabilityMm)
         ? Number(Math.max(0, Math.min(25, ms.repeatabilityMm)).toFixed(2))
         : null,
-    grade: ['great', 'good', 'fair', 'poor'].includes(rawGrade) ? rawGrade : 'good',
+    grade,
     unreliable: isUnreliable,
   };
 }
@@ -600,8 +666,64 @@ async function restoreDevSessionIfPresent() {
   }
 }
 
-async function hydrateSavedSpecFromToken(token) {
+function updateBatchCountdownDisplay() {
+  if (!dom.batchCountdownText) return;
+  const nextText = formatBatchCountdown(Date.now());
+  if (dom.batchCountdownText.textContent !== nextText) {
+    dom.batchCountdownText.textContent = nextText;
+  }
+}
+
+function setSaveSpecStatus(msg = '', kind = '') {
+  const statusEl = dom.saveSpecModal?.status;
+  if (!statusEl) return;
+  statusEl.textContent = msg;
+  statusEl.hidden = !msg;
+  statusEl.className = `save-spec-status${kind ? ` save-spec-status--${kind}` : ''}`;
+}
+
+function handleSaveSpecModalKeydown(e) {
+  const modal = dom.saveSpecModal?.modal;
+  if (!modal || modal.hidden) return;
+
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    closeSaveSpecModal();
+    return;
+  }
+
+  if (e.key !== 'Tab') return;
+  const focusable = Array.from(
+    modal.querySelectorAll('button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'),
+  ).filter((el) => el.offsetParent !== null);
+  if (focusable.length === 0) return;
+
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (e.shiftKey && document.activeElement === first) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault();
+    first.focus();
+  }
+}
+
+function closeSaveSpecModal({ restoreFocus = true } = {}) {
+  const m = dom.saveSpecModal;
+  if (!m?.modal || m.modal.hidden) return;
+  m.modal.hidden = true;
+  document.body.style.overflow = '';
+  document.removeEventListener('keydown', handleSaveSpecModalKeydown);
+  if (restoreFocus && saveSpecLastTriggerEl instanceof HTMLElement && saveSpecLastTriggerEl.isConnected) {
+    saveSpecLastTriggerEl.focus({ preventScroll: true });
+  }
+  saveSpecLastTriggerEl = null;
+}
+
+async function hydrateSavedSpecFromToken(token, { replaceExisting = false } = {}) {
   devRestoreGen += 1;
+  const mySpecGen = ++specLoadGen;
   const loadGen = state.sessionGen;
   try {
     window.history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -611,7 +733,19 @@ async function hydrateSavedSpecFromToken(token) {
 
   try {
     const data = await fetchSavedSpec({ token });
-    if (loadGen !== state.sessionGen || state.shots.length > 0) return;
+    if (mySpecGen !== specLoadGen || loadGen !== state.sessionGen) return;
+    if (!replaceExisting && state.shots.length > 0) return;
+
+    if (replaceExisting && state.shots.length > 0) {
+      state.shots.forEach(releaseShotResources);
+      state.shots = [];
+      state.activeShotId = null;
+      editor.clear();
+      dom.shotTray.hidden = true;
+      dom.shotTrayList.innerHTML = '';
+      dom.shotTrayList.dataset.layoutKey = '';
+      syncCaptureSectionMode();
+    }
 
     const combinedMetrics = buildCombinedMetricsFromSavedSpec(data.hand_spec, data.quality_summary || {});
     state.savedSpecSession = {
@@ -632,7 +766,8 @@ async function hydrateSavedSpecFromToken(token) {
       shots: combinedMetrics.multiShot?.shotCount || 1,
     });
   } catch {
-    if (loadGen !== state.sessionGen || state.shots.length > 0) return;
+    if (mySpecGen !== specLoadGen || loadGen !== state.sessionGen) return;
+    if (!replaceExisting && state.shots.length > 0) return;
     showToast("We couldn't load that saved spec link. Scan your hand in 30 seconds to build a fresh one.");
   }
 }
@@ -647,6 +782,12 @@ function init() {
   } else {
     restoreDevSessionIfPresent();
   }
+  window.addEventListener('hashchange', () => {
+    const nextToken = extractSpecTokenFromHash(window.location.hash);
+    if (nextToken) {
+      hydrateSavedSpecFromToken(nextToken, { replaceExisting: true });
+    }
+  });
   window.addEventListener('pageshow', (event) => {
     resetCheckoutButton();
     if (event.persisted) {
@@ -699,6 +840,7 @@ function bindControls() {
       showToast(`Maximum of ${MAX_SHOTS} photos reached. Remove a shot to snap another.`);
       return;
     }
+    specLoadGen += 1;
     cameraModal.open();
   };
 
@@ -768,6 +910,7 @@ function bindControls() {
 
   const loadSampleDemo = (source = 'scanner') => {
     devRestoreGen += 1;
+    specLoadGen += 1;
     state.sessionGen += 1;
     trackEvent('demo_loaded', { source });
     const { canvas, focalLength35mm } = renderSampleDemoCanvas();
@@ -848,25 +991,6 @@ function bindControls() {
   });
 
   // Email Me My Spec Sheet modal (saves numeric spec + scan quality for instant-checkout resume)
-  const setSaveSpecStatus = (msg = '', kind = '') => {
-    const statusEl = dom.saveSpecModal?.status;
-    if (!statusEl) return;
-    statusEl.textContent = msg;
-    statusEl.hidden = !msg;
-    statusEl.className = `save-spec-status${kind ? ` save-spec-status--${kind}` : ''}`;
-  };
-
-  const closeSaveSpecModal = ({ restoreFocus = true } = {}) => {
-    const m = dom.saveSpecModal;
-    if (!m?.modal || m.modal.hidden) return;
-    m.modal.hidden = true;
-    document.body.style.overflow = '';
-    if (restoreFocus && saveSpecLastTriggerEl) {
-      saveSpecLastTriggerEl.focus({ preventScroll: true });
-    }
-    saveSpecLastTriggerEl = null;
-  };
-
   const openSaveSpecModal = (triggerEl = null) => {
     if (!state.combinedMetrics) return;
     const isDemoOnly = state.shots.length > 0 && state.shots.every((s) => s.isDemo);
@@ -883,13 +1007,19 @@ function bindControls() {
     const m = dom.saveSpecModal;
     if (!m?.modal) return;
     saveSpecLastTriggerEl = triggerEl || document.activeElement;
-    setSaveSpecStatus('');
-    if (m.submitBtn) {
-      m.submitBtn.disabled = false;
-      m.submitBtn.textContent = 'Send My Spec Sheet';
+    if (!saveSpecInFlight) {
+      setSaveSpecStatus('');
+      if (m.submitBtn) {
+        m.submitBtn.disabled = false;
+        m.submitBtn.textContent = 'Send My Spec Sheet';
+      }
+    } else if (m.submitBtn) {
+      m.submitBtn.disabled = true;
+      m.submitBtn.textContent = 'Sending...';
     }
     m.modal.hidden = false;
     document.body.style.overflow = 'hidden';
+    document.addEventListener('keydown', handleSaveSpecModalKeydown);
     ensureSaveSpecTurnstileWidget();
     requestAnimationFrame(() => m.emailInput?.focus());
   };
@@ -901,25 +1031,35 @@ function bindControls() {
   dom.saveSpecModal?.modal?.addEventListener('click', (e) => {
     if (e.target === dom.saveSpecModal.modal) closeSaveSpecModal();
   });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && dom.saveSpecModal?.modal && !dom.saveSpecModal.modal.hidden) {
-      closeSaveSpecModal();
+  dom.saveSpecModal?.emailInput?.addEventListener('input', () => {
+    if (saveSpecInFlight) return;
+    setSaveSpecStatus('');
+    if (dom.saveSpecModal?.submitBtn) {
+      dom.saveSpecModal.submitBtn.disabled = false;
+      dom.saveSpecModal.submitBtn.textContent = 'Send My Spec Sheet';
     }
   });
 
   dom.saveSpecModal?.form?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const m = dom.saveSpecModal;
-    if (!state.combinedMetrics || !m?.emailInput || !m.submitBtn) return;
+    if (saveSpecInFlight || !state.combinedMetrics || !m?.emailInput || !m.submitBtn) return;
 
     const email = m.emailInput.value.trim();
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+    if (
+      !email ||
+      email.length > 254 ||
+      !/^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/.test(
+        email,
+      )
+    ) {
       setSaveSpecStatus('Please enter a valid email address.', 'error');
       m.emailInput.focus();
       return;
     }
 
     const hand = state.combinedMetrics.multiShot?.hand || getActiveShot()?.hand || 'right';
+    const isBilateral = Boolean(state.combinedMetrics.multiShot?.isBilateral);
     const specPayload = JSON.parse(formatSpecJson(state.combinedMetrics, hand));
     const check = validateSpecForOrdering(specPayload);
     if (!check.ok) {
@@ -927,35 +1067,29 @@ function bindControls() {
       return;
     }
 
-    const usedMainToken = Boolean(turnstileToken);
-    const activeTurnstileToken = turnstileToken || saveSpecTurnstileToken;
-    if (SITE_CONFIG.TURNSTILE_SITE_KEY && !activeTurnstileToken) {
-      if (saveSpecTurnstileWidgetId === null) {
-        ensureSaveSpecTurnstileWidget();
-      } else if (saveSpecTurnstileErrored) {
-        resetSaveSpecTurnstileWidget();
-      }
+    if (SITE_CONFIG.TURNSTILE_SITE_KEY && !saveSpecTurnstileToken) {
+      ensureSaveSpecTurnstileWidget();
       setSaveSpecStatus('Please complete the quick bot check above, then click Send again.', 'error');
       return;
     }
 
+    const tokenToSend = saveSpecTurnstileToken;
+    saveSpecTurnstileToken = null;
+    const mySubmitGen = ++saveSpecSubmitGen;
+    saveSpecInFlight = true;
     setSaveSpecStatus('');
     m.submitBtn.disabled = true;
     m.submitBtn.textContent = 'Sending...';
-    const qualitySummary = buildCurrentQualitySummary();
+    const qualitySummary = buildCurrentQualitySummary(specPayload);
 
     try {
       await saveSpecLead({
         email,
         specPayload,
         qualitySummary,
-        turnstileToken: activeTurnstileToken,
+        turnstileToken: tokenToSend,
       });
-      if (usedMainToken) {
-        resetTurnstileWidget();
-      } else {
-        resetSaveSpecTurnstileWidget();
-      }
+      if (mySubmitGen !== saveSpecSubmitGen) return;
       setSaveSpecStatus(
         'Sent! Check your inbox for your millimeter spec sheet and one-click checkout link.',
         'success',
@@ -963,32 +1097,35 @@ function bindControls() {
       m.submitBtn.textContent = 'Sent ✓';
       trackEvent('spec_emailed', {
         shots: qualitySummary.shot_count,
-        isBilateral: Boolean(state.combinedMetrics.multiShot?.isBilateral),
+        isBilateral,
         grade: qualitySummary.grade,
       });
       showToast('Spec sheet emailed! Check your inbox.');
     } catch (err) {
+      if (mySubmitGen !== saveSpecSubmitGen) return;
       setSaveSpecStatus(err.message || 'Could not email your spec sheet. Please try again.', 'error');
       m.submitBtn.disabled = false;
       m.submitBtn.textContent = 'Send My Spec Sheet';
-      if (usedMainToken) {
-        resetTurnstileWidget();
-      } else {
-        resetSaveSpecTurnstileWidget();
+    } finally {
+      if (mySubmitGen === saveSpecSubmitGen) {
+        saveSpecInFlight = false;
       }
+      resetSaveSpecTurnstileWidget();
     }
   });
 
   // Live Wednesday 9:00 AM ET batch shipping countdown beside the checkout CTA
   if (dom.batchCountdownText) {
-    const updateBatchCountdown = () => {
-      const nextText = formatBatchCountdown(Date.now());
-      if (dom.batchCountdownText.textContent !== nextText) {
-        dom.batchCountdownText.textContent = nextText;
+    updateBatchCountdownDisplay();
+    setInterval(() => {
+      if (document.hidden || dom.resultsSection?.hidden) return;
+      updateBatchCountdownDisplay();
+    }, 1000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && !dom.resultsSection?.hidden) {
+        updateBatchCountdownDisplay();
       }
-    };
-    updateBatchCountdown();
-    setInterval(updateBatchCountdown, 1000);
+    });
   }
 
   // Keep checkout button price synchronized with selected quantities
@@ -1128,6 +1265,11 @@ function bindControls() {
     }
     setOrderCardNote('');
 
+    const tokenToSend = turnstileToken;
+    turnstileToken = null;
+    const shotsCount = state.shots.length || state.combinedMetrics.multiShot?.shotCount || 1;
+    const resumedFromEmail = Boolean(state.savedSpecSession);
+
     dom.orderCheckoutBtn.disabled = true;
     dom.orderCheckoutBtn.textContent = 'Starting Stripe Checkout...';
     try {
@@ -1135,7 +1277,7 @@ function bindControls() {
       const insertKitQty = Number(dom.orderInsertKitQty?.value || 0);
       const { checkoutUrl } = await createCustomOrderCheckout({
         specPayload,
-        turnstileToken,
+        turnstileToken: tokenToSend,
         options: {
           quantity: blockQty,
           insertKitQuantity: insertKitQty,
@@ -1149,8 +1291,8 @@ function bindControls() {
         throw new Error('Unexpected checkout redirect host.');
       }
       trackEvent('checkout_started', {
-        shots: state.shots.length || state.combinedMetrics.multiShot?.shotCount || 1,
-        resumedFromEmail: Boolean(state.savedSpecSession),
+        shots: shotsCount,
+        resumedFromEmail,
         blockQty,
         insertKitQty,
       });
@@ -1236,6 +1378,7 @@ async function hashArrayBuffer(buf) {
 
 async function handleUploadedFiles(files) {
   devRestoreGen += 1;
+  specLoadGen += 1;
   const gen = state.sessionGen;
   const isDemoOnly = state.shots.length === 1 && state.shots[0].isDemo;
   const wasEmpty = state.shots.length === 0 || isDemoOnly;
@@ -1484,6 +1627,14 @@ function removeShot(shotId, { restoreTrayFocus = false } = {}) {
 
 function clearAllShots() {
   devRestoreGen += 1;
+  specLoadGen += 1;
+  saveSpecSubmitGen += 1;
+  saveSpecInFlight = false;
+  closeSaveSpecModal({ restoreFocus: false });
+  if (dom.saveSpecModal?.emailInput) {
+    dom.saveSpecModal.emailInput.value = '';
+  }
+  setSaveSpecStatus('');
   state.sessionGen += 1;
   state.shots.forEach(releaseShotResources);
   state.shots = [];
@@ -2047,8 +2198,9 @@ function renderResults() {
   // Results subtitle reflects multi-shot consensus, saved profile, or unreliable warning (hidden for single photo)
   let subtitleMsg = '';
   if (ms?.unreliable) {
-    subtitleMsg =
-      'Detection confidence is too low to trust these numbers. Verify handles above or retake the photo.';
+    subtitleMsg = isSavedSession
+      ? 'This saved profile has low measurement confidence. Scan fresh photos in Step 1 before ordering.'
+      : 'Detection confidence is too low to trust these numbers. Verify handles above or retake the photo.';
   } else if (isSavedSession) {
     subtitleMsg =
       ms && ms.shotCount > 1
@@ -2059,6 +2211,7 @@ function renderResults() {
   }
   dom.resultsSubtitle.textContent = subtitleMsg;
   dom.resultsSubtitle.hidden = !subtitleMsg;
+  updateBatchCountdownDisplay();
 
   // Finger spec cards
   const order = hand === 'left' ? ['pinky', 'ring', 'middle', 'index'] : ['index', 'middle', 'ring', 'pinky'];
@@ -2178,12 +2331,15 @@ function renderGuaranteeStatus(ms) {
   dom.orderGuarantee.classList.toggle('order-guarantee--pending', !unlocked);
 
   const hasBothHands = Boolean(ms?.isBilateral) || (hasLeft && hasRight);
-  const singleHandOnly = (isSavedSession ? !ms?.unreliable : realShotCount > 0) && !hasBothHands;
+  const singleHandOnly = (isSavedSession ? !ms?.unreliable : hasLeft || hasRight) && !hasBothHands;
   const showGuaranteeHandTip = !isDemoOnly && singleHandOnly && state.shots.length < MAX_SHOTS;
 
   const needsMorePhotos = isDemoOnly || highQualityCount < RECOMMENDED_SHOTS || !hasBothHands;
   if (dom.orderGuaranteeActions) {
     dom.orderGuaranteeActions.hidden = !needsMorePhotos || state.shots.length >= MAX_SHOTS;
+  }
+  if (dom.guaranteeAddPhotoBtn) {
+    dom.guaranteeAddPhotoBtn.textContent = isSavedSession ? 'Start Fresh Scan (3+ Photos)' : '+ Add Photo';
   }
 
   // Optional other-hand tip inside the guarantee box when only one hand has been uploaded
@@ -2191,10 +2347,15 @@ function renderGuaranteeStatus(ms) {
     dom.orderGuaranteeHandTip.hidden = !showGuaranteeHandTip;
     if (showGuaranteeHandTip) {
       const otherHand = hasRight ? 'left' : 'right';
-      dom.orderGuaranteeHandTip.innerHTML = `
-        <span class="shot-tray__pill">Optional Tip</span>
-        <span>Want an even better fit? Add a photo of your <strong>${otherHand} hand</strong> so we can custom-mold each side of your block to that exact hand.</span>
-      `;
+      dom.orderGuaranteeHandTip.innerHTML = isSavedSession
+        ? `
+          <span class="shot-tray__pill">Optional Tip</span>
+          <span>Want separate Left &amp; Right sides? Because photos stay on your device, start a fresh scan in Step 1 including both your ${hasRight ? 'right' : 'left'} and <strong>${otherHand} hand</strong>.</span>
+        `
+        : `
+          <span class="shot-tray__pill">Optional Tip</span>
+          <span>Want an even better fit? Add a photo of your <strong>${otherHand} hand</strong> so we can custom-mold each side of your block to that exact hand.</span>
+        `;
     } else {
       dom.orderGuaranteeHandTip.innerHTML = '';
     }
@@ -2217,6 +2378,13 @@ function renderGuaranteeStatus(ms) {
   const needed = Math.max(1, RECOMMENDED_SHOTS - highQualityCount);
   const lowQualityCount = Math.max(0, realShotCount - highQualityCount - outlierCount);
   dom.orderGuaranteePill.textContent = `${highQualityCount} / ${RECOMMENDED_SHOTS} High-Quality Photos`;
+
+  if (isSavedSession) {
+    dom.orderGuaranteeText.textContent =
+      'Because your original photos never left your device, unlocking our Perfect-Fit Reprint Guarantee requires starting a fresh 3+ photo scan in Step 1 (which replaces this loaded profile). Breakage under climbing load is always covered.';
+    return;
+  }
+
   const hintParts = [];
   if (outlierCount > 0) {
     hintParts.push(
@@ -2255,7 +2423,9 @@ function renderQualityReport(shot, ms) {
     if (isUnreliable && dom.unreliableBannerText) {
       const reasons = (ms?.unreliableReasons?.length ? ms.unreliableReasons : report?.unreliableReasons) || [];
       const why = reasons.length ? `${reasons.join(' ')} ` : '';
-      dom.unreliableBannerText.textContent = `${why}Retake a clear overhead photo following Steps 1–3 above, or drag the blue calibration corners and colored finger handles manually to verify.`;
+      dom.unreliableBannerText.textContent = isSavedSession
+        ? `${why}This saved profile has low measurement confidence. Scan clear overhead photos in Step 1 before ordering.`
+        : `${why}Retake a clear overhead photo following Steps 1–3 above, or drag the blue calibration corners and colored finger handles manually to verify.`;
     }
   }
   dom.resultsSection.classList.toggle('results-panel--unreliable', isUnreliable);
@@ -2264,7 +2434,7 @@ function renderQualityReport(shot, ms) {
 
   dom.qualityBadge.className = `quality-badge quality-badge--${grade}`;
   if (isUnreliable) {
-    dom.qualityBadgeText.textContent = 'Low Confidence · Verify or Retake';
+    dom.qualityBadgeText.textContent = isSavedSession ? 'Low Confidence · Rescan Required' : 'Low Confidence · Verify or Retake';
   } else if (isSavedSession) {
     dom.qualityBadgeText.textContent =
       ms.shotCount > 1
@@ -2291,14 +2461,17 @@ function renderQualityReport(shot, ms) {
 
     let meaning;
     if (isUnreliable) {
-      meaning =
-        'Detection confidence is too low to estimate an accurate millimeter tolerance. Retake following Steps 1–3 or drag the handles manually above.';
+      meaning = isSavedSession
+        ? 'Detection confidence on this saved profile is too low to estimate an accurate millimeter tolerance. Start a fresh scan in Step 1.'
+        : 'Detection confidence is too low to estimate an accurate millimeter tolerance. Retake following Steps 1–3 or drag the handles manually above.';
     } else if (errMm <= 1.1) {
       meaning = `Your measured offsets are estimated within ${errStr} of your true half-crimp — well inside normal fingertip skin-pad compliance (~1–2 mm).`;
     } else if (errMm <= 1.8) {
       meaning = `Your measured offsets are estimated within ${errStr} of your true half-crimp — comfortably within fingertip skin-pad compliance (~1–2 mm).`;
     } else {
-      meaning = `Current tolerance is ${errStr}. Adding more flat overhead photos or fine-tuning the handles above will tighten this estimate.`;
+      meaning = isSavedSession
+        ? `Current tolerance is ${errStr}. Scanning 3+ flat overhead photos in Step 1 will tighten this estimate.`
+        : `Current tolerance is ${errStr}. Adding more flat overhead photos or fine-tuning the handles above will tighten this estimate.`;
     }
 
     const bullets = [];
