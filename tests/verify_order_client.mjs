@@ -173,7 +173,7 @@ const mockFetch = async (url, init) => {
       json: async () => ({
         order_number: 1042,
         status: 'in_production',
-        items: [{ sku: 'unlevel_alpha_v1', material: 'matte_asa', color: 'charcoal_black', mfg_status: 'printing' }],
+        items: [{ sku: 'unlevel_alpha_v1', material: 'petg_cf', color: 'charcoal_black', mfg_status: 'printing' }],
       }),
     };
   }
@@ -195,7 +195,7 @@ const mockFetch = async (url, init) => {
   const sentBody = JSON.parse(calls[0].init.body);
   assert(sentBody.turnstile_token === 'cf-turnstile-token-abc123', 'sent turnstile_token on checkout');
   assert(sentBody.items[0].hand_spec.hand === 'both', 'sent inline hand_spec in checkout payload');
-  assert(sentBody.items[0].material === 'matte_asa', 'defaults material to matte_asa');
+  assert(sentBody.items[0].material === 'petg_cf', 'defaults material to petg_cf');
   assert(sentBody.items[0].color === 'charcoal_black', 'defaults color to charcoal_black');
   assert(sentBody.items[0].edge_depth_mm === 30, 'defaults edge_depth_mm to 30mm');
   assert(

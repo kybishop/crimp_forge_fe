@@ -50,19 +50,21 @@ export const FINGER_META = {
 };
 
 /**
- * Monetization & analytics configuration.
- * Flip ADS_ENABLED to true and wire your ad network script (AdSense / Carbon / EthicalAds)
- * in index.html when ready to monetize. Ad containers stay hidden until enabled.
+ * Storefront & analytics configuration.
+ * Set ANALYTICS_PROVIDER via .env / Cloudflare Pages ('plausible' | 'ga4') to capture funnel metrics.
  */
 export const SITE_CONFIG = {
   APP_NAME: 'CrimpForge',
   APP_VERSION: '1.0.0',
+  UNIT_PRICE_USD: 120,
   API_BASE_URL: resolveApiBaseUrl(),
   ORDERING_ENABLED: typeof ENV.ORDERING_ENABLED === 'boolean' ? ENV.ORDERING_ENABLED : true,
   /** Cloudflare Turnstile public site key (empty in local dev unless set in .env) */
   TURNSTILE_SITE_KEY: typeof ENV.TURNSTILE_SITE_KEY === 'string' ? ENV.TURNSTILE_SITE_KEY : '',
-  ADS_ENABLED: false,
   /** 'none' | 'plausible' | 'ga4' | 'custom' */
-  ANALYTICS_PROVIDER: 'none',
+  ANALYTICS_PROVIDER:
+    typeof ENV.ANALYTICS_PROVIDER === 'string' && ENV.ANALYTICS_PROVIDER.trim()
+      ? ENV.ANALYTICS_PROVIDER.trim().toLowerCase()
+      : 'none',
   DEBUG_ANALYTICS: false,
 };

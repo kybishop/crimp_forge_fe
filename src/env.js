@@ -3,4 +3,5 @@ export const ENV = {
   API_BASE_URL: null,
   TURNSTILE_SITE_KEY: null,
   ORDERING_ENABLED: null,
+  ANALYTICS_PROVIDER: null,
 };

@@ -156,7 +156,7 @@ export async function createCustomOrderCheckout({
       {
         hand_spec: specPayload,
         sku: options.sku || 'unlevel_alpha_v1',
-        material: options.material || 'matte_asa',
+        material: options.material || 'petg_cf',
         color: options.color || 'charcoal_black',
         cord_color: options.cordColor || 'black_silver',
         edge_depth_mm: Number(options.edgeDepthMm ?? 30.0),

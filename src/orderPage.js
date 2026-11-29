@@ -22,11 +22,20 @@ const MFG_LABELS = {
   cancelled: 'Cancelled',
 };
 
+const MATERIAL_LABELS = {
+  petg_cf: 'PETG-CF',
+  pet_cf: 'PET-CF',
+  matte_asa: 'Matte ASA',
+  sls_pa12: 'SLS PA12',
+};
+
 function formatSlug(slug) {
+  const key = String(slug || '').toLowerCase();
+  if (MATERIAL_LABELS[key]) return MATERIAL_LABELS[key];
   return String(slug || '')
     .split('_')
     .filter(Boolean)
-    .map((part) => (part.toLowerCase() === 'asa' || part.toLowerCase() === 'sls' || part.toLowerCase() === 'pa12'
+    .map((part) => (part.toLowerCase() === 'asa' || part.toLowerCase() === 'sls' || part.toLowerCase() === 'pa12' || part.toLowerCase() === 'petg' || part.toLowerCase() === 'cf'
       ? part.toUpperCase()
       : part.charAt(0).toUpperCase() + part.slice(1)))
     .join(' ');
