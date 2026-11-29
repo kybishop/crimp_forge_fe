@@ -532,51 +532,12 @@ body {
   color: var(--text);
 }
 
-/* Capture Section Header & Compact Mode */
-.capture-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px 14px;
-}
-
+/* Capture Section Header */
 .capture-head h2 {
   margin: 8px 0 0;
   font-size: clamp(1.25rem, 2.5vw, 1.55rem);
   line-height: 1.2;
   letter-spacing: -0.02em;
-}
-
-.hero-panel--compact {
-  padding: 16px 20px;
-}
-
-.hero-panel--compact .capture-head {
-  align-items: center;
-}
-
-.hero-panel--compact .step-pill,
-.hero-panel--compact .capture-head .panel-sub {
-  display: none;
-}
-
-.hero-panel--compact .capture-head h2 {
-  margin: 0;
-  font-size: 1.04rem;
-}
-
-.hero-panel--compact .drop-zone {
-  margin-top: 12px;
-  padding: 14px 16px;
-}
-
-.hero-panel--compact .drop-zone__hint {
-  margin-top: 8px;
-}
-
-.hero-panel--compact #demo-btn {
-  display: none;
 }
 
 .link-btn {

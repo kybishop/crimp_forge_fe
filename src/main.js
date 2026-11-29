@@ -32,7 +32,6 @@ const state = {
   combinedMetrics: null,
   trackedResultsReady: false,
   handTipDismissed: false,
-  captureTipsExpanded: false,
 };
 
 // DOM references
@@ -49,12 +48,10 @@ const dom = {
   fileInput: document.getElementById('file-input'),
   uploadBtn: document.getElementById('upload-btn'),
   cameraBtn: document.getElementById('camera-btn'),
-  cameraBtnLabel: document.getElementById('camera-btn-label'),
   demoBtn: document.getElementById('demo-btn'),
 
-  captureHeading: document.getElementById('capture-heading'),
-  captureTipsWrap: document.getElementById('capture-tips-wrap'),
-  captureTipsToggle: document.getElementById('capture-tips-toggle'),
+  addPhotoBtn: document.getElementById('add-photo-btn'),
+  addCameraBtn: document.getElementById('add-camera-btn'),
   clearShotsBtn: document.getElementById('clear-shots-btn'),
 
   shotTray: document.getElementById('shot-tray'),
@@ -488,19 +485,19 @@ function bindControls() {
     cameraModal.open();
   };
 
+  const scrollToPhotoControls = () => {
+    const target = dom.captureSection && !dom.captureSection.hidden ? dom.captureSection : dom.workspaceSection;
+    if (!target) return;
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    target.classList.remove('hero-panel--pulse');
+    void target.offsetWidth;
+    target.classList.add('hero-panel--pulse');
+  };
+
   dom.uploadBtn?.addEventListener('click', triggerFilePicker);
-  dom.captureTipsToggle?.addEventListener('click', () => {
-    state.captureTipsExpanded = !state.captureTipsExpanded;
-    syncCaptureSectionMode();
-  });
-  dom.guaranteeAddPhotoBtn?.addEventListener('click', () => {
-    dom.captureSection?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    if (dom.captureSection) {
-      dom.captureSection.classList.remove('hero-panel--pulse');
-      void dom.captureSection.offsetWidth;
-      dom.captureSection.classList.add('hero-panel--pulse');
-    }
-  });
+  dom.addPhotoBtn?.addEventListener('click', triggerFilePicker);
+  dom.addCameraBtn?.addEventListener('click', openCameraIfAllowed);
+  dom.guaranteeAddPhotoBtn?.addEventListener('click', scrollToPhotoControls);
   dom.clearShotsBtn?.addEventListener('click', clearAllShots);
 
   // Smooth scroll + fading highlight when clicking guarantee '*' references
@@ -564,13 +561,7 @@ function bindControls() {
   // Hero CTAs
   dom.heroScanBtn?.addEventListener('click', () => {
     trackEvent('hero_cta_clicked');
-    dom.captureSection?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    if (dom.captureSection) {
-      dom.captureSection.classList.remove('hero-panel--pulse');
-      // Force reflow so repeat clicks re-trigger pulse
-      void dom.captureSection.offsetWidth;
-      dom.captureSection.classList.add('hero-panel--pulse');
-    }
+    scrollToPhotoControls();
   });
 
   dom.heroDemoBtn?.addEventListener('click', () => {
@@ -1067,7 +1058,6 @@ function clearAllShots() {
   state.combinedMetrics = null;
   state.trackedResultsReady = false;
   state.handTipDismissed = false;
-  state.captureTipsExpanded = false;
   editor.clear();
   dom.workspaceSection.hidden = true;
   dom.resultsSection.hidden = true;
@@ -1262,33 +1252,15 @@ function updateStatusBanner(shot) {
 
 function syncCaptureSectionMode() {
   const realCount = state.shots.filter((s) => !s.isDemo).length;
-  const isCompact = realCount > 0;
+  const hasRealPhotos = realCount > 0;
   const atMaxShots = realCount >= MAX_SHOTS;
 
-  dom.captureSection?.classList.toggle('hero-panel--compact', isCompact);
-
-  if (dom.captureHeading) {
-    dom.captureHeading.textContent = atMaxShots
-      ? `Photo Limit Reached (${realCount}/${MAX_SHOTS})`
-      : isCompact
-        ? 'Add More Photos'
-        : 'Measure your exact finger offsets to preview your custom block';
+  if (dom.captureSection) {
+    dom.captureSection.hidden = hasRealPhotos;
   }
 
-  if (dom.captureTipsToggle) {
-    dom.captureTipsToggle.hidden = !isCompact;
-    dom.captureTipsToggle.setAttribute('aria-expanded', state.captureTipsExpanded ? 'true' : 'false');
-    dom.captureTipsToggle.textContent = state.captureTipsExpanded ? 'Hide photo tips ▴' : 'Show photo tips ▾';
-  }
-
-  if (dom.captureTipsWrap) {
-    dom.captureTipsWrap.hidden = isCompact && !state.captureTipsExpanded;
-  }
-
-  if (dom.cameraBtnLabel) {
-    dom.cameraBtnLabel.textContent = isCompact ? 'Open Guided Camera' : 'Open Guided Camera (30s)';
-  }
-
+  if (dom.addPhotoBtn) dom.addPhotoBtn.disabled = atMaxShots;
+  if (dom.addCameraBtn) dom.addCameraBtn.disabled = atMaxShots;
   if (dom.cameraBtn) dom.cameraBtn.disabled = atMaxShots;
   if (dom.uploadBtn) dom.uploadBtn.disabled = atMaxShots;
   if (dom.guaranteeAddPhotoBtn) dom.guaranteeAddPhotoBtn.disabled = atMaxShots;
