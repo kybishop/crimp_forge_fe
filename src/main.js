@@ -79,8 +79,10 @@ const dom = {
   specCardsGrid: document.getElementById('spec-cards-grid'),
   spacingSummary: document.getElementById('spacing-summary'),
 
+  qualityBadgeWrap: document.getElementById('quality-badge-wrap'),
   qualityBadge: document.getElementById('quality-badge'),
   qualityBadgeText: document.getElementById('quality-badge-text'),
+  qualityBadgeTip: document.getElementById('quality-badge-tip'),
   unreliableBanner: document.getElementById('unreliable-banner'),
   unreliableBannerText: document.getElementById('unreliable-banner-text'),
 
@@ -657,6 +659,29 @@ function bindControls() {
     });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') setPoseHintOpen(false);
+    });
+  }
+
+  // Quality badge tap/Escape toggle (desktop also works on hover/focus)
+  if (dom.qualityBadgeWrap && dom.qualityBadge) {
+    const setQualityTipOpen = (open) => {
+      dom.qualityBadgeWrap.classList.toggle('quality-badge-wrap--open', open);
+      dom.qualityBadge.setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
+    dom.qualityBadge.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const isOpen = !dom.qualityBadgeWrap.classList.contains('quality-badge-wrap--open');
+      setQualityTipOpen(isOpen);
+      if (!isOpen) dom.qualityBadge.blur();
+    });
+    document.addEventListener('click', (e) => {
+      if (!dom.qualityBadgeWrap.contains(e.target)) setQualityTipOpen(false);
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        setQualityTipOpen(false);
+        if (document.activeElement === dom.qualityBadge) dom.qualityBadge.blur();
+      }
     });
   }
 
@@ -1740,6 +1765,60 @@ function renderQualityReport(shot, ms) {
       isMulti && ms.usedCount > 1
         ? `${ms.usedCount} shots · Est. ${errStr} · ${gradeLabel}`
         : `Est. ${errStr} · ${gradeLabel}`;
+  }
+
+  if (dom.qualityBadgeTip) {
+    const escapeHtml = (str) =>
+      String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+    const title = isUnreliable
+      ? 'Low Measurement Confidence'
+      : `Estimated Tolerance: ${errStr} (${gradeLabel})`;
+
+    let meaning;
+    if (isUnreliable) {
+      meaning =
+        'Detection confidence is too low to estimate an accurate millimeter tolerance. Retake following Steps 1–3 or drag the handles manually above.';
+    } else if (errMm <= 1.1) {
+      meaning = `Your measured offsets are estimated within ${errStr} of your true half-crimp — well inside normal fingertip skin-pad compliance (~1–2 mm).`;
+    } else if (errMm <= 1.8) {
+      meaning = `Your measured offsets are estimated within ${errStr} of your true half-crimp — comfortably within fingertip skin-pad compliance (~1–2 mm).`;
+    } else {
+      meaning = `Current tolerance is ${errStr}. Adding more flat overhead photos or fine-tuning the handles above will tighten this estimate.`;
+    }
+
+    const bullets = [];
+    if (isMulti && ms.usedCount > 1) {
+      const handSummary = ms.isBilateral
+        ? `${ms.leftCount} Left + ${ms.rightCount} Right bilateral average`
+        : `${ms.usedCount} of ${ms.shotCount} photos averaged`;
+      bullets.push(`Photos combined: ${handSummary}.`);
+      if (Number.isFinite(ms.repeatabilityMm)) {
+        bullets.push(`Cross-shot agreement: ±${ms.repeatabilityMm.toFixed(1)} mm measured spread between shots.`);
+      }
+      if (ms.hasUnreliableShots) {
+        bullets.push('Low-confidence photo(s) were automatically excluded from the average.');
+      } else if (ms.hasOutliers) {
+        bullets.push('An outlier shot was automatically downweighted so it cannot skew your block.');
+      }
+    } else {
+      bullets.push('Single-photo estimate: adding 3+ flat overhead shots averages out hand pose variation and shrinks ±mm.');
+    }
+    bullets.push(
+      'Tolerance combines card calibration lock, camera angle, overhead height (parallax), and cross-shot agreement.',
+    );
+
+    const bulletsHtml = bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join('');
+    dom.qualityBadgeTip.innerHTML = `
+      <strong>${escapeHtml(title)}</strong>
+      <p>${escapeHtml(meaning)}</p>
+      <ul>${bulletsHtml}</ul>
+      <div class="quality-badge__tip-scale">Great ≤1.1 mm · Good ≤1.8 mm · Fair ≤3.0 mm</div>
+    `;
   }
 }
 
