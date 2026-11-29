@@ -1566,13 +1566,10 @@ function renderResults() {
   if (ms?.unreliable) {
     dom.resultsSubtitle.textContent =
       'Detection confidence is too low to trust these numbers. Verify handles above or retake the photo.';
-  } else if (ms && ms.isBilateral && ms.usedCount > 1) {
-    dom.resultsSubtitle.textContent = `Averaged across ${ms.usedCount} photos (${ms.leftCount} Left, ${ms.rightCount} Right, relative to middle = 0.0 baseline), ready for your custom Unlevel Alpha block.`;
   } else if (ms && ms.usedCount > 1) {
-    dom.resultsSubtitle.textContent = `Averaged across ${ms.usedCount} photos (relative to middle = 0.0 baseline), ready for your custom Unlevel Alpha block.`;
+    dom.resultsSubtitle.textContent = 'Averaged across all your photos';
   } else {
-    dom.resultsSubtitle.textContent =
-      'Offsets are measured relative to your middle finger (0.0 baseline), ready for your custom Unlevel Alpha block.';
+    dom.resultsSubtitle.textContent = 'Measured from your photo';
   }
 
   // Finger spec cards
