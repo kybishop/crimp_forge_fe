@@ -209,6 +209,7 @@ body {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 24px;
+  scroll-margin-top: 84px;
 }
 
 .hero-panel--pulse {
