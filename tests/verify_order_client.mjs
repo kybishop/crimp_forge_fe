@@ -1,5 +1,6 @@
 import { resolveApiBaseUrl } from '../src/config.js';
 import { isLocalDevHost } from '../src/devShotStore.js';
+import { formatBatchCountdown, getNextBatchCutoffMs } from '../src/ui/batchCountdown.js';
 import {
   createCustomOrderCheckout,
   extractOrderTokenFromHash,
@@ -151,6 +152,45 @@ assert(
 assert(isLocalDevHost('crimpforge.com', true) === false, 'devShotStore disabled on production host');
 assert(isLocalDevHost('localhost', true) === true, 'devShotStore enabled on localhost with IndexedDB');
 assert(isLocalDevHost('localhost', false) === false, 'devShotStore disabled when IndexedDB unavailable');
+
+// Weekly Wednesday 9:00 AM America/New_York batch countdown tests (EST + EDT)
+{
+  // Sun Nov 29, 2026 16:00 EST (21:00Z) -> Wed Dec 2, 2026 09:00 EST (14:00Z) = 2d 17h 0m
+  const sunEst = Date.UTC(2026, 10, 29, 21, 0, 0);
+  assert(
+    getNextBatchCutoffMs(sunEst) === Date.UTC(2026, 11, 2, 14, 0, 0),
+    'computes next Wednesday 9:00 AM EST cutoff accurately',
+  );
+  assert(
+    formatBatchCountdown(sunEst) === 'Next batch ships in 2d 17h 0m',
+    'formats multi-day batch countdown cleanly',
+  );
+
+  // Wed Dec 2, 2026 08:59:30 EST (13:59:30Z) -> 30s remaining
+  const wedBefore = Date.UTC(2026, 11, 2, 13, 59, 30);
+  assert(
+    formatBatchCountdown(wedBefore) === 'Next batch ships in 0m 30s',
+    'formats sub-hour batch countdown with seconds',
+  );
+
+  // Wed Dec 2, 2026 09:00:01 EST (14:00:01Z) -> rolls to Wed Dec 9, 2026 09:00 EST (14:00Z)
+  const wedAfter = Date.UTC(2026, 11, 2, 14, 0, 1);
+  assert(
+    getNextBatchCutoffMs(wedAfter) === Date.UTC(2026, 11, 9, 14, 0, 0),
+    'rolls past Wednesday 9:00 AM ET to following Wednesday',
+  );
+
+  // Summer EDT check: Tue Jul 7, 2026 10:00 EDT (14:00Z) -> Wed Jul 8, 2026 09:00 EDT (13:00Z) = 23h 0m 0s
+  const tueEdt = Date.UTC(2026, 6, 7, 14, 0, 0);
+  assert(
+    getNextBatchCutoffMs(tueEdt) === Date.UTC(2026, 6, 8, 13, 0, 0),
+    'handles EDT daylight-saving offset accurately',
+  );
+  assert(
+    formatBatchCountdown(tueEdt) === 'Next batch ships in 23h 0m 0s',
+    'formats sub-day countdown cleanly',
+  );
+}
 
 // End-to-end mocked single-step checkout (zero DB before payment + Turnstile) & status flow
 const calls = [];

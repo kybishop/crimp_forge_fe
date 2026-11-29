@@ -243,6 +243,17 @@ body {
   align-items: center;
 }
 
+.hero-eyebrow {
+  display: inline-block;
+  margin-bottom: 10px;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
 .product-hero__copy h1 {
   margin: 0;
   font-size: clamp(1.65rem, 3.4vw, 2.45rem);
@@ -271,16 +282,6 @@ body {
 .hero-cta-row .btn--lg {
   font-size: 0.92rem;
   padding: 12px 17px;
-}
-
-.hero-price-line {
-  margin: 12px 0 0;
-  font-size: 0.84rem;
-  color: var(--text-muted);
-}
-
-.hero-price-line strong {
-  color: var(--text);
 }
 
 .hero-trust-row {
@@ -2491,10 +2492,36 @@ body {
 .order-card__foot {
   margin-top: 16px;
   display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.order-card__cta-row {
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 10px 16px;
+}
+
+.batch-countdown {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+
+.batch-countdown__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2);
+  flex-shrink: 0;
 }
 
 .order-card__note {

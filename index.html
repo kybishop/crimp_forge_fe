@@ -21,7 +21,7 @@
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
 
-    <link rel="stylesheet" href="./styles.css?v=50" />
+    <link rel="stylesheet" href="./styles.css?v=51" />
 
     <!-- Structured Data for Search Engines -->
     <script type="application/ld+json">
@@ -108,7 +108,8 @@
       <section id="product-hero" class="panel product-hero">
         <div class="product-hero__grid">
           <div class="product-hero__copy">
-            <h1>Train harder without wrecking your pulleys</h1>
+            <span class="hero-eyebrow">For climbers that want to train with the best</span>
+            <h1>Train harder without wrecking your fingers</h1>
             <p class="hero-lead">
               <strong>The Unlevel Alpha</strong> is a custom ergonomic pull block precision-molded to your exact finger
               offsets — sized from a single phone photo in 30 seconds and shipped and made in the USA.
@@ -126,10 +127,6 @@
                 Preview Interactive Demo
               </button>
             </div>
-
-            <p class="hero-price-line">
-              <strong>No signup required</strong> · Photos never leave your device · <strong>Free Continental US Shipping</strong>
-            </p>
 
             <ul class="hero-trust-row" aria-label="Key guarantees and specs">
               <li>
@@ -312,10 +309,6 @@
         <div class="panel-header">
           <div>
             <h2>1. Measure Your Finger Offsets</h2>
-            <p class="panel-sub">
-              Start with <strong>1 overhead photo</strong> to see your live 1:1 stepped edge profile immediately.
-              Add 2 more shots afterward to tighten accuracy even further.
-            </p>
           </div>
         </div>
 
@@ -625,9 +618,15 @@
 
                 <div class="order-card__foot">
                   <p id="order-card-note" class="order-card__note" hidden></p>
-                  <button id="order-checkout-btn" type="button" class="btn btn--primary btn--lg">
-                    Build My Custom Block — $110
-                  </button>
+                  <div class="order-card__cta-row">
+                    <button id="order-checkout-btn" type="button" class="btn btn--primary btn--lg">
+                      Build My Custom Block — $110
+                    </button>
+                    <span id="batch-countdown" class="batch-countdown" aria-live="off">
+                      <span class="batch-countdown__dot" aria-hidden="true"></span>
+                      <span id="batch-countdown-text">Next batch ships Wednesday at 9 AM ET</span>
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -697,6 +696,15 @@
             </p>
           </article>
           <article class="faq-item">
+            <h3>How strong is the block? Will it snap or feel slippery?</h3>
+            <p>
+              The Unlevel Alpha is molded from a high-stiffness <strong>carbon-reinforced composite</strong> built for
+              heavy no-hang pulls. It has a dry, matte, chalk-friendly texture that is water and sweat proof, won't
+              splinter like wood, and is backed by our <strong>Breakage Guarantee</strong>—if it ever breaks under
+              climbing load, we'll replace it.
+            </p>
+          </article>
+          <article class="faq-item">
             <h3>How much does a custom Unlevel Alpha cost?</h3>
             <p>
               <strong>$110</strong> with <strong>Free Continental US Shipping</strong> — including your custom
@@ -759,6 +767,6 @@
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <script type="module" src="./src/main.js?v=47"></script>
+    <script type="module" src="./src/main.js?v=48"></script>
   </body>
 </html>

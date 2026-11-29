@@ -11,6 +11,7 @@ import { CanvasEditor } from './ui/canvasEditor.js';
 import { CameraModal } from './ui/cameraModal.js';
 import { renderEdgePreviewSvg } from './ui/edgePreview.js';
 import { downloadSpecCardPng, formatSpecJson, formatVal } from './ui/exporter.js';
+import { formatBatchCountdown } from './ui/batchCountdown.js';
 import { createCustomOrderCheckout, validateSpecForOrdering } from './ui/orderClient.js';
 import { clearDevSession, isLocalDevHost, loadDevSession, saveDevSession } from './devShotStore.js';
 
@@ -91,6 +92,7 @@ const dom = {
   orderInsertKitQty: document.getElementById('order-insert-kit-qty'),
   orderCheckoutBtn: document.getElementById('order-checkout-btn'),
   orderCardNote: document.getElementById('order-card-note'),
+  batchCountdownText: document.getElementById('batch-countdown-text'),
   orderGuarantee: document.getElementById('order-guarantee'),
   orderGuaranteePill: document.getElementById('order-guarantee-pill'),
   orderGuaranteeText: document.getElementById('order-guarantee-text'),
@@ -647,6 +649,18 @@ function bindControls() {
       showToast(err.message || 'Could not export Spec Card PNG.');
     }
   });
+
+  // Live Wednesday 9:00 AM ET batch shipping countdown beside the checkout CTA
+  if (dom.batchCountdownText) {
+    const updateBatchCountdown = () => {
+      const nextText = formatBatchCountdown(Date.now());
+      if (dom.batchCountdownText.textContent !== nextText) {
+        dom.batchCountdownText.textContent = nextText;
+      }
+    };
+    updateBatchCountdown();
+    setInterval(updateBatchCountdown, 1000);
+  }
 
   // Keep checkout button price synchronized with selected quantities
   const syncCheckoutBtnText = () => {
