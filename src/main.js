@@ -1,5 +1,5 @@
 import { CARD, DEFAULT_FINGER_HEIGHT_MM, FINGER_META, SITE_CONFIG } from './config.js';
-import { initAdSlots, trackEvent } from './analytics.js';
+import { trackEvent } from './analytics.js';
 import { parseJpegExif } from './cv/exif.js';
 import { buildCardCalibration } from './cv/homography.js';
 import { detectCardQuad } from './cv/cardDetector.js';
@@ -10,7 +10,7 @@ import { renderSampleDemoCanvas } from './cv/sampleGenerator.js';
 import { CanvasEditor } from './ui/canvasEditor.js';
 import { CameraModal } from './ui/cameraModal.js';
 import { renderEdgePreviewSvg } from './ui/edgePreview.js';
-import { formatSpecJson, formatVal } from './ui/exporter.js';
+import { downloadSpecCardPng, formatSpecJson, formatVal } from './ui/exporter.js';
 import { createCustomOrderCheckout, validateSpecForOrdering } from './ui/orderClient.js';
 import { clearDevSession, isLocalDevHost, loadDevSession, saveDevSession } from './devShotStore.js';
 
@@ -28,15 +28,21 @@ const state = {
   activeShotId: null,
   nextShotSeq: 1,
   sessionGen: 0,
-  lastQualityAutoOpenKey: null,
 
   combinedMetrics: null,
+  trackedResultsReady: false,
+  handTipDismissed: false,
 };
 
 // DOM references
 const dom = {
   viewBtns: document.querySelectorAll('[data-view]'),
   handBtns: document.querySelectorAll('[data-hand]'),
+
+  heroScanBtn: document.getElementById('hero-scan-btn'),
+  heroDemoBtn: document.getElementById('hero-demo-btn'),
+  galleryTabs: document.querySelectorAll('[data-gallery-tab]'),
+  gallerySlides: document.querySelectorAll('[data-gallery-slide]'),
 
   dropZone: document.getElementById('drop-zone'),
   fileInput: document.getElementById('file-input'),
@@ -51,6 +57,7 @@ const dom = {
   shotTray: document.getElementById('shot-tray'),
   shotTrayList: document.getElementById('shot-tray-list'),
   shotTrayNudge: document.getElementById('shot-tray-nudge'),
+  shotTrayHandTip: document.getElementById('shot-tray-hand-tip'),
 
   captureSection: document.getElementById('capture-section'),
   workspaceSection: document.getElementById('workspace-section'),
@@ -74,9 +81,6 @@ const dom = {
 
   qualityBadge: document.getElementById('quality-badge'),
   qualityBadgeText: document.getElementById('quality-badge-text'),
-  qualityDrawer: document.getElementById('quality-drawer'),
-  qualityTip: document.getElementById('quality-tip'),
-  qualityChecksGrid: document.getElementById('quality-checks-grid'),
   unreliableBanner: document.getElementById('unreliable-banner'),
   unreliableBannerText: document.getElementById('unreliable-banner-text'),
 
@@ -85,6 +89,14 @@ const dom = {
   orderQty: document.getElementById('order-qty'),
   orderCheckoutBtn: document.getElementById('order-checkout-btn'),
   orderCardNote: document.getElementById('order-card-note'),
+  orderGuarantee: document.getElementById('order-guarantee'),
+  orderGuaranteePill: document.getElementById('order-guarantee-pill'),
+  orderGuaranteeText: document.getElementById('order-guarantee-text'),
+  orderGuaranteeHandTip: document.getElementById('order-guarantee-hand-tip'),
+  orderGuaranteeActions: document.getElementById('order-guarantee-actions'),
+  guaranteeAddPhotoBtn: document.getElementById('guarantee-add-photo-btn'),
+  guaranteeRefs: document.querySelectorAll('.guarantee-ref'),
+  downloadSpecPngBtn: document.getElementById('download-spec-png-btn'),
 
   toast: document.getElementById('toast'),
   poseHint: document.getElementById('pose-hint'),
@@ -104,8 +116,16 @@ const dom = {
 };
 
 const DEFAULT_ORDER_CARD_NOTE =
-  'Only your numeric millimeter profile is sent on checkout. Your photos never leave your device.';
-const DEFAULT_CHECKOUT_BTN_TEXT = 'Order Custom Unlevel Alpha';
+  'Ships via USPS Ground Advantage (3–5 business days) at Stripe Checkout. Only your numeric millimeter profile is sent; photos never leave your device.';
+
+function formatCheckoutBtnText() {
+  const qty = Math.max(1, Number(dom.orderQty?.value || 1));
+  const unitPrice = SITE_CONFIG.UNIT_PRICE_USD || 120;
+  const total = qty * unitPrice;
+  return qty === 1
+    ? `Build My Custom Block — $${total}`
+    : `Build My Custom Blocks (${qty}) — $${total}`;
+}
 
 let turnstileToken = null;
 let turnstileWidgetId = null;
@@ -215,7 +235,7 @@ function resetTurnstileWidget() {
 function resetCheckoutButton() {
   if (!dom.orderCheckoutBtn) return;
   dom.orderCheckoutBtn.disabled = false;
-  dom.orderCheckoutBtn.textContent = DEFAULT_CHECKOUT_BTN_TEXT;
+  dom.orderCheckoutBtn.textContent = formatCheckoutBtnText();
 }
 
 function getActiveShot() {
@@ -322,6 +342,7 @@ async function restoreDevSessionIfPresent() {
       const shot = {
         id: `shot-${state.nextShotSeq++}`,
         isDemo: false,
+        fileHash: item.fileHash ?? null,
         _cachedDevBlob: item.imageBlob,
         thumbUrl: createThumbnailDataUrl(canvas),
         sourceCanvas: canvas,
@@ -406,9 +427,9 @@ async function restoreDevSessionIfPresent() {
 }
 
 function init() {
-  initAdSlots();
   bindControls();
   syncToggleUI();
+  resetCheckoutButton();
   restoreDevSessionIfPresent();
   window.addEventListener('pageshow', (event) => {
     resetCheckoutButton();
@@ -447,7 +468,7 @@ function bindControls() {
     });
   });
 
-  // File select + drag & drop (supports 1–6 photos)
+  // File select + drag & drop (supports 1–12 photos)
   const triggerFilePicker = () => {
     if (state.shots.length >= MAX_SHOTS && !(state.shots.length === 1 && state.shots[0].isDemo)) {
       showToast(`Maximum of ${MAX_SHOTS} photos reached. Remove a shot to add another.`);
@@ -467,12 +488,38 @@ function bindControls() {
   dom.uploadBtn?.addEventListener('click', triggerFilePicker);
   dom.addPhotoBtn?.addEventListener('click', triggerFilePicker);
   dom.addCameraBtn?.addEventListener('click', openCameraIfAllowed);
+  dom.guaranteeAddPhotoBtn?.addEventListener('click', () => {
+    dom.captureSection?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (dom.captureSection) {
+      dom.captureSection.classList.remove('hero-panel--pulse');
+      void dom.captureSection.offsetWidth;
+      dom.captureSection.classList.add('hero-panel--pulse');
+    }
+  });
   dom.clearShotsBtn?.addEventListener('click', clearAllShots);
 
-  dom.fileInput?.addEventListener('change', (e) => {
-    const files = Array.from(e.target.files || []);
-    if (files.length) handleUploadedFiles(files);
-    e.target.value = '';
+  // Smooth scroll + fading highlight when clicking guarantee '*' references
+  dom.guaranteeRefs.forEach((link) => {
+    link.addEventListener('click', (e) => {
+      const targetId = link.getAttribute('href')?.replace(/^#/, '');
+      const targetEl = targetId ? document.getElementById(targetId) : null;
+      if (!targetEl) return;
+      e.preventDefault();
+      targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      targetEl.classList.remove('faq-item--flash');
+      void targetEl.offsetWidth;
+      targetEl.classList.add('faq-item--flash');
+    });
+  });
+
+  dom.fileInput?.addEventListener('change', async (e) => {
+    const input = e.target;
+    const files = Array.from(input.files || []);
+    try {
+      if (files.length) await handleUploadedFiles(files);
+    } finally {
+      input.value = '';
+    }
   });
 
   ['dragenter', 'dragover'].forEach((ev) => {
@@ -488,7 +535,9 @@ function bindControls() {
     });
   });
   dom.dropZone.addEventListener('drop', (e) => {
-    const files = Array.from(e.dataTransfer?.files || []).filter((f) => f.type.startsWith('image/'));
+    const files = Array.from(e.dataTransfer?.files || []).filter(
+      (f) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|avif|bmp)$/i.test(f.name || ''),
+    );
     if (files.length) {
       handleUploadedFiles(files);
     }
@@ -497,12 +546,71 @@ function bindControls() {
   // Guided camera
   dom.cameraBtn.addEventListener('click', openCameraIfAllowed);
 
-  // Built-in synthetic demo photo
-  dom.demoBtn.addEventListener('click', () => {
+  const loadSampleDemo = (source = 'scanner') => {
     devRestoreGen += 1;
-    trackEvent('demo_loaded');
+    trackEvent('demo_loaded', { source });
     const { canvas, focalLength35mm } = renderSampleDemoCanvas();
     addDecodedCanvasAsShot(canvas, focalLength35mm, true, true);
+  };
+
+  // Built-in synthetic demo photo
+  dom.demoBtn.addEventListener('click', () => loadSampleDemo('scanner'));
+
+  // Hero CTAs
+  dom.heroScanBtn?.addEventListener('click', () => {
+    trackEvent('hero_cta_clicked');
+    dom.captureSection?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (dom.captureSection) {
+      dom.captureSection.classList.remove('hero-panel--pulse');
+      // Force reflow so repeat clicks re-trigger pulse
+      void dom.captureSection.offsetWidth;
+      dom.captureSection.classList.add('hero-panel--pulse');
+    }
+  });
+
+  dom.heroDemoBtn?.addEventListener('click', () => {
+    trackEvent('hero_demo_clicked');
+    loadSampleDemo('hero');
+  });
+
+  // Hero Product Gallery placeholder tabs
+  dom.galleryTabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const targetIdx = tab.dataset.galleryTab;
+      dom.galleryTabs.forEach((t) => {
+        const active = t.dataset.galleryTab === targetIdx;
+        t.classList.toggle('hero-gallery__tab--active', active);
+        t.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+      dom.gallerySlides.forEach((slide) => {
+        const active = slide.dataset.gallerySlide === targetIdx;
+        slide.hidden = !active;
+        slide.classList.toggle('hero-gallery__slide--active', active);
+      });
+    });
+  });
+
+  // Shareable PNG Spec Card download
+  dom.downloadSpecPngBtn?.addEventListener('click', async () => {
+    if (!state.combinedMetrics) return;
+    const hand = state.combinedMetrics.multiShot?.hand || getActiveShot()?.hand || 'right';
+    try {
+      await downloadSpecCardPng(state.combinedMetrics, hand);
+      trackEvent('spec_card_downloaded', {
+        isBilateral: Boolean(state.combinedMetrics.multiShot?.isBilateral),
+        shots: state.shots.length,
+      });
+      showToast('Downloaded CrimpForge Spec Card PNG.');
+    } catch (err) {
+      showToast(err.message || 'Could not export Spec Card PNG.');
+    }
+  });
+
+  // Keep checkout button price synchronized with selected quantity
+  dom.orderQty?.addEventListener('change', () => {
+    if (dom.orderCheckoutBtn && !dom.orderCheckoutBtn.disabled) {
+      dom.orderCheckoutBtn.textContent = formatCheckoutBtnText();
+    }
   });
 
   // Reset markers back to original auto-detected positions
@@ -687,6 +795,27 @@ function releaseShotResources(shot) {
   shot.sourceRgba = null;
 }
 
+async function hashArrayBuffer(buf) {
+  if (globalThis.crypto?.subtle?.digest) {
+    try {
+      const digest = await globalThis.crypto.subtle.digest('SHA-256', buf);
+      return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+    } catch {
+      // Fall through to deterministic JS hash
+    }
+  }
+  const bytes = new Uint8Array(buf);
+  let h1 = 0x811c9dc5;
+  let h2 = 0x811c9dc5;
+  for (let i = 0; i < bytes.length; i++) {
+    h1 ^= bytes[i];
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= bytes[bytes.length - 1 - i];
+    h2 = Math.imul(h2, 0x01000193);
+  }
+  return `${bytes.length}:${(h1 >>> 0).toString(16)}:${(h2 >>> 0).toString(16)}`;
+}
+
 async function handleUploadedFiles(files) {
   devRestoreGen += 1;
   const gen = state.sessionGen;
@@ -700,18 +829,36 @@ async function handleUploadedFiles(files) {
     return;
   }
 
-  const toLoad = files.slice(0, remaining);
-  if (files.length > remaining) {
-    showToast(`Added first ${remaining} photo${remaining > 1 ? 's' : ''} (max ${MAX_SHOTS} per session).`);
-  }
+  const seenHashes = new Set(
+    isDemoOnly
+      ? []
+      : state.shots.map((s) => s.fileHash).filter(Boolean),
+  );
 
   let added = 0;
-  for (let i = 0; i < toLoad.length; i++) {
+  let skippedDuplicates = 0;
+  let failedCount = 0;
+  let lastErrorMsg = '';
+  let cappedByMax = false;
+
+  for (let i = 0; i < files.length; i++) {
     if (gen !== state.sessionGen) return;
-    const file = toLoad[i];
+    if (added >= remaining) {
+      cappedByMax = true;
+      break;
+    }
+    const file = files[i];
     try {
       const buf = await file.arrayBuffer();
       if (gen !== state.sessionGen) return;
+
+      const fileHash = await hashArrayBuffer(buf);
+      if (gen !== state.sessionGen) return;
+      if (seenHashes.has(fileHash)) {
+        skippedDuplicates++;
+        continue;
+      }
+
       const exif = parseJpegExif(buf);
       const focal35 = exif.focalLengthIn35mm || null;
 
@@ -740,8 +887,8 @@ async function handleUploadedFiles(files) {
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
       ctx.drawImage(img, 0, 0, w, h);
 
-      const shouldScroll = wasEmpty && i === toLoad.length - 1;
-      if (addDecodedCanvasAsShot(canvas, focal35, false, shouldScroll)) {
+      if (addDecodedCanvasAsShot(canvas, focal35, false, false, fileHash)) {
+        seenHashes.add(fileHash);
         added++;
       } else {
         canvas.width = 0;
@@ -749,17 +896,38 @@ async function handleUploadedFiles(files) {
       }
     } catch (err) {
       if (gen !== state.sessionGen) return;
-      showToast(`Could not load ${file.name}: ${err.message}`);
+      failedCount++;
+      lastErrorMsg = `Could not load ${file.name}: ${err.message}`;
     }
   }
 
   if (gen !== state.sessionGen) return;
   if (added > 0) {
     trackEvent('photo_uploaded', { count: added, totalShots: state.shots.length });
-    if (added > 1) {
-      const used = state.combinedMetrics?.multiShot?.usedCount ?? state.shots.length;
-      showToast(used > 1 ? `Added ${added} photos (averaging ${used} valid shots).` : `Added ${added} photos.`);
+    if (wasEmpty) {
+      dom.workspaceSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
+  }
+
+  if (failedCount > 0 && added === 0 && skippedDuplicates === 0) {
+    showToast(lastErrorMsg);
+  } else if (skippedDuplicates > 0 && added === 0) {
+    showToast(
+      skippedDuplicates === 1
+        ? 'Duplicate photo skipped — please use a different photo for each shot.'
+        : `Skipped ${skippedDuplicates} duplicate photos — please use a different photo for each shot.`,
+    );
+  } else if (skippedDuplicates > 0 && added > 0) {
+    showToast(
+      `Added ${added} photo${added > 1 ? 's' : ''} (skipped ${skippedDuplicates} duplicate${skippedDuplicates > 1 ? 's' : ''}).`,
+    );
+  } else if (failedCount > 0 && added > 0) {
+    showToast(`Added ${added} photo${added > 1 ? 's' : ''} (${failedCount} couldn't be loaded).`);
+  } else if (cappedByMax) {
+    showToast(`Added first ${added} photo${added > 1 ? 's' : ''} (max ${MAX_SHOTS} per session).`);
+  } else if (added > 1) {
+    const used = state.combinedMetrics?.multiShot?.usedCount ?? state.shots.length;
+    showToast(used > 1 ? `Added ${added} photos (averaging ${used} valid shots).` : `Added ${added} photos.`);
   }
 }
 
@@ -791,7 +959,13 @@ function createThumbnailDataUrl(srcCanvas) {
   }
 }
 
-function addDecodedCanvasAsShot(canvas, focalLength35mm = null, isDemo = false, shouldScroll = false) {
+function addDecodedCanvasAsShot(
+  canvas,
+  focalLength35mm = null,
+  isDemo = false,
+  shouldScroll = false,
+  fileHash = null,
+) {
   if (isDemo || (state.shots.length === 1 && state.shots[0].isDemo)) {
     state.shots.forEach(releaseShotResources);
     state.shots = [];
@@ -809,6 +983,7 @@ function addDecodedCanvasAsShot(canvas, focalLength35mm = null, isDemo = false, 
   const shot = {
     id: `shot-${state.nextShotSeq++}`,
     isDemo,
+    fileHash,
     thumbUrl: createThumbnailDataUrl(canvas),
     sourceCanvas: canvas,
     sourceRgba: imgData.data,
@@ -884,14 +1059,22 @@ function clearAllShots() {
   state.shots.forEach(releaseShotResources);
   state.shots = [];
   state.activeShotId = null;
-  state.lastQualityAutoOpenKey = null;
   state.combinedMetrics = null;
+  state.trackedResultsReady = false;
+  state.handTipDismissed = false;
   editor.clear();
   dom.workspaceSection.hidden = true;
   dom.resultsSection.hidden = true;
   dom.shotTray.hidden = true;
   dom.shotTrayList.innerHTML = '';
   dom.shotTrayList.dataset.layoutKey = '';
+  if (dom.shotTrayHandTip) {
+    dom.shotTrayHandTip.hidden = true;
+    dom.shotTrayHandTip.innerHTML = '';
+  }
+  if (dom.addPhotoBtn) dom.addPhotoBtn.disabled = false;
+  if (dom.addCameraBtn) dom.addCameraBtn.disabled = false;
+  if (dom.guaranteeAddPhotoBtn) dom.guaranteeAddPhotoBtn.disabled = false;
   clearTimeout(devSaveTimer);
   clearDevSession();
   dom.captureSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1087,11 +1270,57 @@ function renderShotTray({ restoreFocus = false } = {}) {
 
   const isDemoOnly = state.shots.length === 1 && state.shots[0].isDemo;
   const canAddMore = state.shots.length < MAX_SHOTS && !isDemoOnly;
+  const atMaxShots = state.shots.length >= MAX_SHOTS && !isDemoOnly;
+  if (dom.addPhotoBtn) dom.addPhotoBtn.disabled = atMaxShots;
+  if (dom.addCameraBtn) dom.addCameraBtn.disabled = atMaxShots;
+  if (dom.guaranteeAddPhotoBtn) dom.guaranteeAddPhotoBtn.disabled = atMaxShots;
   const addLabel =
     state.shots.length < RECOMMENDED_SHOTS
       ? `+ Add Photo (${state.shots.length}/${RECOMMENDED_SHOTS})`
       : '+ Add Another';
   const layoutKey = `${state.shots.map((s) => s.id).join(',')}|${canAddMore ? '1' : '0'}`;
+
+  const GRADE_LABELS = { great: 'Great!', good: 'Good', fair: 'Fair', poor: 'Poor' };
+
+  const escapeHtml = (str) =>
+    String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+
+  const buildGradeTipHtml = (shot, st, qualityGrade, qualityLabel, errLabel) => {
+    if (qualityGrade === 'great' && !st?.isOutlier) {
+      return '<p>This shot is great, no notes ✅</p>';
+    }
+
+    const notes = [];
+    const report = shot.qualityReport;
+    if (st?.isOutlier) {
+      notes.push(`Outlier (${formatVal(st.outlierDiffMm)}): differs noticeably from your other shots.`);
+    }
+    if (report?.checks?.length) {
+      for (const c of report.checks) {
+        if (c.status === 'bad' || c.status === 'warn') {
+          notes.push(`${c.label}: ${c.tip}`);
+        }
+      }
+    }
+    if (!notes.length && report?.unreliableReasons?.length) {
+      notes.push(...report.unreliableReasons);
+    }
+    if (!notes.length && report?.topTip) {
+      notes.push(report.topTip);
+    }
+    if (!notes.length) {
+      notes.push('Hold the phone flat ~1.5 ft above the table with strong card contrast for a Great! rating.');
+    }
+
+    const headLabel =
+      qualityGrade === 'poor' ? `${qualityLabel} · Low confidence` : `${qualityLabel} · Est. ${errLabel}`;
+    const itemsHtml = notes.map((n) => `<li>${escapeHtml(n)}</li>`).join('');
+    return `<strong>${escapeHtml(headLabel)}</strong><ul>${itemsHtml}</ul>`;
+  };
 
   const shotViewModels = state.shots.map((shot, i) => {
     const isActive = shot.id === state.activeShotId;
@@ -1100,6 +1329,18 @@ function renderShotTray({ restoreFocus = false } = {}) {
     const errLabel = `±${errMm.toFixed(1)} mm`;
     const handLabel = shot.hand === 'left' ? 'Left' : 'Right';
     const subText = `${errLabel} · ${handLabel}`;
+
+    const rawGrade = shot.qualityReport?.grade;
+    const qualityGrade =
+      st?.unreliable || shot.qualityReport?.unreliable || rawGrade === 'poor'
+        ? 'poor'
+        : rawGrade === 'fair'
+          ? 'fair'
+          : rawGrade === 'good'
+            ? 'good'
+            : 'great';
+    const qualityLabel = GRADE_LABELS[qualityGrade];
+    const gradeTipHtml = buildGradeTipHtml(shot, st, qualityGrade, qualityLabel, errLabel);
 
     let warnCls = '';
     let badgeText = '';
@@ -1113,7 +1354,7 @@ function renderShotTray({ restoreFocus = false } = {}) {
       badgeText = `Outlier (${formatVal(st.outlierDiffMm)})`;
     }
 
-    return { shot, index: i, isActive, subText, warnCls, badgeText, badgeBad };
+    return { shot, index: i, isActive, subText, qualityGrade, qualityLabel, gradeTipHtml, warnCls, badgeText, badgeBad };
   });
 
   if (dom.shotTrayList.dataset.layoutKey === layoutKey) {
@@ -1122,10 +1363,25 @@ function renderShotTray({ restoreFocus = false } = {}) {
       const cardEl = dom.shotTrayList.querySelector(`[data-shot-id="${vm.shot.id}"]`);
       if (!cardEl) continue;
       cardEl.classList.toggle('shot-card--active', vm.isActive);
+      cardEl.classList.toggle('shot-card--q-great', vm.qualityGrade === 'great');
+      cardEl.classList.toggle('shot-card--q-good', vm.qualityGrade === 'good');
+      cardEl.classList.toggle('shot-card--q-fair', vm.qualityGrade === 'fair');
+      cardEl.classList.toggle('shot-card--q-poor', vm.qualityGrade === 'poor');
       cardEl.classList.toggle('shot-card--bad', vm.warnCls === 'shot-card--bad');
       cardEl.classList.toggle('shot-card--warn', vm.warnCls === 'shot-card--warn');
       if (vm.isActive) cardEl.setAttribute('aria-current', 'true');
       else cardEl.removeAttribute('aria-current');
+
+      const gradeEl = cardEl.querySelector('.shot-card__grade');
+      if (gradeEl) {
+        gradeEl.className = `shot-card__grade shot-card__grade--${vm.qualityGrade}`;
+        if (gradeEl.textContent !== vm.qualityLabel) gradeEl.textContent = vm.qualityLabel;
+      }
+
+      const tipEl = cardEl.querySelector('.shot-card__grade-tip');
+      if (tipEl && tipEl.innerHTML !== vm.gradeTipHtml) {
+        tipEl.innerHTML = vm.gradeTipHtml;
+      }
 
       const subEl = cardEl.querySelector('.shot-card__sub');
       if (subEl && subEl.textContent !== vm.subText) subEl.textContent = vm.subText;
@@ -1157,7 +1413,11 @@ function renderShotTray({ restoreFocus = false } = {}) {
           ? `<span class="shot-card__badge${vm.badgeBad ? ' shot-card__badge--bad' : ''}">${vm.badgeText}</span>`
           : '';
         return `
-          <div class="shot-card ${vm.isActive ? 'shot-card--active' : ''} ${vm.warnCls}" role="listitem" data-shot-id="${vm.shot.id}" tabindex="0"${vm.isActive ? ' aria-current="true"' : ''}>
+          <div class="shot-card shot-card--q-${vm.qualityGrade} ${vm.isActive ? 'shot-card--active' : ''} ${vm.warnCls}" role="listitem" data-shot-id="${vm.shot.id}" tabindex="0"${vm.isActive ? ' aria-current="true"' : ''}>
+            <span class="shot-card__grade-wrap">
+              <span class="shot-card__grade shot-card__grade--${vm.qualityGrade}" tabindex="0">${vm.qualityLabel}</span>
+              <span class="shot-card__grade-tip" role="tooltip">${vm.gradeTipHtml}</span>
+            </span>
             <img class="shot-card__thumb" src="${vm.shot.thumbUrl}" alt="Shot ${vm.index + 1}" />
             <div class="shot-card__meta">
               <span class="shot-card__title">Shot ${vm.index + 1}</span>
@@ -1224,7 +1484,7 @@ function renderShotTray({ restoreFocus = false } = {}) {
   const bilateralLabel = ms?.isBilateral ? ' Left & Right' : '';
   let nudgeMsg;
   if (isDemoOnly) {
-    nudgeMsg = 'Select 1–6 real photos of your hand (or both hands) to measure your exact offsets.';
+    nudgeMsg = `Select 1–${MAX_SHOTS} real photos of your hand (or both hands) to measure your exact offsets.`;
   } else if (ms?.unreliable) {
     nudgeMsg = 'Could not reliably detect a card and 4 fingers. Retake following Steps 1–3, or drag the handles manually.';
   } else if (ms?.hasUnreliableShots) {
@@ -1243,10 +1503,45 @@ function renderShotTray({ restoreFocus = false } = {}) {
     nudgeMsg = `${usedCount}-photo${bilateralLabel} consensus (${rep}). Click any shot above to inspect or nudge its handles.`;
   }
 
+  const pillCls = isDemoOnly
+    ? ''
+    : pillDone
+      ? 'shot-tray__pill--done'
+      : 'shot-tray__pill--warn';
   dom.shotTrayNudge.innerHTML = `
-    <span class="shot-tray__pill ${pillDone ? 'shot-tray__pill--done' : ''}">${pillText}</span>
+    <span class="shot-tray__pill ${pillCls}">${pillText}</span>
     <span>${nudgeMsg}</span>
   `;
+
+  // Optional, dismissible non-error tip nudging the user to include the other hand when all shots are the same hand
+  if (dom.shotTrayHandTip) {
+    const validRealShots = state.shots.filter(
+      (s) => !s.isDemo && !s.qualityReport?.unreliable && !statusById.get(s.id)?.unreliable,
+    );
+    const hasLeft = validRealShots.some((s) => s.hand === 'left');
+    const hasRight = validRealShots.some((s) => s.hand === 'right');
+    const singleHandOnly = validRealShots.length > 0 && hasLeft !== hasRight && !ms?.isBilateral;
+    const showHandTip =
+      !state.handTipDismissed && !isDemoOnly && singleHandOnly && usedCount >= 1 && state.shots.length < MAX_SHOTS;
+
+    dom.shotTrayHandTip.hidden = !showHandTip;
+    if (showHandTip) {
+      const otherHand = hasRight ? 'left' : 'right';
+      dom.shotTrayHandTip.innerHTML = `
+        <div class="shot-tray__hand-tip-copy">
+          <span class="shot-tray__pill">Optional Tip</span>
+          <span>Every climber's left and right hands are distinct. Add a photo of your <strong>${otherHand} hand</strong> (even more photos help!) so we can custom-mold each side of your double-sided block for an even better fit.</span>
+        </div>
+        <button type="button" class="shot-tray__hand-tip-close" id="shot-tray-hand-tip-close" aria-label="Dismiss optional tip" title="Dismiss">×</button>
+      `;
+      document.getElementById('shot-tray-hand-tip-close')?.addEventListener('click', () => {
+        state.handTipDismissed = true;
+        dom.shotTrayHandTip.hidden = true;
+      });
+    } else {
+      dom.shotTrayHandTip.innerHTML = '';
+    }
+  }
 }
 
 function renderResults() {
@@ -1262,12 +1557,12 @@ function renderResults() {
     dom.resultsSubtitle.textContent =
       'Detection confidence is too low to trust these numbers. Verify handles above or retake the photo.';
   } else if (ms && ms.isBilateral && ms.usedCount > 1) {
-    dom.resultsSubtitle.textContent = `Averaged across ${ms.usedCount} photos (${ms.leftCount} Left, ${ms.rightCount} Right, relative to middle = 0.0 baseline), ready for custom edge orders or 3D printing.`;
+    dom.resultsSubtitle.textContent = `Averaged across ${ms.usedCount} photos (${ms.leftCount} Left, ${ms.rightCount} Right, relative to middle = 0.0 baseline), ready for your custom Unlevel Alpha block.`;
   } else if (ms && ms.usedCount > 1) {
-    dom.resultsSubtitle.textContent = `Averaged across ${ms.usedCount} photos (relative to middle = 0.0 baseline), ready for custom edge orders or 3D printing.`;
+    dom.resultsSubtitle.textContent = `Averaged across ${ms.usedCount} photos (relative to middle = 0.0 baseline), ready for your custom Unlevel Alpha block.`;
   } else {
     dom.resultsSubtitle.textContent =
-      'Offsets are measured relative to your middle finger (0.0 baseline), ready for custom edge orders or 3D printing.';
+      'Offsets are measured relative to your middle finger (0.0 baseline), ready for your custom Unlevel Alpha block.';
   }
 
   // Finger spec cards
@@ -1327,12 +1622,102 @@ function renderResults() {
   // Photo Quality & Repeatability diagnostics
   renderQualityReport(shot, ms);
 
+  // Live Perfect-Fit Guarantee eligibility indicator & nudge
+  renderGuaranteeStatus(ms);
+
   if (dom.orderCardNote) {
     dom.orderCardNote.textContent = DEFAULT_ORDER_CARD_NOTE;
   }
   if (!isCheckoutBlocked()) {
     ensureTurnstileWidget();
+    if (!state.trackedResultsReady) {
+      state.trackedResultsReady = true;
+      trackEvent('results_ready', {
+        shots: state.shots.length,
+        isBilateral: Boolean(ms?.isBilateral),
+      });
+    }
   }
+}
+
+function renderGuaranteeStatus(ms) {
+  if (!dom.orderGuarantee || !dom.orderGuaranteePill || !dom.orderGuaranteeText) return;
+
+  const isDemoOnly = state.shots.length > 0 && state.shots.every((s) => s.isDemo);
+  const statusById = new Map((ms?.shotStatuses || []).map((st) => [st.id, st]));
+
+  let highQualityCount = 0;
+  let realShotCount = 0;
+  for (const s of state.shots) {
+    if (s.isDemo) continue;
+    realShotCount += 1;
+    const st = statusById.get(s.id);
+    const grade = s.qualityReport?.grade;
+    const isHighQuality =
+      !s.qualityReport?.unreliable &&
+      !st?.unreliable &&
+      !st?.isOutlier &&
+      (grade === 'great' || grade === 'good');
+    if (isHighQuality) {
+      highQualityCount += 1;
+    }
+  }
+
+  const unlocked = !isDemoOnly && highQualityCount >= RECOMMENDED_SHOTS;
+  dom.orderGuarantee.classList.toggle('order-guarantee--unlocked', unlocked);
+  dom.orderGuarantee.classList.toggle('order-guarantee--pending', !unlocked);
+
+  const validRealShots = state.shots.filter(
+    (s) => !s.isDemo && !s.qualityReport?.unreliable && !statusById.get(s.id)?.unreliable,
+  );
+  const hasLeft = validRealShots.some((s) => s.hand === 'left');
+  const hasRight = validRealShots.some((s) => s.hand === 'right');
+  const hasBothHands = Boolean(ms?.isBilateral) || (hasLeft && hasRight);
+  const singleHandOnly = validRealShots.length > 0 && !hasBothHands;
+  const showGuaranteeHandTip = !isDemoOnly && singleHandOnly && state.shots.length < MAX_SHOTS;
+
+  const needsMorePhotos = isDemoOnly || highQualityCount < RECOMMENDED_SHOTS || !hasBothHands;
+  if (dom.orderGuaranteeActions) {
+    dom.orderGuaranteeActions.hidden = !needsMorePhotos || state.shots.length >= MAX_SHOTS;
+  }
+
+  // Optional other-hand tip inside the guarantee box when only one hand has been uploaded
+  if (dom.orderGuaranteeHandTip) {
+    dom.orderGuaranteeHandTip.hidden = !showGuaranteeHandTip;
+    if (showGuaranteeHandTip) {
+      const otherHand = hasRight ? 'left' : 'right';
+      dom.orderGuaranteeHandTip.innerHTML = `
+        <span class="shot-tray__pill">Optional Tip</span>
+        <span>Want an even better fit? Add a photo of your <strong>${otherHand} hand</strong> so we can custom-mold each side of your block to that exact hand.</span>
+      `;
+    } else {
+      dom.orderGuaranteeHandTip.innerHTML = '';
+    }
+  }
+
+  if (isDemoOnly) {
+    dom.orderGuaranteePill.textContent = `Demo · 0 / ${RECOMMENDED_SHOTS} Photos`;
+    dom.orderGuaranteeText.textContent =
+      'Measure your real hand with 3+ high-quality photos (rated Good or Great) to unlock our Perfect-Fit Reprint Guarantee. Breakage under climbing load is always covered.';
+    return;
+  }
+
+  if (unlocked) {
+    dom.orderGuaranteePill.textContent = `✓ Unlocked (${highQualityCount} High-Quality Photos)`;
+    dom.orderGuaranteeText.textContent =
+      "If your custom Unlevel Alpha doesn't feel dialed in, send us a quick photo of your hand on the block—we'll adjust your profile and reprint it free. If it ever breaks under climbing load, we'll replace it.";
+    return;
+  }
+
+  const needed = Math.max(1, RECOMMENDED_SHOTS - highQualityCount);
+  const nonQualifying = Math.max(0, realShotCount - highQualityCount);
+  dom.orderGuaranteePill.textContent = `${highQualityCount} / ${RECOMMENDED_SHOTS} High-Quality Photos`;
+  const qualityHint =
+    nonQualifying > 0
+      ? ` (${nonQualifying} current photo${nonQualifying === 1 ? ' needs' : 's need'} better clarity or handle verification.)`
+      : '';
+  dom.orderGuaranteeText.textContent =
+    `Add ${needed} more high-quality photo${needed === 1 ? '' : 's'} (rated Good or Great) to unlock our Perfect-Fit Reprint Guarantee.${qualityHint} Breakage under climbing load is always covered.`;
 }
 
 function renderQualityReport(shot, ms) {
@@ -1344,7 +1729,6 @@ function renderQualityReport(shot, ms) {
   const errMm = isMulti ? ms.combinedErrorMm : report.estimatedErrorMm;
   const grade = isMulti ? ms.grade : report.grade;
   const gradeLabel = isMulti ? ms.gradeLabel : report.gradeLabel;
-  const topTip = isMulti ? ms.topTip : report.topTip;
 
   // Toggle big red low-confidence banner + dim unreliable spec sheet
   if (dom.unreliableBanner) {
@@ -1368,56 +1752,6 @@ function renderQualityReport(shot, ms) {
         ? `${ms.usedCount} shots · Est. ${errStr} · ${gradeLabel}`
         : `Est. ${errStr} · ${gradeLabel}`;
   }
-  dom.qualityTip.textContent = topTip;
-
-  const needsAttention =
-    grade === 'poor' || Boolean(ms?.hasOutliers || ms?.hasUnreliableShots);
-  const autoOpenKey = `${shot.id}:${needsAttention ? '1' : '0'}`;
-  if (needsAttention && state.lastQualityAutoOpenKey !== autoOpenKey) {
-    dom.qualityDrawer.open = true;
-  }
-  state.lastQualityAutoOpenKey = autoOpenKey;
-
-  const checks = [];
-  if (isMulti && ms.repeatabilityMm !== null) {
-    const repStatus =
-      ms.hasOutliers || ms.hasUnreliableShots || ms.repeatabilityMm > 1.5
-        ? 'warn'
-        : 'ok';
-    const repStr = `±${ms.repeatabilityMm.toFixed(1)} mm`;
-    checks.push({
-      label: ms.isBilateral ? 'Bilateral Spread' : 'Multi-Shot Spread',
-      status: repStatus,
-      value: `${repStr} (${ms.usedCount}/${ms.shotCount})`,
-      tip: ms.hasUnreliableShots
-        ? 'A low-confidence shot was excluded from the average.'
-        : ms.hasOutliers
-          ? 'One shot differed significantly and was automatically downweighted.'
-          : ms.isBilateral
-            ? `Averaging ${ms.leftCount} Left + ${ms.rightCount} Right photos across Index, Ring, and Pinky offsets.`
-            : 'Measured cross-photo RMS spread across Index, Ring, and Pinky offsets.',
-    });
-  }
-
-  if (report?.checks) {
-    for (const c of report.checks) {
-      checks.push(c);
-    }
-  }
-
-  dom.qualityChecksGrid.innerHTML = checks
-    .map(
-      (c) => `
-        <div class="qcheck-card qcheck-card--${c.status}">
-          <div class="qcheck-card__head">
-            <span class="qcheck-card__label">${c.label}</span>
-            <span class="qcheck-card__val">${c.value}</span>
-          </div>
-          <p class="qcheck-card__tip">${c.tip}</p>
-        </div>
-      `,
-    )
-    .join('');
 }
 
 let toastTimer = null;

@@ -69,6 +69,7 @@ export async function saveDevSession(shots, activeShotId, viewMode) {
       if (!blob) continue;
       serialized.push({
         imageBlob: blob,
+        fileHash: shot.fileHash || null,
         focalLength35mm: shot.focalLength35mm,
         hand: shot.hand,
         handAuto: shot.handAuto,

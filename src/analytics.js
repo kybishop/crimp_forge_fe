@@ -32,16 +32,3 @@ export function trackEvent(eventName, props = {}) {
     // Analytics must never interrupt measurement workflow.
   }
 }
-
-/**
- * Reveals reserved ad slots when SITE_CONFIG.ADS_ENABLED is toggled on.
- */
-export function initAdSlots() {
-  if (!SITE_CONFIG.ADS_ENABLED || typeof document === 'undefined') {
-    return;
-  }
-  document.querySelectorAll('.ad-slot').forEach((slot) => {
-    slot.classList.add('ad-slot--active');
-    slot.removeAttribute('aria-hidden');
-  });
-}

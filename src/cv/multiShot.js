@@ -1,11 +1,11 @@
 /**
  * Pure multi-shot measurement aggregation, outlier detection, and repeatability analysis.
- * Combines 1–6 photos (single hand or bilateral Left + Right average) using quality-weighted
+ * Combines 1–12 photos (single hand or bilateral Left + Right average) using quality-weighted
  * averaging (1 / err^2) with Huber outlier downweighting when >= 3 shots are present.
  */
 
 export const RECOMMENDED_SHOTS = 3;
-export const MAX_SHOTS = 6;
+export const MAX_SHOTS = 12;
 export const OUTLIER_THRESHOLD_MM = 2.5;
 
 const FINGER_IDS = ['index', 'middle', 'ring', 'pinky'];
