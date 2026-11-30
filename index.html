@@ -21,7 +21,7 @@
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
 
-    <link rel="stylesheet" href="./styles.css?v=57" />
+    <link rel="stylesheet" href="./styles.css?v=58" />
 
     <!-- Structured Data for Search Engines -->
     <script type="application/ld+json">
@@ -252,7 +252,7 @@
 
       <!-- Proof & Material Authority Strip (Swap placeholders with real load test & climber quotes in Chunk 2) -->
       <section id="proof-section" class="proof-section" aria-label="Built strong and climber proof">
-        <div class="proof-grid">
+        <div id="proof-grid" class="proof-grid">
           <article class="proof-card proof-card--material">
             <div class="proof-card__top">
               <span class="proof-card__kicker">Built to Last</span>
@@ -291,6 +291,29 @@
             </blockquote>
             <p class="proof-card__author">— [Climber Name] · [V-Grade / 5.x] · [City]</p>
           </article>
+        </div>
+        <div id="proof-dots" class="proof-dots" aria-label="Proof slides">
+          <button
+            type="button"
+            class="proof-dots__btn proof-dots__btn--active"
+            data-proof-dot="0"
+            aria-label="Show proof card 1 of 3"
+            aria-current="true"
+          ></button>
+          <button
+            type="button"
+            class="proof-dots__btn"
+            data-proof-dot="1"
+            aria-label="Show proof card 2 of 3"
+            aria-current="false"
+          ></button>
+          <button
+            type="button"
+            class="proof-dots__btn"
+            data-proof-dot="2"
+            aria-label="Show proof card 3 of 3"
+            aria-current="false"
+          ></button>
         </div>
       </section>
 
@@ -798,6 +821,6 @@
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <script type="module" src="./src/main.js?v=56"></script>
+    <script type="module" src="./src/main.js?v=57"></script>
   </body>
 </html>

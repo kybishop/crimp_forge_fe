@@ -52,6 +52,8 @@ const dom = {
   heroDemoBtn: document.getElementById('hero-demo-btn'),
   galleryTabs: document.querySelectorAll('[data-gallery-tab]'),
   gallerySlides: document.querySelectorAll('[data-gallery-slide]'),
+  proofGrid: document.getElementById('proof-grid'),
+  proofDots: document.querySelectorAll('[data-proof-dot]'),
 
   dropZone: document.getElementById('drop-zone'),
   fileInput: document.getElementById('file-input'),
@@ -980,6 +982,82 @@ function bindControls() {
       }
     });
   });
+
+  // Mobile Proof Strip horizontal scroll-snap carousel pagination dots
+  if (dom.proofGrid && dom.proofDots.length > 0) {
+    const proofCards = Array.from(dom.proofGrid.querySelectorAll('.proof-card'));
+    const proofDotsArr = Array.from(dom.proofDots);
+    const setActiveProofDot = (activeIdx) => {
+      proofDotsArr.forEach((dot, i) => {
+        const active = i === activeIdx;
+        dot.classList.toggle('proof-dots__btn--active', active);
+        dot.setAttribute('aria-current', active ? 'true' : 'false');
+      });
+    };
+    const scrollToProofCard = (idx, { focusDot = false } = {}) => {
+      const clamped = Math.max(0, Math.min(proofCards.length - 1, idx));
+      const card = proofCards[clamped];
+      if (!card) return;
+      const gridRect = dom.proofGrid.getBoundingClientRect();
+      const cardRect = card.getBoundingClientRect();
+      const padLeft = parseFloat(window.getComputedStyle(dom.proofGrid).paddingLeft) || 0;
+      const targetLeft = Math.max(0, dom.proofGrid.scrollLeft + (cardRect.left - gridRect.left) - padLeft);
+      const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      dom.proofGrid.scrollTo({ left: targetLeft, behavior: reduceMotion ? 'auto' : 'smooth' });
+      setActiveProofDot(clamped);
+      if (focusDot) proofDotsArr[clamped]?.focus();
+    };
+    const syncProofDotFromScroll = () => {
+      const maxScroll = dom.proofGrid.scrollWidth - dom.proofGrid.clientWidth;
+      let activeIdx = 0;
+      if (maxScroll <= 1 || dom.proofGrid.scrollLeft <= 4) {
+        activeIdx = 0;
+      } else if (dom.proofGrid.scrollLeft >= maxScroll - 4) {
+        activeIdx = proofCards.length - 1;
+      } else {
+        const gridRect = dom.proofGrid.getBoundingClientRect();
+        const padLeft = parseFloat(window.getComputedStyle(dom.proofGrid).paddingLeft) || 0;
+        const anchorX = gridRect.left + padLeft;
+        let bestDist = Infinity;
+        proofCards.forEach((card, i) => {
+          const dist = Math.abs(card.getBoundingClientRect().left - anchorX);
+          if (dist < bestDist) {
+            bestDist = dist;
+            activeIdx = i;
+          }
+        });
+      }
+      setActiveProofDot(activeIdx);
+    };
+
+    proofDotsArr.forEach((dot, idx) => {
+      dot.addEventListener('click', () => scrollToProofCard(idx));
+      dot.addEventListener('keydown', (e) => {
+        let nextIdx = null;
+        if (e.key === 'ArrowRight') nextIdx = (idx + 1) % proofDotsArr.length;
+        else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + proofDotsArr.length) % proofDotsArr.length;
+        else if (e.key === 'Home') nextIdx = 0;
+        else if (e.key === 'End') nextIdx = proofDotsArr.length - 1;
+        if (nextIdx !== null) {
+          e.preventDefault();
+          scrollToProofCard(nextIdx, { focusDot: true });
+        }
+      });
+    });
+
+    let proofScrollRaf = 0;
+    dom.proofGrid.addEventListener(
+      'scroll',
+      () => {
+        if (proofScrollRaf) return;
+        proofScrollRaf = window.requestAnimationFrame(() => {
+          proofScrollRaf = 0;
+          syncProofDotFromScroll();
+        });
+      },
+      { passive: true },
+    );
+  }
 
   // Dismiss any open shot-card quality tooltips on outside click or Escape
   document.addEventListener('click', (e) => {
