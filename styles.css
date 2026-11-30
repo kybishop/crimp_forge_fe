@@ -504,7 +504,8 @@ body {
   color: var(--text);
 }
 
-.proof-dots {
+.proof-dots,
+.carousel-dots {
   display: none;
   justify-content: center;
   align-items: center;
@@ -512,7 +513,8 @@ body {
   margin-top: 6px;
 }
 
-.proof-dots__btn {
+.proof-dots__btn,
+.carousel-dots__btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -525,7 +527,8 @@ body {
   cursor: pointer;
 }
 
-.proof-dots__btn::before {
+.proof-dots__btn::before,
+.carousel-dots__btn::before {
   content: "";
   display: block;
   width: 6px;
@@ -535,23 +538,28 @@ body {
   transition: width 180ms ease, background-color 180ms ease;
 }
 
-.proof-dots__btn:hover::before {
+.proof-dots__btn:hover::before,
+.carousel-dots__btn:hover::before {
   background: rgba(244, 242, 238, 0.72);
 }
 
 .proof-dots__btn--active::before,
-.proof-dots__btn[aria-current="true"]::before {
+.proof-dots__btn[aria-current="true"]::before,
+.carousel-dots__btn--active::before,
+.carousel-dots__btn[aria-current="true"]::before {
   width: 20px;
   background: var(--accent);
 }
 
-.proof-dots__btn:focus-visible {
+.proof-dots__btn:focus-visible,
+.carousel-dots__btn:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .proof-dots__btn::before {
+  .proof-dots__btn::before,
+  .carousel-dots__btn::before {
     transition: none;
   }
 }
@@ -929,7 +937,34 @@ body {
   color: var(--text-muted);
 }
 
-@media (max-width: 600px) {
+@media (max-width: 860px) {
+  .tips-grid {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    gap: 10px;
+    margin: 14px -24px 0;
+    padding: 2px 24px 6px;
+    scroll-padding-inline: 24px;
+    scrollbar-width: none;
+  }
+  .tips-grid::-webkit-scrollbar {
+    display: none;
+  }
+  .tip-card {
+    flex: 0 0 min(82%, 310px);
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+  .tips-dots {
+    display: flex;
+    margin-top: 4px;
+  }
+  .drop-zone {
+    margin-top: 8px;
+  }
   .pose-hint__popover {
     position: fixed;
     left: 50%;
@@ -944,6 +979,14 @@ body {
   }
   .pose-hint--open .pose-hint__popover {
     transform: translate(-50%, -50%);
+  }
+}
+
+@media (max-width: 600px) {
+  .tips-grid {
+    margin-inline: -16px;
+    padding-inline: 16px;
+    scroll-padding-inline: 16px;
   }
 }
 

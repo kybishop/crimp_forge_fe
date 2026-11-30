@@ -21,7 +21,7 @@
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
 
-    <link rel="stylesheet" href="./styles.css?v=58" />
+    <link rel="stylesheet" href="./styles.css?v=59" />
 
     <!-- Structured Data for Search Engines -->
     <script type="application/ld+json">
@@ -329,7 +329,7 @@
         </div>
 
         <!-- Streamlined 3-Step Instructions -->
-        <div class="tips-grid">
+        <div id="tips-grid" class="tips-grid">
           <div class="tip-card">
             <span class="tip-card__num">1</span>
             <div>
@@ -381,6 +381,29 @@
               <p>Use your normal 1× camera held flat overhead. You'll get your custom spec sheet instantly.</p>
             </div>
           </div>
+        </div>
+        <div id="tips-dots" class="carousel-dots tips-dots" aria-label="Measurement step slides">
+          <button
+            type="button"
+            class="carousel-dots__btn carousel-dots__btn--active"
+            data-tip-dot="0"
+            aria-label="Show measurement step 1 of 3"
+            aria-current="true"
+          ></button>
+          <button
+            type="button"
+            class="carousel-dots__btn"
+            data-tip-dot="1"
+            aria-label="Show measurement step 2 of 3"
+            aria-current="false"
+          ></button>
+          <button
+            type="button"
+            class="carousel-dots__btn"
+            data-tip-dot="2"
+            aria-label="Show measurement step 3 of 3"
+            aria-current="false"
+          ></button>
         </div>
 
         <!-- Upload / Camera Drop Zone -->
@@ -821,6 +844,6 @@
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <script type="module" src="./src/main.js?v=57"></script>
+    <script type="module" src="./src/main.js?v=58"></script>
   </body>
 </html>
