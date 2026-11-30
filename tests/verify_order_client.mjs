@@ -167,8 +167,8 @@ assert(isLocalDevHost('localhost', false) === false, 'devShotStore disabled when
     'computes next Wednesday 9:00 AM EST cutoff accurately',
   );
   assert(
-    formatBatchCountdown(sunEst) === 'Next batch ships in 2d 17h 0m',
-    'formats multi-day batch countdown cleanly',
+    formatBatchCountdown(sunEst) === 'Next batch ships in 2d 17h 0m 0s',
+    'formats multi-day batch countdown with seconds cleanly',
   );
 
   // Wed Dec 2, 2026 08:59:30 EST (13:59:30Z) -> 30s remaining

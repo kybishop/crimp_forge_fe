@@ -95,7 +95,7 @@ export function formatBatchCountdown(nowMs = Date.now()) {
   const secs = diffSec % 60;
 
   if (days > 0) {
-    return `Next batch ships in ${days}d ${hours}h ${mins}m`;
+    return `Next batch ships in ${days}d ${hours}h ${mins}m ${secs}s`;
   }
   if (hours > 0) {
     return `Next batch ships in ${hours}h ${mins}m ${secs}s`;
