@@ -82,6 +82,7 @@ const dom = {
 
   resetMarkersBtn: document.getElementById('reset-markers-btn'),
 
+  baselineDetails: document.getElementById('baseline-details'),
   baselineSlider: document.getElementById('baseline-slider'),
   baselineVal: document.getElementById('baseline-val'),
   baselineResetBtn: document.getElementById('baseline-reset-btn'),
@@ -1440,6 +1441,9 @@ function syncToggleUI() {
       Math.abs(shot.baselineAngleDeg) < 0.05
         ? '0.0°'
         : `${shot.baselineAngleDeg > 0 ? '+' : ''}${shot.baselineAngleDeg.toFixed(1)}°`;
+    if (dom.baselineDetails && Math.abs(shot.baselineAngleDeg) >= 0.05) {
+      dom.baselineDetails.open = true;
+    }
   }
   syncResetButton(shot);
 }
@@ -1767,6 +1771,9 @@ function clearAllShots() {
   }
   if (dom.specSheetToggleBtn) {
     dom.specSheetToggleBtn.setAttribute('aria-expanded', 'false');
+  }
+  if (dom.baselineDetails) {
+    dom.baselineDetails.open = false;
   }
   dom.shotTray.hidden = true;
   dom.shotTrayList.innerHTML = '';
