@@ -2515,14 +2515,14 @@ function renderGuaranteeStatus(ms) {
   if (isDemoOnly) {
     dom.orderGuaranteePill.textContent = `Demo · 0 / ${RECOMMENDED_SHOTS} Photos`;
     dom.orderGuaranteeText.textContent =
-      'Measure your real hand with 3+ high-quality photos (rated Good or Great) to unlock our Perfect-Fit Reprint Guarantee. Breakage under climbing load is always covered.';
+      'Measure your real hand with 3+ high-quality photos (rated Good or Great) to unlock our Perfect-Fit Reprint Guarantee. Breakage under normal climbing load is always covered.';
     return;
   }
 
   if (unlocked) {
     dom.orderGuaranteePill.textContent = `✓ Unlocked (${highQualityCount} High-Quality Photos)`;
     dom.orderGuaranteeText.textContent =
-      "If your custom Unlevel Alpha doesn't feel dialed in, send us a quick photo of your hand on the block—we'll adjust your profile and reprint it free. If it ever breaks under climbing load, we'll replace it.";
+      "If your custom Unlevel Alpha doesn't feel dialed in, send us a quick photo of your hand on the block—we'll adjust your profile and reprint it free. If it ever breaks under normal climbing load, we'll replace it.";
     return;
   }
 
@@ -2532,7 +2532,7 @@ function renderGuaranteeStatus(ms) {
 
   if (isSavedSession) {
     dom.orderGuaranteeText.textContent =
-      'Because your original photos never left your device, unlocking our Perfect-Fit Reprint Guarantee requires starting a fresh 3+ photo scan in Step 1 (which replaces this loaded profile). Breakage under climbing load is always covered.';
+      'Because your original photos never left your device, unlocking our Perfect-Fit Reprint Guarantee requires starting a fresh 3+ photo scan in Step 1 (which replaces this loaded profile). Breakage under normal climbing load is always covered.';
     return;
   }
 
@@ -2550,10 +2550,10 @@ function renderGuaranteeStatus(ms) {
   const qualityHint = hintParts.length ? ` (${hintParts.join('; ')}.)` : '';
   if (state.shots.length >= MAX_SHOTS) {
     dom.orderGuaranteeText.textContent =
-      `Maximum ${MAX_SHOTS} photos reached—remove or verify an existing photo to unlock our Perfect-Fit Reprint Guarantee.${qualityHint} Breakage under climbing load is always covered.`;
+      `Maximum ${MAX_SHOTS} photos reached—remove or verify an existing photo to unlock our Perfect-Fit Reprint Guarantee.${qualityHint} Breakage under normal climbing load is always covered.`;
   } else {
     dom.orderGuaranteeText.textContent =
-      `Add ${needed} more high-quality photo${needed === 1 ? '' : 's'} (rated Good or Great) to unlock our Perfect-Fit Reprint Guarantee.${qualityHint} Breakage under climbing load is always covered.`;
+      `Add ${needed} more high-quality photo${needed === 1 ? '' : 's'} (rated Good or Great) to unlock our Perfect-Fit Reprint Guarantee.${qualityHint} Breakage under normal climbing load is always covered.`;
   }
 }
 
