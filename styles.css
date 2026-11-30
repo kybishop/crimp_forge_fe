@@ -139,7 +139,9 @@ body {
   font-size: 0.8rem;
   font-weight: 500;
   color: var(--text-muted);
-  transition: opacity 0.16s ease, transform 0.16s ease;
+  transition:
+    opacity 0.16s ease,
+    transform 0.16s ease;
 }
 
 .header-origin--open .header-origin__text {
@@ -229,8 +231,7 @@ body {
 .product-hero {
   background:
     radial-gradient(circle at 85% 15%, rgba(245, 158, 11, 0.1), transparent 45%),
-    radial-gradient(circle at 12% 88%, rgba(56, 189, 248, 0.08), transparent 45%),
-    var(--surface);
+    radial-gradient(circle at 12% 88%, rgba(56, 189, 248, 0.08), transparent 45%), var(--surface);
   padding: 28px;
 }
 
@@ -315,7 +316,7 @@ body {
 
 @media (pointer: coarse) {
   .guarantee-ref::before {
-    content: '';
+    content: "";
     position: absolute;
     inset: -8px;
   }
@@ -358,11 +359,14 @@ body {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s ease;
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease,
+    visibility 0.15s ease;
 }
 
 .guarantee-tip__popover::after {
-  content: '';
+  content: "";
   position: absolute;
   top: 100%;
   left: 50%;
@@ -501,7 +505,10 @@ body {
   font-size: 0.76rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.15s, border-color 0.15s, color 0.15s;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s;
 }
 
 .hero-gallery__tab:hover {
@@ -631,7 +638,9 @@ body {
   height: 6px;
   border-radius: 999px;
   background: rgba(154, 167, 184, 0.42);
-  transition: width 180ms ease, background-color 180ms ease;
+  transition:
+    width 180ms ease,
+    background-color 180ms ease;
 }
 
 .carousel-dots__btn:hover::before {
@@ -726,7 +735,9 @@ body {
   padding: 6px 12px;
   border-radius: 6px;
   cursor: pointer;
-  transition: background 0.15s, color 0.15s;
+  transition:
+    background 0.15s,
+    color 0.15s;
 }
 
 .seg-btn:hover {
@@ -752,7 +763,10 @@ body {
   font-weight: 700;
   padding: 11px 18px;
   cursor: pointer;
-  transition: transform 0.08s ease, background 0.15s, border-color 0.15s;
+  transition:
+    transform 0.08s ease,
+    background 0.15s,
+    border-color 0.15s;
 }
 
 .btn:not(:disabled):active {
@@ -818,7 +832,9 @@ body {
   border-radius: 12px;
   padding: 24px 18px;
   text-align: center;
-  transition: border-color 0.15s, background 0.15s;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
 }
 
 .drop-zone--drag {
@@ -916,7 +932,10 @@ body {
   font-weight: 600;
   line-height: 1.2;
   cursor: pointer;
-  transition: background 0.15s, border-color 0.15s, color 0.15s;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s;
 }
 
 .pose-hint__icon {
@@ -964,11 +983,14 @@ body {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s ease;
+  transition:
+    opacity 0.16s ease,
+    transform 0.16s ease,
+    visibility 0.16s ease;
 }
 
 .pose-hint__popover::after {
-  content: '';
+  content: "";
   position: absolute;
   bottom: 100%;
   left: 50%;
@@ -1157,7 +1179,10 @@ body {
   border: 1.5px solid var(--border);
   color: var(--text);
   cursor: pointer;
-  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+  transition:
+    border-color 0.15s,
+    background 0.15s,
+    box-shadow 0.15s;
   text-align: left;
 }
 
@@ -1193,7 +1218,9 @@ body {
 
 .shot-card--active {
   background: var(--surface-2);
-  box-shadow: 0 0 0 2px rgba(244, 242, 238, 0.24), 0 4px 12px rgba(0, 0, 0, 0.35);
+  box-shadow:
+    0 0 0 2px rgba(244, 242, 238, 0.24),
+    0 4px 12px rgba(0, 0, 0, 0.35);
 }
 
 .shot-card__badge--bad {
@@ -1300,11 +1327,14 @@ body {
   visibility: hidden;
   pointer-events: none;
   transform: translateY(4px);
-  transition: opacity 0.14s ease, transform 0.14s ease, visibility 0.14s ease;
+  transition:
+    opacity 0.14s ease,
+    transform 0.14s ease,
+    visibility 0.14s ease;
 }
 
 .shot-card__grade-tip::after {
-  content: '';
+  content: "";
   position: absolute;
   top: 100%;
   left: 14px;
@@ -1465,7 +1495,9 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: background 0.15s, color 0.15s;
+  transition:
+    background 0.15s,
+    color 0.15s;
 }
 
 .shot-tray__hand-tip-close:hover {
@@ -1690,12 +1722,15 @@ body {
   font-weight: 700;
   line-height: 1;
   cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease,
+    background-color 0.15s ease;
 }
 
 @media (pointer: coarse) {
   .baseline-tip__btn::before {
-    content: '';
+    content: "";
     position: absolute;
     inset: -8px;
   }
@@ -1739,11 +1774,14 @@ body {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s ease;
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease,
+    visibility 0.15s ease;
 }
 
 .baseline-tip__popover::after {
-  content: '';
+  content: "";
   position: absolute;
   top: 100%;
   left: 50%;
@@ -1924,11 +1962,14 @@ body {
   visibility: hidden;
   pointer-events: none;
   transform: translateY(-4px);
-  transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s ease;
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease,
+    visibility 0.15s ease;
 }
 
 .quality-badge__tip::after {
-  content: '';
+  content: "";
   position: absolute;
   bottom: 100%;
   right: 18px;
@@ -2248,7 +2289,9 @@ body {
 .spec-sheet-toggle__chevron {
   flex-shrink: 0;
   color: var(--text-muted);
-  transition: transform 0.16s ease, color 0.15s ease;
+  transition:
+    transform 0.16s ease,
+    color 0.15s ease;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2388,7 +2431,7 @@ body {
 }
 
 .faq-accordion summary::after {
-  content: '+';
+  content: "+";
   flex-shrink: 0;
   font-family: var(--mono);
   font-size: 1.05rem;
@@ -2398,7 +2441,7 @@ body {
 }
 
 .faq-accordion[open] summary::after {
-  content: '−';
+  content: "−";
   color: var(--accent);
 }
 
@@ -2613,7 +2656,9 @@ body {
   font-weight: 600;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.2s, transform 0.2s;
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
   z-index: 80;
 }
 
@@ -2662,7 +2707,6 @@ body {
     align-items: stretch;
   }
 }
-
 
 /* Custom Block Order Card & Status Page */
 .order-card {
@@ -2816,7 +2860,9 @@ body {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  transition: background 0.2s, border-color 0.2s;
+  transition:
+    background 0.2s,
+    border-color 0.2s;
 }
 
 .order-guarantee--pending {
@@ -3065,7 +3111,9 @@ body {
   text-decoration: underline;
   text-decoration-color: rgba(148, 163, 184, 0.4);
   text-underline-offset: 3px;
-  transition: color 0.15s ease, text-decoration-color 0.15s ease;
+  transition:
+    color 0.15s ease,
+    text-decoration-color 0.15s ease;
 }
 
 .order-save-spec-link:hover,

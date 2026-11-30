@@ -28,17 +28,7 @@ export function detectFingers(srcRgba, srcW, srcH, calibration, options = {}) {
   const outW = Math.round(METRIC_ROI.WIDTH_MM * pxPerMm);
   const outH = Math.round(METRIC_ROI.HEIGHT_MM * pxPerMm);
 
-  const warped = warpRegionToMetric(
-    srcRgba,
-    srcW,
-    srcH,
-    calibration.Hinv,
-    originX,
-    originY,
-    outW,
-    outH,
-    pxPerMm,
-  );
+  const warped = warpRegionToMetric(srcRgba, srcW, srcH, calibration.Hinv, originX, originY, outW, outH, pxPerMm);
 
   // Convert rectified ROI to CIE Lab and track valid in-bounds mask (alpha > 0)
   const valid = new Uint8Array(outW * outH);
@@ -55,17 +45,7 @@ export function detectFingers(srcRgba, srcW, srcH, calibration, options = {}) {
   const { L, a, b } = rgbToLabArrays(warped, outW * outH);
 
   // Build per-image table background model (2 Lab clusters to capture wood grain streaks)
-  const bgClusters = estimateBackgroundClusters(
-    L,
-    a,
-    b,
-    valid,
-    outW,
-    outH,
-    calibration.refLineYmm,
-    originY,
-    pxPerMm,
-  );
+  const bgClusters = estimateBackgroundClusters(L, a, b, valid, outW, outH, calibration.refLineYmm, originY, pxPerMm);
 
   // Build foreground hand color prototype from lower-central valid region
   const fgProto = estimateHandPrototype(L, a, b, valid, outW, outH, maxValidV, bgClusters, originX, pxPerMm);
@@ -178,10 +158,7 @@ export function detectFingers(srcRgba, srcW, srcH, calibration, options = {}) {
   const detectedHand = rawFingers[3].mmPeak.y >= rawFingers[0].mmPeak.y ? 'right' : 'left';
   const hand = handPreference === 'auto' ? detectedHand : handPreference;
 
-  const orderIds =
-    hand === 'right'
-      ? ['index', 'middle', 'ring', 'pinky']
-      : ['pinky', 'ring', 'middle', 'index'];
+  const orderIds = hand === 'right' ? ['index', 'middle', 'ring', 'pinky'] : ['pinky', 'ring', 'middle', 'index'];
 
   const fingers = {};
   rawFingers.forEach((rf, idx) => {
@@ -213,12 +190,7 @@ export function detectFingers(srcRgba, srcW, srcH, calibration, options = {}) {
   // Estimate angle of the 3 dark inter-finger creases relative to vertical (detects hand rotation vs card)
   const handCreaseAngleDeg = estimateFingerCreaseAngle(L, outW, outH, yTopPx, valleys, pxPerMm);
 
-  const metrics = computeFingerMetrics(
-    fingers,
-    calibration,
-    fingerHeightMm,
-    baselineAngleDeg,
-  );
+  const metrics = computeFingerMetrics(fingers, calibration, fingerHeightMm, baselineAngleDeg);
 
   return {
     detected: true,
@@ -286,23 +258,13 @@ function estimateFingerCreaseAngle(L, w, h, yTop, valleys, pxPerMm) {
  * individual finger widths, center-to-center spacing, total 4-finger span)
  * from the 4 finger markers, applying uniform pinhole parallax compensation.
  */
-export function computeFingerMetrics(
-  fingers,
-  calibration,
-  fingerHeightMm = 16,
-  baselineAngleDeg = 0,
-) {
+export function computeFingerMetrics(fingers, calibration, fingerHeightMm = 16, baselineAngleDeg = 0) {
   const ids = ['index', 'middle', 'ring', 'pinky'];
   const projected = {};
 
   // Rotation into hand-aligned frame around the middle finger peak
   const midRaw = projectPoint(calibration.H, fingers.middle.imgPeak.x, fingers.middle.imgPeak.y);
-  const midCorr = applyParallaxCorrection(
-    midRaw,
-    calibration.principalMm,
-    calibration.cameraHeightMm,
-    fingerHeightMm,
-  );
+  const midCorr = applyParallaxCorrection(midRaw, calibration.principalMm, calibration.cameraHeightMm, fingerHeightMm);
   const rad = (-baselineAngleDeg * Math.PI) / 180;
   const cosR = Math.cos(rad);
   const sinR = Math.sin(rad);
@@ -465,8 +427,8 @@ function rgbToLabArrays(rgba, n) {
 
     // XYZ (D65 normalized)
     const x = (0.4124564 * r + 0.3575761 * g + 0.1804375 * bl) / 0.95047;
-    const y = 0.2126729 * r + 0.7151522 * g + 0.0721750 * bl;
-    const z = (0.0193339 * r + 0.1191920 * g + 0.9503041 * bl) / 1.08883;
+    const y = 0.2126729 * r + 0.7151522 * g + 0.072175 * bl;
+    const z = (0.0193339 * r + 0.119192 * g + 0.9503041 * bl) / 1.08883;
 
     const fx = x > 0.008856 ? Math.cbrt(x) : 7.787 * x + 16 / 116;
     const fy = y > 0.008856 ? Math.cbrt(y) : 7.787 * y + 16 / 116;
@@ -592,10 +554,16 @@ function estimateBackgroundClusters(L, a, b, valid, w, h, refLineYmm, originY, p
       const d0 = labDistSq(s[0], s[1], s[2], c0[0], c0[1], c0[2]);
       const d1 = labDistSq(s[0], s[1], s[2], c1[0], c1[1], c1[2]);
       if (d0 <= d1) {
-        s0[0] += s[0]; s0[1] += s[1]; s0[2] += s[2]; s0[3]++;
+        s0[0] += s[0];
+        s0[1] += s[1];
+        s0[2] += s[2];
+        s0[3]++;
         if (trackQuad) q0[s[3] * 2 + s[4]]++;
       } else {
-        s1[0] += s[0]; s1[1] += s[1]; s1[2] += s[2]; s1[3]++;
+        s1[0] += s[0];
+        s1[1] += s[1];
+        s1[2] += s[2];
+        s1[3]++;
         if (trackQuad) q1[s[3] * 2 + s[4]]++;
       }
     }
@@ -663,7 +631,9 @@ function estimateHandPrototype(L, a, b, valid, w, h, maxValidV, bgClusters, orig
   const bandWidthMm = Math.max(1, (uEnd - uStart) / pxPerMm);
   const topFrac = Math.min(0.35, Math.max(0.08, 45 / bandWidthMm));
   const topN = Math.max(10, Math.floor(candidates.length * topFrac));
-  let sL = 0, sA = 0, sB = 0;
+  let sL = 0,
+    sA = 0,
+    sB = 0;
   for (let i = 0; i < topN; i++) {
     sL += candidates[i].L;
     sA += candidates[i].a;
@@ -699,9 +669,7 @@ function segmentHandMask(L, a, b, valid, w, h, bgClusters, fgProto, refLineYmm, 
           labDistSq(L[idx], a[idx], b[idx], bgClusters[1][0], bgClusters[1][1], bgClusters[1][2]),
         ),
       );
-      const dFg = Math.sqrt(
-        labDistSq(L[idx], a[idx], b[idx], fgProto[0], fgProto[1], fgProto[2]),
-      );
+      const dFg = Math.sqrt(labDistSq(L[idx], a[idx], b[idx], fgProto[0], fgProto[1], fgProto[2]));
       const s = dBg - 0.72 * dFg;
       score[idx] = s;
       if (s < minS) minS = s;
@@ -908,7 +876,10 @@ function extractUpperSilhouette(mask, L, a, b, w, h, bgClusters, fgProto, refLin
   const avgLab = (u, vStart, vEnd) => {
     const a0 = Math.max(minV, Math.min(h - 1, vStart));
     const a1 = Math.max(a0, Math.min(h - 1, vEnd));
-    let sL = 0, sA = 0, sB = 0, cnt = 0;
+    let sL = 0,
+      sA = 0,
+      sB = 0,
+      cnt = 0;
     for (let v = a0; v <= a1; v++) {
       const idx = v * w + u;
       sL += L[idx];
@@ -930,21 +901,13 @@ function extractUpperSilhouette(mask, L, a, b, w, h, bgClusters, fgProto, refLin
 
     if (found > 0) {
       // Sample local finger skin color 2.2..4.8 mm safely inside THIS finger
-      const skinLoc = avgLab(
-        u,
-        Math.round(found + 2.2 * pxPerMm),
-        Math.round(found + 4.8 * pxPerMm),
-      );
+      const skinLoc = avgLab(u, Math.round(found + 2.2 * pxPerMm), Math.round(found + 4.8 * pxPerMm));
 
       // Sample local background color 3.0..5.5 mm above the mask boundary when there's room
       // (falls back to nearest global table cluster when the middle finger touches the card)
       let bgLoc;
       if (found - minV >= Math.round(4.0 * pxPerMm)) {
-        bgLoc = avgLab(
-          u,
-          Math.round(found - 5.5 * pxPerMm),
-          Math.round(found - 3.0 * pxPerMm),
-        );
+        bgLoc = avgLab(u, Math.round(found - 5.5 * pxPerMm), Math.round(found - 3.0 * pxPerMm));
       } else {
         const idxTop = Math.max(minV, found - 1) * w + u;
         const d0 = labDistSq(L[idxTop], a[idxTop], b[idxTop], bgClusters[0][0], bgClusters[0][1], bgClusters[0][2]);
@@ -999,7 +962,7 @@ function extractUpperSilhouette(mask, L, a, b, w, h, bgClusters, fgProto, refLin
   const smoothed = new Float32Array(w);
   const rad = Math.max(2, Math.round(1.2 * pxPerMm));
   const stepCutoff = 3.5 * pxPerMm;
-  const sigmaSq = (0.85 * pxPerMm) * (0.85 * pxPerMm);
+  const sigmaSq = 0.85 * pxPerMm * (0.85 * pxPerMm);
   for (let u = 0; u < w; u++) {
     if (yTop[u] <= 0) continue;
     let sw = 0;

@@ -92,7 +92,8 @@ export function combineShotMetrics(shots, preferredHand = null) {
     if (s.hand === 'left') leftCnt++;
     else rightCnt++;
   }
-  let consensusHand = rightCnt === leftCnt ? preferredHand || validShots[0].hand || 'right' : rightCnt > leftCnt ? 'right' : 'left';
+  let consensusHand =
+    rightCnt === leftCnt ? preferredHand || validShots[0].hand || 'right' : rightCnt > leftCnt ? 'right' : 'left';
 
   // If preferredHand explicitly matches at least one shot and counts are tied or only 1 shot
   if (validShots.length === 1) {
@@ -187,9 +188,7 @@ export function combineShotMetrics(shots, preferredHand = null) {
   if (!matched.length) {
     // Every shot in the session is unreliable -> return first shot's metrics with unreliable flag set
     const s0 = validShots[0];
-    const allReasons = Array.from(
-      new Set(validShots.flatMap((s) => s.qualityReport?.unreliableReasons || [])),
-    );
+    const allReasons = Array.from(new Set(validShots.flatMap((s) => s.qualityReport?.unreliableReasons || [])));
     return {
       ...s0.metrics,
       multiShot: {

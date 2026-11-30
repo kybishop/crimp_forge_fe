@@ -13,10 +13,7 @@ export function renderEdgePreviewSvg(container, metrics, hand = 'right') {
   const widths = metrics.widthsMm;
 
   const totalW = order.reduce((s, id) => s + Math.max(10, widths[id]), 0);
-  const maxStepDown = Math.max(
-    12,
-    ...order.map((id) => Math.max(0, -offsets[id])),
-  );
+  const maxStepDown = Math.max(12, ...order.map((id) => Math.max(0, -offsets[id])));
   const maxStepUp = Math.max(0, ...order.map((id) => Math.max(0, offsets[id])));
 
   // SVG coordinate system in mm with clean padding

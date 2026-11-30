@@ -47,7 +47,7 @@ export function detectCardQuad(srcRgba, srcW, srcH) {
     const cw = srcW * 0.48;
     const ch = cw / CARD.ASPECT_RATIO;
     const cx = srcW * 0.5;
-    const cy = srcH * 0.30;
+    const cy = srcH * 0.3;
     const fallback = [
       { x: cx - cw / 2, y: cy - ch / 2 },
       { x: cx + cw / 2, y: cy - ch / 2 },
@@ -127,7 +127,10 @@ function downscaleRgba(src, sw, sh, dw, dh) {
       const fx1 = Math.min(sw, (x + 1) * rx);
       const sx0 = Math.floor(fx0);
       const sx1 = Math.min(sw - 1, Math.ceil(fx1) - 1);
-      let r = 0, g = 0, b = 0, wSum = 0;
+      let r = 0,
+        g = 0,
+        b = 0,
+        wSum = 0;
       for (let sy = sy0; sy <= sy1; sy++) {
         const wy = Math.min(sy + 1, fy1) - Math.max(sy, fy0);
         const row = sy * sw;
@@ -203,18 +206,15 @@ function computeColorSobel(rgba, w, h) {
     for (let x = 1; x < w - 1; x++) {
       const rgx =
         -r[ym + x - 1] + r[ym + x + 1] - 2 * r[yc + x - 1] + 2 * r[yc + x + 1] - r[yp + x - 1] + r[yp + x + 1];
-      const rgy =
-        -r[ym + x - 1] - 2 * r[ym + x] - r[ym + x + 1] + r[yp + x - 1] + 2 * r[yp + x] + r[yp + x + 1];
+      const rgy = -r[ym + x - 1] - 2 * r[ym + x] - r[ym + x + 1] + r[yp + x - 1] + 2 * r[yp + x] + r[yp + x + 1];
 
       const ggx =
         -g[ym + x - 1] + g[ym + x + 1] - 2 * g[yc + x - 1] + 2 * g[yc + x + 1] - g[yp + x - 1] + g[yp + x + 1];
-      const ggy =
-        -g[ym + x - 1] - 2 * g[ym + x] - g[ym + x + 1] + g[yp + x - 1] + 2 * g[yp + x] + g[yp + x + 1];
+      const ggy = -g[ym + x - 1] - 2 * g[ym + x] - g[ym + x + 1] + g[yp + x - 1] + 2 * g[yp + x] + g[yp + x + 1];
 
       const bgx =
         -b[ym + x - 1] + b[ym + x + 1] - 2 * b[yc + x - 1] + 2 * b[yc + x + 1] - b[yp + x - 1] + b[yp + x + 1];
-      const bgy =
-        -b[ym + x - 1] - 2 * b[ym + x] - b[ym + x + 1] + b[yp + x - 1] + 2 * b[yp + x] + b[yp + x + 1];
+      const bgy = -b[ym + x - 1] - 2 * b[ym + x] - b[ym + x + 1] + b[yp + x - 1] + 2 * b[yp + x] + b[yp + x + 1];
 
       const rm = rgx * rgx + rgy * rgy;
       const gm = ggx * ggx + ggy * ggy;
@@ -413,7 +413,7 @@ function findQuadsFromLineSegments(gx, gy, mag, w, h) {
 
   // Group into parallel pairs and orthogonal pairs
   const quads = [];
-  const minSide = Math.min(w, h) * 0.10;
+  const minSide = Math.min(w, h) * 0.1;
   const maxSide = Math.max(w, h) * 0.85;
 
   // Find candidate parallel pairs (ranked by sharpness so crisp card edges beat faint wood grain!)
@@ -464,7 +464,7 @@ function findQuadsFromLineSegments(gx, gy, mag, w, h) {
 
       // Aspect ratio quick filter
       const ratio = Math.max(p1.sep, p2.sep) / Math.max(1, Math.min(p1.sep, p2.sep));
-      if (ratio < 1.20 || ratio > 2.05) continue;
+      if (ratio < 1.2 || ratio > 2.05) continue;
 
       const c0 = intersectLines(p1.a, p2.a);
       const c1 = intersectLines(p1.a, p2.b);
@@ -526,7 +526,9 @@ function findQuadsFromLineSegments(gx, gy, mag, w, h) {
 }
 
 function fitSegmentFromPoints(pts) {
-  let sw = 0, mx = 0, my = 0;
+  let sw = 0,
+    mx = 0,
+    my = 0;
   for (const p of pts) {
     sw += p.w;
     mx += p.x * p.w;
@@ -535,7 +537,9 @@ function fitSegmentFromPoints(pts) {
   mx /= sw;
   my /= sw;
 
-  let cxx = 0, cxy = 0, cyy = 0;
+  let cxx = 0,
+    cxy = 0,
+    cyy = 0;
   for (const p of pts) {
     const dx = p.x - mx;
     const dy = p.y - my;
@@ -552,7 +556,8 @@ function fitSegmentFromPoints(pts) {
   const ny = ux;
 
   // Reject blobs that are too thick perpendicular to line
-  let tMin = Infinity, tMax = -Infinity;
+  let tMin = Infinity,
+    tMax = -Infinity;
   let perpSum = 0;
   for (const p of pts) {
     const dx = p.x - mx;
@@ -664,10 +669,14 @@ function meanAngleMod180(a, b) {
 
 function longitudinalOverlap(a, b) {
   const proj = (x, y) => (x - a.mx) * a.ux + (y - a.my) * a.uy;
-  const a1 = proj(a.x1, a.y1), a2 = proj(a.x2, a.y2);
-  const b1 = proj(b.x1, b.y1), b2 = proj(b.x2, b.y2);
-  const minA = Math.min(a1, a2), maxA = Math.max(a1, a2);
-  const minB = Math.min(b1, b2), maxB = Math.max(b1, b2);
+  const a1 = proj(a.x1, a.y1),
+    a2 = proj(a.x2, a.y2);
+  const b1 = proj(b.x1, b.y1),
+    b2 = proj(b.x2, b.y2);
+  const minA = Math.min(a1, a2),
+    maxA = Math.max(a1, a2);
+  const minB = Math.min(b1, b2),
+    maxB = Math.max(b1, b2);
   return Math.min(maxA, maxB) - Math.max(minA, minB);
 }
 
@@ -681,10 +690,16 @@ function findQuadsFromBlobs(rgba, w, h) {
   const bgCandidates = [];
 
   // Reference 1: Upper & side image borders (classic single-table photo)
-  let br = 0, bg = 0, bb = 0, bc = 0;
+  let br = 0,
+    bg = 0,
+    bb = 0,
+    bc = 0;
   const sampleBorder = (x, y) => {
     const i = (y * w + x) * 4;
-    br += rgba[i]; bg += rgba[i + 1]; bb += rgba[i + 2]; bc++;
+    br += rgba[i];
+    bg += rgba[i + 1];
+    bb += rgba[i + 2];
+    bc++;
   };
   for (let x = 0; x < w; x += 4) {
     sampleBorder(x, 4);
@@ -697,11 +712,17 @@ function findQuadsFromBlobs(rgba, w, h) {
   bgCandidates.push([br / bc, bg / bc, bb / bc]);
 
   // Reference 2: Mid-height left & right margins (captures cutting board / paper surface cleanly!)
-  let mr = 0, mg = 0, mb = 0, mc = 0;
+  let mr = 0,
+    mg = 0,
+    mb = 0,
+    mc = 0;
   for (let y = Math.floor(h * 0.22); y < Math.floor(h * 0.62); y += 3) {
     for (const x of [Math.floor(w * 0.08), Math.floor(w * 0.14), Math.floor(w * 0.86), Math.floor(w * 0.92)]) {
       const i = (y * w + x) * 4;
-      mr += rgba[i]; mg += rgba[i + 1]; mb += rgba[i + 2]; mc++;
+      mr += rgba[i];
+      mg += rgba[i + 1];
+      mb += rgba[i + 2];
+      mc++;
     }
   }
   if (mc > 0) bgCandidates.push([mr / mc, mg / mc, mb / mc]);
@@ -778,7 +799,7 @@ function findQuadsFromBlobs(rgba, w, h) {
           if (touchesBottom || queue.length < minArea || queue.length > maxArea) continue;
 
           const obb = fitOrientedBox(queue, w);
-          if (obb && obb.fillRatio > 0.72 && obb.aspect >= 1.20 && obb.aspect <= 1.98) {
+          if (obb && obb.fillRatio > 0.72 && obb.aspect >= 1.2 && obb.aspect <= 1.98) {
             quads.push(obb.corners);
           }
         }
@@ -790,7 +811,8 @@ function findQuadsFromBlobs(rgba, w, h) {
 }
 
 function fitOrientedBox(pixelIndices, w) {
-  let mx = 0, my = 0;
+  let mx = 0,
+    my = 0;
   const step = Math.max(1, Math.floor(pixelIndices.length / 4000));
   let count = 0;
 
@@ -803,7 +825,9 @@ function fitOrientedBox(pixelIndices, w) {
   mx /= count;
   my /= count;
 
-  let cxx = 0, cxy = 0, cyy = 0;
+  let cxx = 0,
+    cxy = 0,
+    cyy = 0;
   for (let i = 0; i < pixelIndices.length; i += step) {
     const idx = pixelIndices[i];
     const dx = (idx % w) - mx;
@@ -819,8 +843,10 @@ function fitOrientedBox(pixelIndices, w) {
   const vx = -uy;
   const vy = ux;
 
-  let uMin = Infinity, uMax = -Infinity;
-  let vMin = Infinity, vMax = -Infinity;
+  let uMin = Infinity,
+    uMax = -Infinity;
+  let vMin = Infinity,
+    vMax = -Infinity;
   for (let i = 0; i < pixelIndices.length; i += step) {
     const idx = pixelIndices[i];
     const dx = (idx % w) - mx;
@@ -888,8 +914,10 @@ function scoreQuadCandidate(quad, rgba, gx, gy, mag, w, h) {
     const prev = quad[(i + 3) % 4];
     const curr = quad[i];
     const next = quad[(i + 1) % 4];
-    const v1x = prev.x - curr.x, v1y = prev.y - curr.y;
-    const v2x = next.x - curr.x, v2y = next.y - curr.y;
+    const v1x = prev.x - curr.x,
+      v1y = prev.y - curr.y;
+    const v2x = next.x - curr.x,
+      v2y = next.y - curr.y;
     const d1 = Math.hypot(v1x, v1y);
     const d2 = Math.hypot(v2x, v2y);
     if (d1 < 18 || d2 < 18) return -1;
@@ -905,13 +933,15 @@ function scoreQuadCandidate(quad, rgba, gx, gy, mag, w, h) {
   const wAvg = 0.5 * (dist(quad[0], quad[1]) + dist(quad[3], quad[2]));
   const hAvg = 0.5 * (dist(quad[0], quad[3]) + dist(quad[1], quad[2]));
   const aspect = wAvg / Math.max(1e-3, hAvg);
-  if (aspect < 1.25 || aspect > 2.00) return -1;
+  if (aspect < 1.25 || aspect > 2.0) return -1;
   const aspectErr = Math.abs(aspect - CARD.ASPECT_RATIO) / CARD.ASPECT_RATIO;
   const aspectScore = Math.max(0, 1 - aspectErr * 3.0);
 
   // Opposing edge symmetry (parallelism / mild perspective)
-  const wSym = Math.min(dist(quad[0], quad[1]), dist(quad[3], quad[2])) / Math.max(dist(quad[0], quad[1]), dist(quad[3], quad[2]));
-  const hSym = Math.min(dist(quad[0], quad[3]), dist(quad[1], quad[2])) / Math.max(dist(quad[0], quad[3]), dist(quad[1], quad[2]));
+  const wSym =
+    Math.min(dist(quad[0], quad[1]), dist(quad[3], quad[2])) / Math.max(dist(quad[0], quad[1]), dist(quad[3], quad[2]));
+  const hSym =
+    Math.min(dist(quad[0], quad[3]), dist(quad[1], quad[2])) / Math.max(dist(quad[0], quad[3]), dist(quad[1], quad[2]));
   if (wSym < 0.72 || hSym < 0.72) return -1;
 
   // Edge alignment & half-edge continuity along the middle 76% of all 4 edges (avoids rounded corners).
@@ -965,11 +995,7 @@ function scoreQuadCandidate(quad, rgba, gx, gy, mag, w, h) {
       if (ox >= 0 && ox < w && oy >= 0 && oy < h && ix >= 0 && ix < w && iy >= 0 && iy < h) {
         const oi = (oy * w + ox) * 4;
         const ii = (iy * w + ix) * 4;
-        const cd = Math.hypot(
-          rgba[oi] - rgba[ii],
-          rgba[oi + 1] - rgba[ii + 1],
-          rgba[oi + 2] - rgba[ii + 2],
-        );
+        const cd = Math.hypot(rgba[oi] - rgba[ii], rgba[oi + 1] - rgba[ii + 1], rgba[oi + 2] - rgba[ii + 2]);
         contrastSum += Math.min(1, cd / 70);
       }
     }
@@ -999,7 +1025,7 @@ function scoreQuadCandidate(quad, rgba, gx, gy, mag, w, h) {
   const avgContrast = totalContrast * 0.25;
 
   // Reject quads where >= 2 edges have a completely blank half (classic cutting-board/table-seam extension!)
-  if (secondHalfMin < 0.30) return -1;
+  if (secondHalfMin < 0.3) return -1;
 
   // Allow 1 glare-softened edge on shiny/metallic cards as long as the other 3 edges are strong
   // AND the quad closely matches the ISO ID-1 1.586:1 aspect ratio!
@@ -1007,7 +1033,7 @@ function scoreQuadCandidate(quad, rgba, gx, gy, mag, w, h) {
   if (strong3Edges) {
     if (minEdgeSupport < 0.15 || minEdgeContrast < 0.08) return -1;
   } else {
-    if (minEdgeSupport < 0.30 || minEdgeContrast < 0.18) return -1;
+    if (minEdgeSupport < 0.3 || minEdgeContrast < 0.18) return -1;
   }
 
   // Reject vertical/portrait rectangles (e.g. window panes, doors, or hand outlines rotated ~90 deg).
@@ -1024,7 +1050,7 @@ function scoreQuadCandidate(quad, rgba, gx, gy, mag, w, h) {
   return (
     avgEdge * 0.32 +
     secondHalfMin * 0.14 +
-    secondEdgeSupport * 0.10 +
+    secondEdgeSupport * 0.1 +
     minEdgeSupport * 0.06 +
     aspectScore * 0.16 +
     rectScore * 0.08 +
@@ -1096,7 +1122,7 @@ function refineQuadSubpixel(quad, rgba, w, h) {
         const gC = prof[bestK + searchRad];
         const gR = prof[bestK + 1 + searchRad];
         const denom = gL - 2 * gC + gR;
-        const delta = Math.abs(denom) > 1e-4 ? 0.5 * (gL - gR) / denom : 0;
+        const delta = Math.abs(denom) > 1e-4 ? (0.5 * (gL - gR)) / denom : 0;
         const shift = bestK + Math.max(-0.5, Math.min(0.5, delta));
         edgePts.push({
           x: bx + nx * shift,
@@ -1187,7 +1213,9 @@ function fitLineIRLS(pts, initNx, initNy) {
   let line = { nx: initNx, ny: initNy, c: -(initNx * pts[0].x + initNy * pts[0].y) };
 
   for (let iter = 0; iter < 5; iter++) {
-    let sw = 0, mx = 0, my = 0;
+    let sw = 0,
+      mx = 0,
+      my = 0;
     for (let i = 0; i < pts.length; i++) {
       sw += weights[i];
       mx += pts[i].x * weights[i];
@@ -1197,7 +1225,9 @@ function fitLineIRLS(pts, initNx, initNy) {
     mx /= sw;
     my /= sw;
 
-    let cxx = 0, cxy = 0, cyy = 0;
+    let cxx = 0,
+      cxy = 0,
+      cyy = 0;
     for (let i = 0; i < pts.length; i++) {
       const dx = pts[i].x - mx;
       const dy = pts[i].y - my;

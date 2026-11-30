@@ -148,7 +148,10 @@ assert(resolveApiBaseUrl(null, 'localhost') === 'http://localhost:4000', 'defaul
 assert(resolveApiBaseUrl(null, '127.0.0.1') === 'http://localhost:4000', 'defaults to localhost:4000 on 127.0.0.1');
 assert(resolveApiBaseUrl(null, '[::1]') === 'http://localhost:4000', 'defaults to localhost:4000 on [::1]');
 assert(resolveApiBaseUrl(null, '::1') === 'http://localhost:4000', 'defaults to localhost:4000 on ::1');
-assert(resolveApiBaseUrl(null, 'crimpforge.com') === 'https://api.crimpforge.com', 'defaults to prod API on crimpforge.com');
+assert(
+  resolveApiBaseUrl(null, 'crimpforge.com') === 'https://api.crimpforge.com',
+  'defaults to prod API on crimpforge.com',
+);
 assert(resolveApiBaseUrl('   ', 'crimpforge.com') === 'https://api.crimpforge.com', 'ignores whitespace ENV override');
 assert(
   resolveApiBaseUrl('https://staging.crimpforge.com/', 'localhost') === 'https://staging.crimpforge.com',
@@ -198,10 +201,7 @@ assert(isLocalDevHost('localhost', false) === false, 'devShotStore disabled when
     getNextBatchCutoffMs(tueEdt) === Date.UTC(2026, 6, 8, 13, 0, 0),
     'handles EDT daylight-saving offset accurately',
   );
-  assert(
-    formatBatchCountdown(tueEdt) === 'Next batch ships in 23h 0m 0s',
-    'formats sub-day countdown cleanly',
-  );
+  assert(formatBatchCountdown(tueEdt) === 'Next batch ships in 23h 0m 0s', 'formats sub-day countdown cleanly');
 }
 
 // End-to-end mocked single-step checkout (zero DB before payment + Turnstile) & status flow
@@ -267,7 +267,10 @@ const mockFetch = async (url, init) => {
       return {
         ok: true,
         status: 201,
-        json: async () => ({ checkout_url: 'https://checkout.stripe.com/pay/cs_2', status_token: 'tok_2_12345678901234' }),
+        json: async () => ({
+          checkout_url: 'https://checkout.stripe.com/pay/cs_2',
+          status_token: 'tok_2_12345678901234',
+        }),
       };
     },
   });
@@ -298,7 +301,13 @@ const mockFetch = async (url, init) => {
   for (const [label, resp, expectedSub] of [
     [
       'non-JSON 502',
-      { ok: false, status: 502, json: async () => { throw new SyntaxError('bad json'); } },
+      {
+        ok: false,
+        status: 502,
+        json: async () => {
+          throw new SyntaxError('bad json');
+        },
+      },
       'Could not start Stripe Checkout',
     ],
     [
@@ -308,7 +317,11 @@ const mockFetch = async (url, init) => {
     ],
     [
       '403 bot_verification_failed',
-      { ok: false, status: 403, json: async () => ({ error: 'bot_verification_failed', message: 'Bot check failed.' }) },
+      {
+        ok: false,
+        status: 403,
+        json: async () => ({ error: 'bot_verification_failed', message: 'Bot check failed.' }),
+      },
       'Bot check failed.',
     ],
     [
@@ -364,7 +377,10 @@ const mockFetch = async (url, init) => {
       return {
         ok: true,
         status: 201,
-        json: async () => ({ checkout_url: 'https://checkout.stripe.com/pay/cs_kit', status_token: 'tok_kit_12345678901234' }),
+        json: async () => ({
+          checkout_url: 'https://checkout.stripe.com/pay/cs_kit',
+          status_token: 'tok_kit_12345678901234',
+        }),
       };
     },
   });
@@ -383,7 +399,10 @@ const mockFetch = async (url, init) => {
       return {
         ok: true,
         status: 201,
-        json: async () => ({ checkout_url: 'https://checkout.stripe.com/pay/cs_kit0', status_token: 'tok_kit0_1234567890123' }),
+        json: async () => ({
+          checkout_url: 'https://checkout.stripe.com/pay/cs_kit0',
+          status_token: 'tok_kit0_1234567890123',
+        }),
       };
     },
   });
@@ -400,7 +419,10 @@ const mockFetch = async (url, init) => {
       return {
         ok: true,
         status: 201,
-        json: async () => ({ checkout_url: 'https://checkout.stripe.com/pay/cs_str', status_token: 'tok_str_12345678901234' }),
+        json: async () => ({
+          checkout_url: 'https://checkout.stripe.com/pay/cs_str',
+          status_token: 'tok_str_12345678901234',
+        }),
       };
     },
   });
@@ -475,7 +497,10 @@ const mockFetch = async (url, init) => {
       };
     },
   });
-  assert(savedLead.ok === true && savedLead.specToken === 'cf_spec_saved_token_123456', 'saveSpecLead returns specToken');
+  assert(
+    savedLead.ok === true && savedLead.specToken === 'cf_spec_saved_token_123456',
+    'saveSpecLead returns specToken',
+  );
   assert(capturedLeadReq.url === 'https://api.crimpforge.com/api/v1/leads', 'saveSpecLead posts to /api/v1/leads');
   assert(capturedLeadReq.body.email === 'climber@example.com', 'saveSpecLead trims email');
   assert(capturedLeadReq.body.turnstile_token === 'cf-lead-turnstile-tok', 'saveSpecLead sends turnstile_token');
@@ -512,8 +537,14 @@ const mockFetch = async (url, init) => {
       };
     },
   });
-  assert(capturedSavedSpecReq.url === 'https://api.crimpforge.com/api/v1/saved-specs', 'fetchSavedSpec targets /api/v1/saved-specs');
-  assert(capturedSavedSpecReq.init.headers['X-Spec-Token'] === 'cf_spec_saved_token_123456', 'fetchSavedSpec sends X-Spec-Token header');
+  assert(
+    capturedSavedSpecReq.url === 'https://api.crimpforge.com/api/v1/saved-specs',
+    'fetchSavedSpec targets /api/v1/saved-specs',
+  );
+  assert(
+    capturedSavedSpecReq.init.headers['X-Spec-Token'] === 'cf_spec_saved_token_123456',
+    'fetchSavedSpec sends X-Spec-Token header',
+  );
   assert(capturedSavedSpecReq.init.cache === 'no-store', 'fetchSavedSpec uses cache: no-store');
   assert(fetchedSaved.hand_spec.hand === 'both', 'fetchSavedSpec returns hand_spec');
 
@@ -534,12 +565,27 @@ const mockFetch = async (url, init) => {
   assert(hydratedBilateral.multiShot.isBilateral === true, 'hydrates bilateral flag');
   assert(hydratedBilateral.multiShot.isSavedSpec === true, 'marks hydrated spec as saved session');
   assert(hydratedBilateral.multiShot.highQualityCount === 3, 'preserves saved highQualityCount');
-  assert(hydratedBilateral.multiShot.grade === 'great' && hydratedBilateral.multiShot.gradeLabel === 'Great', 'preserves grade & label');
-  assert(Math.abs(hydratedBilateral.offsetsFromMiddleMm.pinky - -20.25) < 0.01, 'averages bilateral offsets for preview');
+  assert(
+    hydratedBilateral.multiShot.grade === 'great' && hydratedBilateral.multiShot.gradeLabel === 'Great',
+    'preserves grade & label',
+  );
+  assert(
+    Math.abs(hydratedBilateral.offsetsFromMiddleMm.pinky - -20.25) < 0.01,
+    'averages bilateral offsets for preview',
+  );
   const roundTrippedBilateral = JSON.parse(formatSpecJson(hydratedBilateral, hydratedBilateral.multiShot.hand));
-  assert(validateSpecForOrdering(roundTrippedBilateral).ok, 'hydrated bilateral spec round-trips through formatSpecJson + validateSpecForOrdering');
-  assert(roundTrippedBilateral.byHand.left.offsetsFromMiddleMm.pinky === -20.0, 'preserves exact left pinky offset on round-trip');
-  assert(roundTrippedBilateral.byHand.right.offsetsFromMiddleMm.pinky === -20.5, 'preserves exact right pinky offset on round-trip');
+  assert(
+    validateSpecForOrdering(roundTrippedBilateral).ok,
+    'hydrated bilateral spec round-trips through formatSpecJson + validateSpecForOrdering',
+  );
+  assert(
+    roundTrippedBilateral.byHand.left.offsetsFromMiddleMm.pinky === -20.0,
+    'preserves exact left pinky offset on round-trip',
+  );
+  assert(
+    roundTrippedBilateral.byHand.right.offsetsFromMiddleMm.pinky === -20.5,
+    'preserves exact right pinky offset on round-trip',
+  );
 
   const singleLeftSpec = {
     hand: 'left',
@@ -562,12 +608,18 @@ const mockFetch = async (url, init) => {
   const roundTrippedSingle = JSON.parse(formatSpecJson(hydratedSingle, hydratedSingle.multiShot.hand));
   assert(validateSpecForOrdering(roundTrippedSingle).ok, 'hydrated single-hand spec round-trips cleanly');
   assert(roundTrippedSingle.hand === 'left', 'round-tripped single-hand preserves left hand');
-  assert(hydratedSingle.multiShot.grade === 'poor' && hydratedSingle.multiShot.gradeLabel === 'Retake or Verify', 'forces grade=poor when unreliable');
+  assert(
+    hydratedSingle.multiShot.grade === 'poor' && hydratedSingle.multiShot.gradeLabel === 'Retake or Verify',
+    'forces grade=poor when unreliable',
+  );
 
   // Bilateral spec with empty qualitySummary uses byHand.*.shotCount and preserves bilateral >=2 shotCount
   const hydratedBilateralEmptyQs = buildCombinedMetricsFromSavedSpec(validSpec, {});
   assert(hydratedBilateralEmptyQs.multiShot.leftCount === 2, 'bilateral empty qs falls back to byHand.left.shotCount');
-  assert(hydratedBilateralEmptyQs.multiShot.rightCount === 2, 'bilateral empty qs falls back to byHand.right.shotCount');
+  assert(
+    hydratedBilateralEmptyQs.multiShot.rightCount === 2,
+    'bilateral empty qs falls back to byHand.right.shotCount',
+  );
   assert(hydratedBilateralEmptyQs.multiShot.shotCount === 4, 'bilateral empty qs sums left + right shotCount');
 
   // Non-finite / inconsistent counts cannot produce NaN or false bilateral hand flags
@@ -580,7 +632,10 @@ const mockFetch = async (url, init) => {
     grade: 'great',
   });
   assert(hydratedBadCounts.multiShot.shotCount === 1, 'guards NaN shot_count to 1');
-  assert(hydratedBadCounts.multiShot.leftCount === 1 && hydratedBadCounts.multiShot.rightCount === 0, 'enforces unilateral hand counts');
+  assert(
+    hydratedBadCounts.multiShot.leftCount === 1 && hydratedBadCounts.multiShot.rightCount === 0,
+    'enforces unilateral hand counts',
+  );
   assert(hydratedBadCounts.multiShot.highQualityCount === 0, 'guards NaN high_quality_count to 0');
   assert(Number.isFinite(hydratedBadCounts.multiShot.combinedErrorMm), 'guards NaN combined_error_mm');
 
@@ -591,10 +646,17 @@ const mockFetch = async (url, init) => {
     totalSpanMm: 76.4,
     parallaxCalibration: { estimatedCameraHeightMm: 420, fingerHeightMm: 16 },
   };
-  const hydratedSpacing = buildCombinedMetricsFromSavedSpec(specWithSpacing, { shot_count: 1, left_count: 1, right_count: 0 });
+  const hydratedSpacing = buildCombinedMetricsFromSavedSpec(specWithSpacing, {
+    shot_count: 1,
+    left_count: 1,
+    right_count: 0,
+  });
   assert(hydratedSpacing.centerSpacingMm.indexToMiddle === 20.5, 'preserves saved centerSpacingMm');
   assert(hydratedSpacing.totalSpanMm === 76.4, 'preserves saved totalSpanMm');
-  assert(hydratedSpacing.cameraHeightMm === 420 && hydratedSpacing.fingerHeightMm === 16, 'preserves parallaxCalibration');
+  assert(
+    hydratedSpacing.cameraHeightMm === 420 && hydratedSpacing.fingerHeightMm === 16,
+    'preserves parallaxCalibration',
+  );
 
   // saveSpecLead edge cases: blank turnstile omitted, >254 email, comma/NUL email, invalid spec, 403/429/502/missing token
   let capturedLeadBlankTok = null;
@@ -615,7 +677,10 @@ const mockFetch = async (url, init) => {
     ['>254 char email', { email: `${'a'.repeat(250)}@b.co`, specPayload: validSpec, qualitySummary: sampleQuality }],
     ['comma in email', { email: 'a,b@c.com', specPayload: validSpec, qualitySummary: sampleQuality }],
     ['NUL byte in email', { email: 'a\u0000@c.com', specPayload: validSpec, qualitySummary: sampleQuality }],
-    ['invalid specPayload', { email: 'ok@example.com', specPayload: { hand: 'left', units: 'in' }, qualitySummary: sampleQuality }],
+    [
+      'invalid specPayload',
+      { email: 'ok@example.com', specPayload: { hand: 'left', units: 'in' }, qualitySummary: sampleQuality },
+    ],
   ]) {
     let rejected = false;
     try {
@@ -627,10 +692,28 @@ const mockFetch = async (url, init) => {
   }
 
   for (const [label, resp, expectedSub] of [
-    ['non-JSON 502', { ok: false, status: 502, json: async () => { throw new SyntaxError('bad'); } }, 'Could not email'],
+    [
+      'non-JSON 502',
+      {
+        ok: false,
+        status: 502,
+        json: async () => {
+          throw new SyntaxError('bad');
+        },
+      },
+      'Could not email',
+    ],
     ['201 missing spec_token', { ok: true, status: 201, json: async () => ({ ok: true }) }, 'Could not email'],
-    ['403 bot check', { ok: false, status: 403, json: async () => ({ message: 'Bot check failed' }) }, 'Bot check failed'],
-    ['429 cooldown', { ok: false, status: 429, json: async () => ({ message: 'Please wait a minute' }) }, 'Please wait a minute'],
+    [
+      '403 bot check',
+      { ok: false, status: 403, json: async () => ({ message: 'Bot check failed' }) },
+      'Bot check failed',
+    ],
+    [
+      '429 cooldown',
+      { ok: false, status: 429, json: async () => ({ message: 'Please wait a minute' }) },
+      'Please wait a minute',
+    ],
   ]) {
     let msg = '';
     try {

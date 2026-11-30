@@ -97,19 +97,22 @@ export function multiply3x3(A, B) {
   const C = new Float64Array(9);
   for (let r = 0; r < 3; r++) {
     for (let c = 0; c < 3; c++) {
-      C[r * 3 + c] =
-        A[r * 3 + 0] * B[0 * 3 + c] +
-        A[r * 3 + 1] * B[1 * 3 + c] +
-        A[r * 3 + 2] * B[2 * 3 + c];
+      C[r * 3 + c] = A[r * 3 + 0] * B[0 * 3 + c] + A[r * 3 + 1] * B[1 * 3 + c] + A[r * 3 + 2] * B[2 * 3 + c];
     }
   }
   return C;
 }
 
 export function invert3x3(m) {
-  const a = m[0], b = m[1], c = m[2];
-  const d = m[3], e = m[4], f = m[5];
-  const g = m[6], h = m[7], i = m[8];
+  const a = m[0],
+    b = m[1],
+    c = m[2];
+  const d = m[3],
+    e = m[4],
+    f = m[5];
+  const g = m[6],
+    h = m[7],
+    i = m[8];
 
   const A = e * i - f * h;
   const B = -(d * i - f * g);
@@ -126,9 +129,15 @@ export function invert3x3(m) {
 
   const invDet = 1 / det;
   return new Float64Array([
-    A * invDet, D * invDet, G * invDet,
-    B * invDet, E * invDet, H * invDet,
-    C * invDet, F * invDet, I * invDet,
+    A * invDet,
+    D * invDet,
+    G * invDet,
+    B * invDet,
+    E * invDet,
+    H * invDet,
+    C * invDet,
+    F * invDet,
+    I * invDet,
   ]);
 }
 
@@ -312,23 +321,19 @@ export function applyParallaxCorrection(mmPt, principalMm, cameraHeightMm, finge
  *   mmX = originMmX + u / pxPerMm
  *   mmY = originMmY + v / pxPerMm
  */
-export function warpRegionToMetric(
-  srcRgba,
-  srcW,
-  srcH,
-  Hinv,
-  originMmX,
-  originMmY,
-  outW,
-  outH,
-  pxPerMm,
-) {
+export function warpRegionToMetric(srcRgba, srcW, srcH, Hinv, originMmX, originMmY, outW, outH, pxPerMm) {
   const out = new Uint8ClampedArray(outW * outH * 4);
   const invScale = 1 / pxPerMm;
 
-  const h0 = Hinv[0], h1 = Hinv[1], h2 = Hinv[2];
-  const h3 = Hinv[3], h4 = Hinv[4], h5 = Hinv[5];
-  const h6 = Hinv[6], h7 = Hinv[7], h8 = Hinv[8];
+  const h0 = Hinv[0],
+    h1 = Hinv[1],
+    h2 = Hinv[2];
+  const h3 = Hinv[3],
+    h4 = Hinv[4],
+    h5 = Hinv[5];
+  const h6 = Hinv[6],
+    h7 = Hinv[7],
+    h8 = Hinv[8];
 
   const maxX = srcW - 2;
   const maxY = srcH - 2;
@@ -369,18 +374,11 @@ export function warpRegionToMetric(
         const i01 = i00 + srcW * 4;
         const i11 = i01 + 4;
 
-        out[outIdx] =
-          srcRgba[i00] * w00 + srcRgba[i10] * w10 + srcRgba[i01] * w01 + srcRgba[i11] * w11;
+        out[outIdx] = srcRgba[i00] * w00 + srcRgba[i10] * w10 + srcRgba[i01] * w01 + srcRgba[i11] * w11;
         out[outIdx + 1] =
-          srcRgba[i00 + 1] * w00 +
-          srcRgba[i10 + 1] * w10 +
-          srcRgba[i01 + 1] * w01 +
-          srcRgba[i11 + 1] * w11;
+          srcRgba[i00 + 1] * w00 + srcRgba[i10 + 1] * w10 + srcRgba[i01 + 1] * w01 + srcRgba[i11 + 1] * w11;
         out[outIdx + 2] =
-          srcRgba[i00 + 2] * w00 +
-          srcRgba[i10 + 2] * w10 +
-          srcRgba[i01 + 2] * w01 +
-          srcRgba[i11 + 2] * w11;
+          srcRgba[i00 + 2] * w00 + srcRgba[i10 + 2] * w10 + srcRgba[i01 + 2] * w01 + srcRgba[i11 + 2] * w11;
         out[outIdx + 3] = 255;
       } else {
         out[outIdx] = 16;

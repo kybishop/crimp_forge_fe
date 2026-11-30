@@ -7,4 +7,16 @@ run = "node scripts/dev-server.mjs"
 
 [tasks.test]
 description = "Run CV and order client test suites"
-run = "node tests/verify_cv.mjs && node tests/verify_order_client.mjs"
+run = "node tests/verify_order_client.mjs && node tests/verify_cv.mjs"
+
+[tasks.format]
+description = "Format all frontend files with Prettier"
+run = "npm run format"
+
+[tasks."format:check"]
+description = "Verify formatting with Prettier"
+run = "npm run format:check"
+
+[tasks.ci]
+description = "Run formatting check and all test suites (matches GitHub Actions CI)"
+run = "npm run ci"
