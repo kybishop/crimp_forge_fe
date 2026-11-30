@@ -22,6 +22,8 @@ This document defines the conventions, commit hygiene, and verification workflow
 
 ## 3. Verification
 
+- **NEVER Hit Real External Services in Tests:** Automated tests must **never** make real network requests to Stripe, Resend, Cloudflare Turnstile, or any live backend API — always inject mocked `fetch` / stubbed dependencies.
+
 Run both verification suites before committing:
 
 ```bash

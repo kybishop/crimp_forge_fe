@@ -300,6 +300,7 @@ body {
 }
 
 .guarantee-ref {
+  position: relative;
   display: inline-block;
   border: 0;
   background: transparent;
@@ -312,6 +313,14 @@ body {
   line-height: 1;
   cursor: pointer;
   vertical-align: baseline;
+}
+
+@media (pointer: coarse) {
+  .guarantee-ref::before {
+    content: '';
+    position: absolute;
+    inset: -8px;
+  }
 }
 
 .guarantee-ref:hover,
@@ -378,8 +387,7 @@ body {
   font-weight: 600;
 }
 
-.guarantee-tip--open .guarantee-tip__popover,
-.guarantee-tip:focus-within .guarantee-tip__popover {
+.guarantee-tip--open .guarantee-tip__popover {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
@@ -395,7 +403,7 @@ body {
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 860px) {
   .guarantee-tip__popover {
     position: fixed;
     left: 50%;
@@ -409,28 +417,14 @@ body {
     display: none;
   }
   .guarantee-tip--open .guarantee-tip__popover,
-  .guarantee-tip:focus-within .guarantee-tip__popover,
   .guarantee-tip:hover .guarantee-tip__popover {
     transform: translate(-50%, -50%);
   }
 }
 
-.faq-item--flash {
-  animation: faqHighlightFade 2.4s ease forwards;
-}
-
-@keyframes faqHighlightFade {
-  0% {
-    border-color: rgba(245, 158, 11, 0.9);
-    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.32);
-  }
-  35% {
-    border-color: rgba(245, 158, 11, 0.78);
-    box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.22);
-  }
-  100% {
-    border-color: var(--border);
-    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0);
+@media (prefers-reduced-motion: reduce) {
+  .guarantee-tip__popover {
+    transition: none;
   }
 }
 
@@ -611,7 +605,6 @@ body {
   color: var(--text);
 }
 
-.proof-dots,
 .carousel-dots {
   display: none;
   justify-content: center;
@@ -620,7 +613,6 @@ body {
   margin-top: 6px;
 }
 
-.proof-dots__btn,
 .carousel-dots__btn {
   display: inline-flex;
   align-items: center;
@@ -634,7 +626,6 @@ body {
   cursor: pointer;
 }
 
-.proof-dots__btn::before,
 .carousel-dots__btn::before {
   content: "";
   display: block;
@@ -645,27 +636,22 @@ body {
   transition: width 180ms ease, background-color 180ms ease;
 }
 
-.proof-dots__btn:hover::before,
 .carousel-dots__btn:hover::before {
   background: rgba(244, 242, 238, 0.72);
 }
 
-.proof-dots__btn--active::before,
-.proof-dots__btn[aria-current="true"]::before,
 .carousel-dots__btn--active::before,
 .carousel-dots__btn[aria-current="true"]::before {
   width: 20px;
   background: var(--accent);
 }
 
-.proof-dots__btn:focus-visible,
 .carousel-dots__btn:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .proof-dots__btn::before,
   .carousel-dots__btn::before {
     transition: none;
   }
@@ -713,7 +699,7 @@ body {
     display: none;
   }
   .proof-card {
-    flex: 0 0 min(84%, 340px);
+    flex: 0 0 min(84%, 460px);
     scroll-snap-align: start;
     scroll-snap-stop: always;
   }
@@ -1061,7 +1047,7 @@ body {
     display: none;
   }
   .tip-card {
-    flex: 0 0 min(82%, 310px);
+    flex: 0 0 min(82%, 440px);
     scroll-snap-align: start;
     scroll-snap-stop: always;
   }
@@ -1084,8 +1070,15 @@ body {
   .pose-hint__popover::after {
     display: none;
   }
-  .pose-hint--open .pose-hint__popover {
+  .pose-hint--open .pose-hint__popover,
+  .pose-hint:hover .pose-hint__popover {
     transform: translate(-50%, -50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pose-hint__popover {
+    transition: none;
   }
 }
 
@@ -1685,6 +1678,7 @@ body {
 }
 
 .baseline-tip__btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1701,6 +1695,14 @@ body {
   line-height: 1;
   cursor: pointer;
   transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+@media (pointer: coarse) {
+  .baseline-tip__btn::before {
+    content: '';
+    position: absolute;
+    inset: -8px;
+  }
 }
 
 .baseline-tip__btn:hover,
@@ -1766,8 +1768,7 @@ body {
   font-weight: 600;
 }
 
-.baseline-tip--open .baseline-tip__popover,
-.baseline-tip:focus-within .baseline-tip__popover {
+.baseline-tip--open .baseline-tip__popover {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
@@ -1783,7 +1784,7 @@ body {
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 860px) {
   .baseline-tip__popover {
     position: fixed;
     left: 50%;
@@ -1797,9 +1798,14 @@ body {
     display: none;
   }
   .baseline-tip--open .baseline-tip__popover,
-  .baseline-tip:focus-within .baseline-tip__popover,
   .baseline-tip:hover .baseline-tip__popover {
     transform: translate(-50%, -50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .baseline-tip__popover {
+    transition: none;
   }
 }
 
@@ -1856,8 +1862,6 @@ body {
   color: #fecdd3;
 }
 
-.results-panel--unreliable .spec-cards-grid,
-.results-panel--unreliable .spacing-summary,
 .results-panel--unreliable .edge-preview-card {
   opacity: 0.45;
   transition: opacity 0.2s;
@@ -2252,6 +2256,12 @@ body {
   transition: transform 0.16s ease, color 0.15s ease;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .spec-sheet-toggle__chevron {
+    transition: none;
+  }
+}
+
 .spec-sheet-toggle[aria-expanded="true"] .spec-sheet-toggle__chevron {
   transform: rotate(90deg);
   color: var(--accent);
@@ -2282,13 +2292,6 @@ body {
   display: none;
 }
 
-.edge-preview-card__actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
 .saved-spec-banner {
   display: flex;
   flex-wrap: wrap;
@@ -2317,11 +2320,6 @@ body {
 .saved-spec-banner__copy strong {
   color: #7dd3fc;
   font-size: 0.85rem;
-}
-
-.edge-preview-card__head h3 {
-  margin: 0;
-  font-size: 0.92rem;
 }
 
 .edge-preview-card__note {
@@ -2386,6 +2384,12 @@ body {
 
 .faq-accordion summary::-webkit-details-marker {
   display: none;
+}
+
+.faq-accordion summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 10px;
 }
 
 .faq-accordion summary::after {
@@ -3022,6 +3026,12 @@ body {
   font-weight: 600;
   color: #cbd5e1;
   white-space: nowrap;
+}
+
+@media (max-width: 420px) {
+  .batch-countdown {
+    white-space: normal;
+  }
 }
 
 .batch-countdown__dot {
