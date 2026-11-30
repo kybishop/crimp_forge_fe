@@ -114,7 +114,6 @@ const dom = {
   orderGuaranteeActions: document.getElementById('order-guarantee-actions'),
   guaranteeAddPhotoBtn: document.getElementById('guarantee-add-photo-btn'),
   guaranteeRefs: document.querySelectorAll('.guarantee-ref'),
-  saveSpecEmailBtn: document.getElementById('save-spec-email-btn'),
   downloadSpecPngBtn: document.getElementById('download-spec-png-btn'),
 
   saveSpecModal: {
@@ -1053,7 +1052,6 @@ function bindControls() {
     requestAnimationFrame(() => m.emailInput?.focus());
   };
 
-  dom.saveSpecEmailBtn?.addEventListener('click', (e) => openSaveSpecModal(e.currentTarget));
   dom.orderSaveSpecLink?.addEventListener('click', (e) => openSaveSpecModal(e.currentTarget));
   dom.saveSpecModal?.closeBtn?.addEventListener('click', () => closeSaveSpecModal());
   dom.saveSpecModal?.cancelBtn?.addEventListener('click', () => closeSaveSpecModal());

@@ -511,23 +511,14 @@
                 <span id="edge-preview-note" class="edge-preview-card__note">Click to inspect 1:1 stepped profile &amp; full millimeter breakdown</span>
               </span>
             </button>
-            <div class="edge-preview-card__actions">
-              <button id="save-spec-email-btn" type="button" class="btn btn--secondary btn--sm">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                  <rect x="2" y="4" width="20" height="16" rx="2" />
-                  <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
-                </svg>
-                Email Me My Spec Sheet
-              </button>
-              <button id="download-spec-png-btn" type="button" class="btn btn--secondary btn--sm">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                  <polyline points="7 10 12 15 17 10" />
-                  <line x1="12" y1="15" x2="12" y2="3" />
-                </svg>
-                Download Spec Card (PNG)
-              </button>
-            </div>
+            <button id="download-spec-png-btn" type="button" class="btn btn--ghost btn--sm">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              Download PNG
+            </button>
           </div>
 
           <div id="spec-sheet-body" class="spec-sheet-body" hidden>
@@ -807,6 +798,6 @@
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <script type="module" src="./src/main.js?v=55"></script>
+    <script type="module" src="./src/main.js?v=56"></script>
   </body>
 </html>
