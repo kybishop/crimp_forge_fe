@@ -118,7 +118,7 @@ const dom = {
   orderGuaranteeHandTip: document.getElementById('order-guarantee-hand-tip'),
   orderGuaranteeActions: document.getElementById('order-guarantee-actions'),
   guaranteeAddPhotoBtn: document.getElementById('guarantee-add-photo-btn'),
-  guaranteeRefs: document.querySelectorAll('.guarantee-ref'),
+  guaranteeTips: document.querySelectorAll('.guarantee-tip'),
   downloadSpecPngBtn: document.getElementById('download-spec-png-btn'),
 
   saveSpecModal: {
@@ -881,21 +881,40 @@ function bindControls() {
   dom.clearShotsBtn?.addEventListener('click', clearAllShots);
   dom.savedSpecClearBtn?.addEventListener('click', clearAllShots);
 
-  // Smooth scroll + auto-open accordion + fading highlight when clicking guarantee '*' references
-  dom.guaranteeRefs.forEach((link) => {
-    link.addEventListener('click', (e) => {
-      const targetId = link.getAttribute('href')?.replace(/^#/, '');
-      const targetEl = targetId ? document.getElementById(targetId) : null;
-      if (!targetEl) return;
-      e.preventDefault();
-      if (targetEl.tagName === 'DETAILS') {
-        targetEl.open = true;
-      }
-      targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      targetEl.classList.remove('faq-item--flash');
-      void targetEl.offsetWidth;
-      targetEl.classList.add('faq-item--flash');
+  // Guarantee '*' tooltip toggle (hover/focus on desktop + tap/outside-click/Esc on mobile)
+  const closeAllGuaranteeTips = ({ except = null } = {}) => {
+    dom.guaranteeTips.forEach((tip) => {
+      if (tip === except) return;
+      tip.classList.remove('guarantee-tip--open');
+      const btn = tip.querySelector('.guarantee-ref');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
     });
+  };
+  dom.guaranteeTips.forEach((tip) => {
+    const btn = tip.querySelector('.guarantee-ref');
+    if (!btn) return;
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const willOpen = !tip.classList.contains('guarantee-tip--open');
+      closeAllGuaranteeTips({ except: tip });
+      tip.classList.toggle('guarantee-tip--open', willOpen);
+      btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      if (!willOpen) btn.blur();
+    });
+  });
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.guarantee-tip')) {
+      closeAllGuaranteeTips();
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeAllGuaranteeTips();
+      if (document.activeElement?.classList?.contains('guarantee-ref')) {
+        document.activeElement.blur();
+      }
+    }
   });
 
   dom.fileInput?.addEventListener('change', async (e) => {
@@ -2251,11 +2270,7 @@ function renderShotTray({ restoreFocus = false } = {}) {
     nudgeMsg =
       `2-photo${bilateralLabel} average active. Add 1 more photo (3+ total) so we can verify repeatability and catch any outlier.`;
   } else {
-    const rep =
-      ms?.repeatabilityMm != null
-        ? `±${formatVal(ms.repeatabilityMm)} measured spread`
-        : 'active';
-    nudgeMsg = `${usedCount}-photo${bilateralLabel} consensus (${rep}). Click any shot above to inspect or nudge its handles.`;
+    nudgeMsg = '';
   }
 
   const pillCls = isDemoOnly
@@ -2263,10 +2278,9 @@ function renderShotTray({ restoreFocus = false } = {}) {
     : pillDone
       ? 'shot-tray__pill--done'
       : 'shot-tray__pill--warn';
-  dom.shotTrayNudge.innerHTML = `
-    <span class="shot-tray__pill ${pillCls}">${pillText}</span>
-    <span>${nudgeMsg}</span>
-  `;
+  dom.shotTrayNudge.innerHTML = nudgeMsg
+    ? `<span class="shot-tray__pill ${pillCls}">${pillText}</span><span>${nudgeMsg}</span>`
+    : `<span class="shot-tray__pill ${pillCls}">${pillText}</span>`;
 
   // Optional, dismissible non-error tip nudging the user to include the other hand when all shots are the same hand
   if (dom.shotTrayHandTip) {

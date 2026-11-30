@@ -294,18 +294,125 @@ body {
   color: var(--text);
 }
 
+.guarantee-tip {
+  position: relative;
+  display: inline-block;
+}
+
 .guarantee-ref {
   display: inline-block;
-  margin-left: 1px;
+  border: 0;
+  background: transparent;
+  padding: 4px 5px;
+  margin: -4px -3px -4px -1px;
   color: var(--accent);
-  text-decoration: none;
+  font-family: inherit;
+  font-size: inherit;
   font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  vertical-align: baseline;
 }
 
 .guarantee-ref:hover,
-.guarantee-ref:focus-visible {
+.guarantee-ref:focus-visible,
+.guarantee-tip--open .guarantee-ref {
   color: var(--accent-hover);
-  text-decoration: underline;
+}
+
+.guarantee-ref:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+  border-radius: 4px;
+}
+
+.guarantee-tip__popover {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  transform: translate(-50%, 6px);
+  width: 288px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  background: #141a22;
+  border: 1px solid #324054;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.58);
+  color: #cbd5e1;
+  font-family: var(--sans);
+  font-size: 0.76rem;
+  font-weight: 400;
+  line-height: 1.45;
+  text-align: left;
+  white-space: normal;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: 50;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s ease;
+}
+
+.guarantee-tip__popover::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-top-color: #324054;
+}
+
+.guarantee-tip .guarantee-tip__popover > strong {
+  display: block;
+  color: var(--text);
+  font-size: 0.79rem;
+  font-weight: 700;
+}
+
+.guarantee-tip .guarantee-tip__popover span strong {
+  display: inline;
+  color: var(--text);
+  font-size: inherit;
+  font-weight: 600;
+}
+
+.guarantee-tip--open .guarantee-tip__popover,
+.guarantee-tip:focus-within .guarantee-tip__popover {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translate(-50%, 0);
+}
+
+@media (hover: hover) {
+  .guarantee-tip:hover .guarantee-tip__popover {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translate(-50%, 0);
+  }
+}
+
+@media (max-width: 640px) {
+  .guarantee-tip__popover {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    bottom: auto;
+    transform: translate(-50%, -46%);
+    width: min(300px, calc(100vw - 32px));
+    z-index: 70;
+  }
+  .guarantee-tip__popover::after {
+    display: none;
+  }
+  .guarantee-tip--open .guarantee-tip__popover,
+  .guarantee-tip:focus-within .guarantee-tip__popover,
+  .guarantee-tip:hover .guarantee-tip__popover {
+    transform: translate(-50%, -50%);
+  }
 }
 
 .faq-item--flash {
