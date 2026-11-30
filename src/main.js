@@ -1015,7 +1015,8 @@ function bindControls() {
       const trackRect = trackEl.getBoundingClientRect();
       const cardRect = card.getBoundingClientRect();
       const padLeft = parseFloat(window.getComputedStyle(trackEl).paddingLeft) || 0;
-      const targetLeft = Math.max(0, trackEl.scrollLeft + (cardRect.left - trackRect.left) - padLeft);
+      const maxScroll = Math.max(0, trackEl.scrollWidth - trackEl.clientWidth);
+      const targetLeft = Math.min(maxScroll, Math.max(0, trackEl.scrollLeft + (cardRect.left - trackRect.left) - padLeft));
       const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       clearProgrammaticLock();
       if (!reduceMotion && Math.abs(targetLeft - trackEl.scrollLeft) > 2) {
@@ -2020,25 +2021,13 @@ function closeAllPopovers({ except = null } = {}) {
   closeAllShotGradeTips({ except });
 }
 
-function closeAllShotGradeTips({ except = null, blurActive = false } = {}) {
+function closeAllShotGradeTips({ except = null } = {}) {
   dom.shotTrayList?.querySelectorAll('.shot-card__grade-wrap--open').forEach((wrap) => {
     if (wrap === except) return;
     wrap.classList.remove('shot-card__grade-wrap--open');
     const btn = wrap.querySelector('.shot-card__grade');
-    if (btn) {
-      btn.setAttribute('aria-expanded', 'false');
-      if (blurActive && document.activeElement === btn) btn.blur();
-    }
+    if (btn) btn.setAttribute('aria-expanded', 'false');
   });
-  if (
-    blurActive &&
-    document.activeElement instanceof HTMLElement &&
-    document.activeElement.classList.contains('shot-card__grade') &&
-    dom.shotTrayList?.contains(document.activeElement) &&
-    (!except || !except.contains(document.activeElement))
-  ) {
-    document.activeElement.blur();
-  }
 }
 
 function positionShotGradeTip(wrap) {

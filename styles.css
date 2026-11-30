@@ -142,7 +142,6 @@ body {
   transition: opacity 0.16s ease, transform 0.16s ease;
 }
 
-.header-origin__flag-btn:focus-visible + .header-origin__text,
 .header-origin--open .header-origin__text {
   opacity: 1;
   transform: translate(0, -50%);
@@ -181,7 +180,6 @@ body {
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
 }
 
-.header-right .header-origin__flag-btn:focus-visible + .header-origin__text,
 .header-right .header-origin--open .header-origin__text {
   transform: translateY(0);
 }
@@ -1324,8 +1322,7 @@ body {
   right: 14px;
 }
 
-.shot-card__grade-wrap--open .shot-card__grade-tip,
-.shot-card__grade-wrap:focus-within .shot-card__grade-tip {
+.shot-card__grade-wrap--open .shot-card__grade-tip {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
@@ -1360,7 +1357,6 @@ body {
   }
 
   .shot-card__grade-wrap--open .shot-card__grade-tip,
-  .shot-card__grade-wrap:focus-within .shot-card__grade-tip,
   .shot-card__grade-wrap:hover .shot-card__grade-tip {
     transform: translate(-50%, 0);
   }
@@ -1940,8 +1936,7 @@ body {
   border-bottom-color: #334155;
 }
 
-.quality-badge-wrap--open .quality-badge__tip,
-.quality-badge-wrap:focus-within .quality-badge__tip {
+.quality-badge-wrap--open .quality-badge__tip {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
@@ -2646,7 +2641,6 @@ body {
     padding: 3px 8px;
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
   }
-  .header-origin__flag-btn:focus-visible + .header-origin__text,
   .header-origin--open .header-origin__text {
     transform: translateY(0);
   }
@@ -2855,10 +2849,18 @@ body {
   margin-bottom: 4px;
 }
 
+.order-guarantee__title {
+  font-size: 0.84rem;
+}
+
 .order-guarantee strong {
   display: inline-block;
   font-size: 0.84rem;
   color: #bbf7d0;
+}
+
+.order-guarantee__title > strong {
+  display: inline;
 }
 
 .order-guarantee--pending strong {
