@@ -875,13 +875,16 @@ function bindControls() {
   dom.clearShotsBtn?.addEventListener('click', clearAllShots);
   dom.savedSpecClearBtn?.addEventListener('click', clearAllShots);
 
-  // Smooth scroll + fading highlight when clicking guarantee '*' references
+  // Smooth scroll + auto-open accordion + fading highlight when clicking guarantee '*' references
   dom.guaranteeRefs.forEach((link) => {
     link.addEventListener('click', (e) => {
       const targetId = link.getAttribute('href')?.replace(/^#/, '');
       const targetEl = targetId ? document.getElementById(targetId) : null;
       if (!targetEl) return;
       e.preventDefault();
+      if (targetEl.tagName === 'DETAILS') {
+        targetEl.open = true;
+      }
       targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
       targetEl.classList.remove('faq-item--flash');
       void targetEl.offsetWidth;
