@@ -32,7 +32,10 @@ function assert(cond, msg) {
 
 function assertClose(actual, expected, tol, label) {
   const err = Math.abs(actual - expected);
-  assert(err <= tol, `${label}: expected ${expected.toFixed(3)} ± ${tol}, got ${actual.toFixed(3)} (err=${err.toFixed(3)})`);
+  assert(
+    err <= tol,
+    `${label}: expected ${expected.toFixed(3)} ± ${tol}, got ${actual.toFixed(3)} (err=${err.toFixed(3)})`,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -98,7 +101,10 @@ function assertClose(actual, expected, tol, label) {
   const warpedH = warpRegionToMetric(srcSolid, 200, 200, horizonHinv, 0, 0, 10, 140, 1);
   const frontPxR = warpedH[(10 * 10 + 5) * 4];
   const behindPxR = warpedH[(130 * 10 + 5) * 4];
-  assert(frontPxR === 255 && behindPxR === 0, `warpRegionToMetric skips behind-horizon pixels (front=${frontPxR}, behind=${behindPxR})`);
+  assert(
+    frontPxR === 255 && behindPxR === 0,
+    `warpRegionToMetric skips behind-horizon pixels (front=${frontPxR}, behind=${behindPxR})`,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -113,29 +119,49 @@ function assertClose(actual, expected, tol, label) {
   const buf = new ArrayBuffer(128);
   const v = new DataView(buf);
   let o = 0;
-  v.setUint16(o, 0xffd8, false); o += 2; // SOI
-  v.setUint16(o, 0xffe1, false); o += 2; // APP1
-  v.setUint16(o, 80, false); o += 2; // length
-  v.setUint32(o, 0x45786966, false); o += 4; // "Exif"
-  v.setUint16(o, 0x0000, false); o += 2;
+  v.setUint16(o, 0xffd8, false);
+  o += 2; // SOI
+  v.setUint16(o, 0xffe1, false);
+  o += 2; // APP1
+  v.setUint16(o, 80, false);
+  o += 2; // length
+  v.setUint32(o, 0x45786966, false);
+  o += 4; // "Exif"
+  v.setUint16(o, 0x0000, false);
+  o += 2;
   const tiffStart = o;
-  v.setUint16(o, 0x4949, false); o += 2; // "II" little-endian
-  v.setUint16(o, 0x002a, true); o += 2;
-  v.setUint32(o, 8, true); o += 4; // IFD0 offset = 8
+  v.setUint16(o, 0x4949, false);
+  o += 2; // "II" little-endian
+  v.setUint16(o, 0x002a, true);
+  o += 2;
+  v.setUint32(o, 8, true);
+  o += 4; // IFD0 offset = 8
   // IFD0: 2 entries (Orientation=6, ExifIFD pointer=38)
-  v.setUint16(o, 2, true); o += 2;
+  v.setUint16(o, 2, true);
+  o += 2;
   // Entry 1: Orientation (0x0112, SHORT=3, count=1, val=6)
-  v.setUint16(o, 0x0112, true); v.setUint16(o + 2, 3, true); v.setUint32(o + 4, 1, true); v.setUint16(o + 8, 6, true);
+  v.setUint16(o, 0x0112, true);
+  v.setUint16(o + 2, 3, true);
+  v.setUint32(o + 4, 1, true);
+  v.setUint16(o + 8, 6, true);
   o += 12;
   // Entry 2: ExifIFD (0x8769, LONG=4, count=1, offset=38)
-  v.setUint16(o, 0x8769, true); v.setUint16(o + 2, 4, true); v.setUint32(o + 4, 1, true); v.setUint32(o + 8, 38, true);
+  v.setUint16(o, 0x8769, true);
+  v.setUint16(o + 2, 4, true);
+  v.setUint32(o + 4, 1, true);
+  v.setUint32(o + 8, 38, true);
   o += 12;
-  v.setUint32(o, 0, true); o += 4; // next IFD
+  v.setUint32(o, 0, true);
+  o += 4; // next IFD
   // ExifIFD at tiffStart + 38
   o = tiffStart + 38;
-  v.setUint16(o, 1, true); o += 2;
+  v.setUint16(o, 1, true);
+  o += 2;
   // FocalLengthIn35mmFilm (0xA405, SHORT=3, count=1, val=26)
-  v.setUint16(o, 0xa405, true); v.setUint16(o + 2, 3, true); v.setUint32(o + 4, 1, true); v.setUint16(o + 8, 26, true);
+  v.setUint16(o, 0xa405, true);
+  v.setUint16(o + 2, 3, true);
+  v.setUint32(o + 4, 1, true);
+  v.setUint16(o + 8, 26, true);
 
   const parsed = parseJpegExif(buf);
   assert(parsed.orientation === 6, `EXIF orientation expected 6, got ${parsed.orientation}`);
@@ -145,34 +171,60 @@ function assertClose(actual, expected, tol, label) {
   const bufBE = new ArrayBuffer(144);
   const vb = new DataView(bufBE);
   let ob = 0;
-  vb.setUint16(ob, 0xffd8, false); ob += 2; // SOI
-  vb.setUint16(ob, 0xff01, false); ob += 2; // TEM standalone marker
+  vb.setUint16(ob, 0xffd8, false);
+  ob += 2; // SOI
+  vb.setUint16(ob, 0xff01, false);
+  ob += 2; // TEM standalone marker
   vb.setUint8(ob++, 0xff); // legal 0xFF fill bytes before APP1
   vb.setUint8(ob++, 0xff);
-  vb.setUint16(ob, 0xffe1, false); ob += 2; // APP1
-  vb.setUint16(ob, 80, false); ob += 2;
-  vb.setUint32(ob, 0x45786966, false); ob += 4; // "Exif"
-  vb.setUint16(ob, 0x0000, false); ob += 2;
+  vb.setUint16(ob, 0xffe1, false);
+  ob += 2; // APP1
+  vb.setUint16(ob, 80, false);
+  ob += 2;
+  vb.setUint32(ob, 0x45786966, false);
+  ob += 4; // "Exif"
+  vb.setUint16(ob, 0x0000, false);
+  ob += 2;
   const tiffBE = ob;
-  vb.setUint16(ob, 0x4d4d, false); ob += 2; // "MM" big-endian
-  vb.setUint16(ob, 0x002a, false); ob += 2;
-  vb.setUint32(ob, 8, false); ob += 4;
-  vb.setUint16(ob, 2, false); ob += 2;
+  vb.setUint16(ob, 0x4d4d, false);
+  ob += 2; // "MM" big-endian
+  vb.setUint16(ob, 0x002a, false);
+  ob += 2;
+  vb.setUint32(ob, 8, false);
+  ob += 4;
+  vb.setUint16(ob, 2, false);
+  ob += 2;
   // Orientation = 3 (big-endian SHORT stored in upper 2 bytes of 4-byte value field)
-  vb.setUint16(ob, 0x0112, false); vb.setUint16(ob + 2, 3, false); vb.setUint32(ob + 4, 1, false); vb.setUint16(ob + 8, 3, false);
+  vb.setUint16(ob, 0x0112, false);
+  vb.setUint16(ob + 2, 3, false);
+  vb.setUint32(ob + 4, 1, false);
+  vb.setUint16(ob + 8, 3, false);
   ob += 12;
   // ExifIFD pointer = 38
-  vb.setUint16(ob, 0x8769, false); vb.setUint16(ob + 2, 4, false); vb.setUint32(ob + 4, 1, false); vb.setUint32(ob + 8, 38, false);
+  vb.setUint16(ob, 0x8769, false);
+  vb.setUint16(ob + 2, 4, false);
+  vb.setUint32(ob + 4, 1, false);
+  vb.setUint32(ob + 8, 38, false);
   ob += 12;
   vb.setUint32(ob, 0, false);
   ob = tiffBE + 38;
-  vb.setUint16(ob, 1, false); ob += 2;
+  vb.setUint16(ob, 1, false);
+  ob += 2;
   // FocalLengthIn35mmFilm = 28
-  vb.setUint16(ob, 0xa405, false); vb.setUint16(ob + 2, 3, false); vb.setUint32(ob + 4, 1, false); vb.setUint16(ob + 8, 28, false);
+  vb.setUint16(ob, 0xa405, false);
+  vb.setUint16(ob + 2, 3, false);
+  vb.setUint32(ob + 4, 1, false);
+  vb.setUint16(ob + 8, 28, false);
 
   const parsedBE = parseJpegExif(bufBE);
-  assert(parsedBE.orientation === 3, `Big-endian EXIF with 0xFF padding orientation expected 3, got ${parsedBE.orientation}`);
-  assert(parsedBE.focalLengthIn35mm === 28, `Big-endian EXIF with 0xFF padding focal35 expected 28, got ${parsedBE.focalLengthIn35mm}`);
+  assert(
+    parsedBE.orientation === 3,
+    `Big-endian EXIF with 0xFF padding orientation expected 3, got ${parsedBE.orientation}`,
+  );
+  assert(
+    parsedBE.focalLengthIn35mm === 28,
+    `Big-endian EXIF with 0xFF padding focal35 expected 28, got ${parsedBE.focalLengthIn35mm}`,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -354,7 +406,10 @@ function assertClose(actual, expected, tol, label) {
     hasExifFocal: true,
     baselineAngleDeg: 0,
   });
-  assert(qGood && qGood.estimatedErrorMm <= 1.5 && (qGood.grade === 'great' || qGood.grade === 'good'), `Synthetic card quality great/good (got ±${qGood?.estimatedErrorMm}mm ${qGood?.grade})`);
+  assert(
+    qGood && qGood.estimatedErrorMm <= 1.5 && (qGood.grade === 'great' || qGood.grade === 'good'),
+    `Synthetic card quality great/good (got ±${qGood?.estimatedErrorMm}mm ${qGood?.grade})`,
+  );
 
   // Verify live camera frame analyzer distinguishes dark/blurry vs sharp/well-lit frame
   const darkBuf = new Uint8ClampedArray(160 * 120 * 4).fill(20);
@@ -386,9 +441,13 @@ function assertClose(actual, expected, tol, label) {
 
       // Dark counter above cutting board (y < 60) + horizontal juice groove (y = 115..123)
       if (y < 60) {
-        r = 120; g = 104; b = 92;
+        r = 120;
+        g = 104;
+        b = 92;
       } else if (y >= 115 && y <= 123) {
-        r -= 48; g -= 44; b -= 38;
+        r -= 48;
+        g -= 44;
+        b -= 38;
       }
 
       // Dark metallic card with strong specular glare washing out the right 30% of the card!
@@ -409,7 +468,10 @@ function assertClose(actual, expected, tol, label) {
   }
 
   const cardRes = detectCardQuad(rgba, W, Himg);
-  assert(cardRes.detected, `Glared metallic card detected on bamboo cutting board (conf=${cardRes.confidence.toFixed(2)})`);
+  assert(
+    cardRes.detected,
+    `Glared metallic card detected on bamboo cutting board (conf=${cardRes.confidence.toFixed(2)})`,
+  );
   let maxErr = 0;
   for (let i = 0; i < 4; i++) {
     maxErr = Math.max(maxErr, dist(cardRes.corners[i], trueCard[i]));
@@ -478,12 +540,7 @@ function assertClose(actual, expected, tol, label) {
       1e-5,
       `Framing-position invariance for ${id} offset`,
     );
-    assertClose(
-      mShifted.widthsMm[id],
-      mCurled.widthsMm[id],
-      1e-5,
-      `Framing-position invariance for ${id} width`,
-    );
+    assertClose(mShifted.widthsMm[id], mCurled.widthsMm[id], 1e-5, `Framing-position invariance for ${id} width`);
   }
 
   // 5d. Exporters report clean uniform parallax metadata
@@ -543,11 +600,20 @@ function assertClose(actual, expected, tol, label) {
     mkShot('stone', -9.7, -5.0, -19.9, 85.5, 0.7),
   ];
   const c3 = combineShotMetrics(real3);
-  assert(c3.multiShot.shotCount === 3 && c3.multiShot.usedCount === 3 && !c3.multiShot.hasOutliers, '3 clean shots -> no outliers');
+  assert(
+    c3.multiShot.shotCount === 3 && c3.multiShot.usedCount === 3 && !c3.multiShot.hasOutliers,
+    '3 clean shots -> no outliers',
+  );
   assertClose(c3.offsetsFromMiddleMm.index, (-8.8 - 9.0 - 9.7) / 3, 1e-4, '3-shot mean index');
   assertClose(c3.offsetsFromMiddleMm.pinky, (-20.9 - 21.7 - 19.9) / 3, 1e-4, '3-shot mean pinky');
-  assert(c3.multiShot.repeatabilityMm > 0.3 && c3.multiShot.repeatabilityMm < 1.0, `3-shot repeatability reasonable (${c3.multiShot.repeatabilityMm})`);
-  assert(c3.multiShot.combinedErrorMm <= 0.6 && c3.multiShot.grade === 'great', `3-shot tightens combinedErrorMm (got ±${c3.multiShot.combinedErrorMm} mm)`);
+  assert(
+    c3.multiShot.repeatabilityMm > 0.3 && c3.multiShot.repeatabilityMm < 1.0,
+    `3-shot repeatability reasonable (${c3.multiShot.repeatabilityMm})`,
+  );
+  assert(
+    c3.multiShot.combinedErrorMm <= 0.6 && c3.multiShot.grade === 'great',
+    `3-shot tightens combinedErrorMm (got ±${c3.multiShot.combinedErrorMm} mm)`,
+  );
 
   // 6d. 3-shot with 1 bad outlier (+6 mm off on pinky) -> flagged & downweighted!
   const withOutlier = [
@@ -577,11 +643,19 @@ function assertClose(actual, expected, tol, label) {
       cBi.multiShot.leftCount === 1,
     'Left + Right shots combined into bilateral 3-shot consensus',
   );
-  assertClose(cBi.offsetsFromMiddleMm.pinky, (-21.0 - 20.8 - 19.7) / 3, 1e-4, 'Bilateral consensus averages Left & Right pinky');
+  assertClose(
+    cBi.offsetsFromMiddleMm.pinky,
+    (-21.0 - 20.8 - 19.7) / 3,
+    1e-4,
+    'Bilateral consensus averages Left & Right pinky',
+  );
   const biText = formatSpecText(cBi, 'right');
   const biJson = JSON.parse(formatSpecJson(cBi, 'right'));
   const biScad = formatOpenScad(cBi, 'right');
-  assert(biText.includes('Left & Right Combined Average (1L + 2R)') && biText.includes('Bilateral spread'), 'Bilateral spec text labels Left & Right Combined Average (1L + 2R) & bilateral spread');
+  assert(
+    biText.includes('Left & Right Combined Average (1L + 2R)') && biText.includes('Bilateral spread'),
+    'Bilateral spec text labels Left & Right Combined Average (1L + 2R) & bilateral spread',
+  );
   assert(
     biText.includes('Left Hand Only (1 photo):') &&
       biText.includes('Right Hand Only (2 photos):') &&
@@ -598,7 +672,12 @@ function assertClose(actual, expected, tol, label) {
   );
   assertClose(biJson.byHand.left.offsetsFromMiddleMm.pinky, -19.7, 1e-2, 'Bilateral JSON byHand.left pinky');
   assertClose(biJson.byHand.right.offsetsFromMiddleMm.pinky, -20.9, 1e-2, 'Bilateral JSON byHand.right pinky');
-  assertClose(biJson.offsetsFromMiddleMm.pinky, (-21.0 - 20.8 - 19.7) / 3, 1e-2, 'Bilateral JSON top-level combined pinky');
+  assertClose(
+    biJson.offsetsFromMiddleMm.pinky,
+    (-21.0 - 20.8 - 19.7) / 3,
+    1e-2,
+    'Bilateral JSON top-level combined pinky',
+  );
   assert(
     biScad.includes('Left & Right combined average (1L + 2R)') &&
       biScad.includes('bilateral spread') &&
@@ -628,7 +707,10 @@ function assertClose(actual, expected, tol, label) {
     },
   };
   const cBadOnly = combineShotMetrics([badShot]);
-  assert(cBadOnly.multiShot.unreliable && cBadOnly.multiShot.usedCount === 0, 'Single unreliable photo marks session unreliable');
+  assert(
+    cBadOnly.multiShot.unreliable && cBadOnly.multiShot.usedCount === 0,
+    'Single unreliable photo marks session unreliable',
+  );
 
   const cMixed = combineShotMetrics([real3[0], real3[1], badShot]);
   assert(
@@ -639,15 +721,18 @@ function assertClose(actual, expected, tol, label) {
       !cMixed.multiShot.shotStatuses[2].included,
     'Unreliable photo excluded from multi-shot consensus when good shots exist',
   );
-  assertClose(cMixed.offsetsFromMiddleMm.pinky, (-20.9 - 21.7) / 2, 1e-4, 'Excluded bad shot does not alter consensus pinky');
+  assertClose(
+    cMixed.offsetsFromMiddleMm.pinky,
+    (-20.9 - 21.7) / 2,
+    1e-4,
+    'Excluded bad shot does not alter consensus pinky',
+  );
 
   // 6h. All shots unreliable in a multi-shot set -> usedCount=0, unreliable=true, repeatabilityMm=null
   const badShot2 = { ...badShot, id: 'dog2' };
   const cAllBad = combineShotMetrics([badShot, badShot2]);
   assert(
-    cAllBad.multiShot.unreliable &&
-      cAllBad.multiShot.usedCount === 0 &&
-      cAllBad.multiShot.repeatabilityMm === null,
+    cAllBad.multiShot.unreliable && cAllBad.multiShot.usedCount === 0 && cAllBad.multiShot.repeatabilityMm === null,
     'Multi-shot with all unreliable shots reports usedCount=0, unreliable=true, repeatabilityMm=null',
   );
 
@@ -665,7 +750,12 @@ function assertClose(actual, expected, tol, label) {
     cTieRight.multiShot.hand === 'right' && cTieRight.multiShot.usedCount === 2 && cTieRight.multiShot.isBilateral,
     '1 Right + 1 Left bilateral pair averages both and uses preferredHand=right',
   );
-  assertClose(cTieRight.offsetsFromMiddleMm.pinky, -20.0, 1e-6, '1 Right + 1 Left right-view keeps identical average (-20.0)');
+  assertClose(
+    cTieRight.offsetsFromMiddleMm.pinky,
+    -20.0,
+    1e-6,
+    '1 Right + 1 Left right-view keeps identical average (-20.0)',
+  );
 
   // 6j. Non-bilateral 2R + 1 unreliable L must NOT flip display hand when preferredHand='left'
   const badLeft = { ...badShot, id: 'badL', hand: 'left' };
@@ -719,17 +809,27 @@ function assertClose(actual, expected, tol, label) {
   const rgba = new Uint8ClampedArray(W * Himg * 4);
   for (let y = 0; y < Himg; y++) {
     for (let x = 0; x < W; x++) {
-      let r = 210, g = 205, b = 195;
+      let r = 210,
+        g = 205,
+        b = 195;
       // Sharp vertical portrait rectangle (width 150, height 238 -> exact 1.586:1 portrait!)
       if (x >= 245 && x <= 395 && y >= 80 && y <= 318) {
-        r = 35; g = 45; b = 55;
+        r = 35;
+        g = 45;
+        b = 55;
       }
       const i = (y * W + x) * 4;
-      rgba[i] = r; rgba[i + 1] = g; rgba[i + 2] = b; rgba[i + 3] = 255;
+      rgba[i] = r;
+      rgba[i + 1] = g;
+      rgba[i + 2] = b;
+      rgba[i + 3] = 255;
     }
   }
   const cardRes = detectCardQuad(rgba, W, Himg);
-  assert(!cardRes.detected, `Vertical portrait rectangle (window pane) rejected as horizontal card (conf=${cardRes.confidence.toFixed(2)})`);
+  assert(
+    !cardRes.detected,
+    `Vertical portrait rectangle (window pane) rejected as horizontal card (conf=${cardRes.confidence.toFixed(2)})`,
+  );
 
   // Verify evaluatePhotoQuality flags undetected fingers as unreliable (even if fallback template looks anatomical!)
   const calib = buildCardCalibration(cardRes.corners, W, Himg, null);
@@ -744,7 +844,10 @@ function assertClose(actual, expected, tol, label) {
     hasExifFocal: false,
     baselineAngleDeg: 0,
   });
-  assert(qBad.unreliable && qBad.grade === 'poor', `Non-hand scene flagged unreliable/poor (got unreliable=${qBad.unreliable}, grade=${qBad.grade})`);
+  assert(
+    qBad.unreliable && qBad.grade === 'poor',
+    `Non-hand scene flagged unreliable/poor (got unreliable=${qBad.unreliable}, grade=${qBad.grade})`,
+  );
   assert(qBad.unreliableReasons.length >= 1, 'Unreliable photo provides explicit reason(s)');
 
   // Verify extreme perspective skew (>= 24%), anatomically impossible offsets (e.g. Ring = +7.1 mm),
@@ -788,7 +891,10 @@ function assertClose(actual, expected, tol, label) {
     cardInfo: { detected: true, confidence: 0.95, aspectErrorPct: 2, edgeSharpness: 80 },
     fingerInfo: { detected: true, labContrast: 30, handCreaseAngleDeg: 0 },
   });
-  assert(qOffside.unreliable && qOffside.grade === 'poor', 'Fingers detected far outside card zone flagged as unreliable/poor');
+  assert(
+    qOffside.unreliable && qOffside.grade === 'poor',
+    'Fingers detected far outside card zone flagged as unreliable/poor',
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -836,7 +942,9 @@ function assertClose(actual, expected, tol, label) {
       let g = 40;
       let b = 30;
       if (mm.x >= 0 && mm.x <= CARD.WIDTH_MM && mm.y >= 0 && mm.y <= CARD.HEIGHT_MM) {
-        r = 222; g = 230; b = 238;
+        r = 222;
+        g = 230;
+        b = 238;
       }
       let inHand = false;
       let shade = 1.0;
@@ -860,16 +968,24 @@ function assertClose(actual, expected, tol, label) {
         shade = 0.96;
       }
       if (inHand) {
-        r = 224 * shade; g = 178 * shade; b = 148 * shade;
+        r = 224 * shade;
+        g = 178 * shade;
+        b = 148 * shade;
       }
       const idx = (y * W + x) * 4;
-      rgba[idx] = r; rgba[idx + 1] = g; rgba[idx + 2] = b; rgba[idx + 3] = 255;
+      rgba[idx] = r;
+      rgba[idx + 1] = g;
+      rgba[idx + 2] = b;
+      rgba[idx + 3] = 255;
     }
   }
 
   const calib = buildCardCalibration(cardCorners, W, Himg, 26);
   const fRes = detectFingers(rgba, W, Himg, calib, { handPreference: 'auto', fingerHeightMm: 0 });
-  assert(fRes.detected && fRes.hand === 'left', `Auto-detected Left Hand (got detected=${fRes.detected}, hand=${fRes.hand})`);
+  assert(
+    fRes.detected && fRes.hand === 'left',
+    `Auto-detected Left Hand (got detected=${fRes.detected}, hand=${fRes.hand})`,
+  );
   assertClose(fRes.metrics.offsetsFromMiddleMm.pinky, trueOffsets.pinky, 1.5, 'Left hand pinky offset mm');
   assertClose(fRes.metrics.offsetsFromMiddleMm.index, trueOffsets.index, 1.5, 'Left hand index offset mm');
 
@@ -1085,9 +1201,13 @@ function assertClose(actual, expected, tol, label) {
     for (let y = 0; y < th; y++) {
       for (let x = 0; x < tw; x++) {
         const mm = projectPoint(tCalib.H, x, y);
-        let r = 242, g = 240, b = 236;
+        let r = 242,
+          g = 240,
+          b = 236;
         if (mm.x >= 0 && mm.x <= CARD.WIDTH_MM && mm.y >= 0 && mm.y <= CARD.HEIGHT_MM) {
-          r = 40; g = 55; b = 78;
+          r = 40;
+          g = 55;
+          b = 78;
         }
         let inHand = false;
         let shade = 1.0;
@@ -1111,10 +1231,15 @@ function assertClose(actual, expected, tol, label) {
           shade = 0.96;
         }
         if (inHand) {
-          r = 212 * shade; g = 160 * shade; b = 128 * shade;
+          r = 212 * shade;
+          g = 160 * shade;
+          b = 128 * shade;
         }
         const idx = (y * tw + x) * 4;
-        tRgba[idx] = r; tRgba[idx + 1] = g; tRgba[idx + 2] = b; tRgba[idx + 3] = 255;
+        tRgba[idx] = r;
+        tRgba[idx + 1] = g;
+        tRgba[idx + 2] = b;
+        tRgba[idx + 3] = 255;
       }
     }
     const tf = detectFingers(tRgba, tw, th, tCalib, { handPreference: 'auto', fingerHeightMm: 0 });
@@ -1122,7 +1247,12 @@ function assertClose(actual, expected, tol, label) {
       tf.detected && tf.hand === 'right' && tf.labContrast > 18,
       `Tightly-framed 86%-width card on white paper detects hand cleanly (detected=${tf.detected}, contrast=${tf.labContrast?.toFixed(1)})`,
     );
-    assertClose(tf.metrics.offsetsFromMiddleMm.pinky, trueOff.pinky, 1.8, 'Tightly-framed white-paper card pinky offset');
+    assertClose(
+      tf.metrics.offsetsFromMiddleMm.pinky,
+      trueOff.pinky,
+      1.8,
+      'Tightly-framed white-paper card pinky offset',
+    );
   }
 
   // Normal 45%-width card on white paper where a thumb clips ~1-2% of the outer left bg margin
@@ -1156,9 +1286,13 @@ function assertClose(actual, expected, tol, label) {
     for (let y = 0; y < nh; y++) {
       for (let x = 0; x < nw; x++) {
         const mm = projectPoint(nCalib.H, x, y);
-        let r = 242, g = 240, b = 236;
+        let r = 242,
+          g = 240,
+          b = 236;
         if (mm.x >= 0 && mm.x <= CARD.WIDTH_MM && mm.y >= 0 && mm.y <= CARD.HEIGHT_MM) {
-          r = 40; g = 55; b = 78;
+          r = 40;
+          g = 55;
+          b = 78;
         }
         let inHand = false;
         let shade = 1.0;
@@ -1187,10 +1321,15 @@ function assertClose(actual, expected, tol, label) {
           shade = 0.94;
         }
         if (inHand) {
-          r = 204 * shade; g = 152 * shade; b = 120 * shade;
+          r = 204 * shade;
+          g = 152 * shade;
+          b = 120 * shade;
         }
         const idx = (y * nw + x) * 4;
-        nRgba[idx] = r; nRgba[idx + 1] = g; nRgba[idx + 2] = b; nRgba[idx + 3] = 255;
+        nRgba[idx] = r;
+        nRgba[idx + 1] = g;
+        nRgba[idx + 2] = b;
+        nRgba[idx + 3] = 255;
       }
     }
     const fn = detectFingers(nRgba, nw, nh, nCalib, { handPreference: 'auto', fingerHeightMm: 0 });
@@ -1204,7 +1343,7 @@ function assertClose(actual, expected, tol, label) {
   for (const tc of [
     { label: '88%-width card tilted -5 deg with thumb on white paper', widthFrac: 0.88, tiltDeg: -5, hasThumb: true },
     { label: '78%-width upright card with thumb on white paper', widthFrac: 0.78, tiltDeg: 0, hasThumb: true },
-    { label: '90%-width card tilted +10 deg on white paper', widthFrac: 0.90, tiltDeg: 10, hasThumb: false },
+    { label: '90%-width card tilted +10 deg on white paper', widthFrac: 0.9, tiltDeg: 10, hasThumb: false },
   ]) {
     const cwImg = 900;
     const chImg = 960;
@@ -1242,9 +1381,13 @@ function assertClose(actual, expected, tol, label) {
     for (let y = 0; y < chImg; y++) {
       for (let x = 0; x < cwImg; x++) {
         const mm = projectPoint(tCalib.H, x, y);
-        let r = 242, g = 240, b = 236;
+        let r = 242,
+          g = 240,
+          b = 236;
         if (mm.x >= 0 && mm.x <= CARD.WIDTH_MM && mm.y >= 0 && mm.y <= CARD.HEIGHT_MM) {
-          r = 40; g = 55; b = 78;
+          r = 40;
+          g = 55;
+          b = 78;
         }
         let inHand = false;
         let shade = 1.0;
@@ -1267,15 +1410,27 @@ function assertClose(actual, expected, tol, label) {
           inHand = true;
           shade = 0.96;
         }
-        if (tc.hasThumb && !inHand && mm.x >= -24 && mm.x <= -6 && mm.y >= CARD.HEIGHT_MM + 24 && mm.y <= CARD.HEIGHT_MM + 48) {
+        if (
+          tc.hasThumb &&
+          !inHand &&
+          mm.x >= -24 &&
+          mm.x <= -6 &&
+          mm.y >= CARD.HEIGHT_MM + 24 &&
+          mm.y <= CARD.HEIGHT_MM + 48
+        ) {
           inHand = true;
           shade = 0.94;
         }
         if (inHand) {
-          r = 204 * shade; g = 152 * shade; b = 120 * shade;
+          r = 204 * shade;
+          g = 152 * shade;
+          b = 120 * shade;
         }
         const idx = (y * cwImg + x) * 4;
-        tRgba[idx] = r; tRgba[idx + 1] = g; tRgba[idx + 2] = b; tRgba[idx + 3] = 255;
+        tRgba[idx] = r;
+        tRgba[idx + 1] = g;
+        tRgba[idx + 2] = b;
+        tRgba[idx + 3] = 255;
       }
     }
     const ft = detectFingers(tRgba, cwImg, chImg, tCalib, { handPreference: 'auto', fingerHeightMm: 0 });
@@ -1288,11 +1443,46 @@ function assertClose(actual, expected, tol, label) {
 
   // Guided-camera 56%/60% cards, off-center left-hand card, and 45% card with larger relaxed thumb
   for (const gc of [
-    { label: '56% guided-camera card on wood grain + R thumb', wFrac: 0.56, xShift: 0, hand: 'right', wood: true, thumb: [-24, -6, 24, 48] },
-    { label: '60% centered card on wood grain + R thumb', wFrac: 0.60, xShift: 0, hand: 'right', wood: true, thumb: [-24, -6, 24, 48] },
-    { label: '56% guided-camera card on white paper + R thumb', wFrac: 0.56, xShift: 0, hand: 'right', wood: false, thumb: [-24, -6, 24, 48] },
-    { label: '45% off-center (-10%) card on wood grain + L thumb', wFrac: 0.45, xShift: -0.10, hand: 'left', wood: true, thumb: [94, 114, 24, 48] },
-    { label: '45% centered card on white paper + large R thumb', wFrac: 0.45, xShift: 0, hand: 'right', wood: false, thumb: [-28, -8, 20, 48] },
+    {
+      label: '56% guided-camera card on wood grain + R thumb',
+      wFrac: 0.56,
+      xShift: 0,
+      hand: 'right',
+      wood: true,
+      thumb: [-24, -6, 24, 48],
+    },
+    {
+      label: '60% centered card on wood grain + R thumb',
+      wFrac: 0.6,
+      xShift: 0,
+      hand: 'right',
+      wood: true,
+      thumb: [-24, -6, 24, 48],
+    },
+    {
+      label: '56% guided-camera card on white paper + R thumb',
+      wFrac: 0.56,
+      xShift: 0,
+      hand: 'right',
+      wood: false,
+      thumb: [-24, -6, 24, 48],
+    },
+    {
+      label: '45% off-center (-10%) card on wood grain + L thumb',
+      wFrac: 0.45,
+      xShift: -0.1,
+      hand: 'left',
+      wood: true,
+      thumb: [94, 114, 24, 48],
+    },
+    {
+      label: '45% centered card on white paper + large R thumb',
+      wFrac: 0.45,
+      xShift: 0,
+      hand: 'right',
+      wood: false,
+      thumb: [-28, -8, 20, 48],
+    },
   ]) {
     const gw = 900;
     const gh = 1200;
@@ -1373,7 +1563,9 @@ function assertClose(actual, expected, tol, label) {
           shade = 0.94;
         }
         if (inHand) {
-          r = 210 * shade; g = 160 * shade; b = 128 * shade;
+          r = 210 * shade;
+          g = 160 * shade;
+          b = 128 * shade;
         }
         const idx = (y * gw + x) * 4;
         gRgba[idx] = Math.max(0, Math.min(255, r));
@@ -1396,20 +1588,31 @@ function assertClose(actual, expected, tol, label) {
   const cardStripeRgba = new Uint8ClampedArray(cW * cH * 4);
   for (let y = 0; y < cH; y++) {
     for (let x = 0; x < cW; x++) {
-      let r = 64, g = 48, b = 36;
+      let r = 64,
+        g = 48,
+        b = 36;
       if (x >= 230 && x <= 658 && y >= 100 && y <= 370) {
-        r = 225; g = 230; b = 236;
+        r = 225;
+        g = 230;
+        b = 236;
         // High-contrast dark magnetic stripe across full card width
         if (y >= 140 && y <= 195) {
-          r = 24; g = 26; b = 30;
+          r = 24;
+          g = 26;
+          b = 30;
         }
         // Periodic barcode ticks near bottom edge of card
         if (y >= 315 && y <= 360 && x >= 260 && x <= 620 && Math.floor((x - 260) / 5) % 2 === 0) {
-          r = 28; g = 30; b = 34;
+          r = 28;
+          g = 30;
+          b = 34;
         }
       }
       const idx = (y * cW + x) * 4;
-      cardStripeRgba[idx] = r; cardStripeRgba[idx + 1] = g; cardStripeRgba[idx + 2] = b; cardStripeRgba[idx + 3] = 255;
+      cardStripeRgba[idx] = r;
+      cardStripeRgba[idx + 1] = g;
+      cardStripeRgba[idx + 2] = b;
+      cardStripeRgba[idx + 3] = 255;
     }
   }
   const stripedCard = detectCardQuad(cardStripeRgba, cW, cH);

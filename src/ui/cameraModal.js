@@ -201,12 +201,7 @@ export class CameraModal {
     this.el.snapBtn.classList.toggle('btn--ready', report.status === 'ready');
 
     if (this.el.hudBadges) {
-      const html = report.badges
-        .map(
-          (b) =>
-            `<span class="hud-chip hud-chip--${b.status}">${b.label}</span>`,
-        )
-        .join('');
+      const html = report.badges.map((b) => `<span class="hud-chip hud-chip--${b.status}">${b.label}</span>`).join('');
       if (html !== this._lastHudHtml) {
         this._lastHudHtml = html;
         this.el.hudBadges.innerHTML = html;
@@ -239,12 +234,7 @@ export class CameraModal {
       if (ev.beta === null || ev.gamma === null) return;
       if (this.el.levelPill.hidden) this.el.levelPill.hidden = false;
       // Fold signed beta relative to nearest horizontal plane (0 deg face-up or +/-180 deg face-down overhead)
-      const signedBeta =
-        Math.abs(ev.beta) > 90
-          ? ev.beta > 0
-            ? ev.beta - 180
-            : ev.beta + 180
-          : ev.beta;
+      const signedBeta = Math.abs(ev.beta) > 90 ? (ev.beta > 0 ? ev.beta - 180 : ev.beta + 180) : ev.beta;
       // True 3D angle between screen normal and vertical: always in [0, 90] deg and immune to +/-90 deg gimbal-lock jitter
       const bRad = (ev.beta * Math.PI) / 180;
       const gRad = (ev.gamma * Math.PI) / 180;

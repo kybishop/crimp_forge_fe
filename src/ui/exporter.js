@@ -143,8 +143,7 @@ function extractScadArrays(m, order) {
   const widths = order.map((id) => Number(m.widthsMm[id].toFixed(1)));
   const maxOff = Math.max(...order.map((id) => m.offsetsFromMiddleMm[id]));
   const baseOff =
-    m.offsetsFromLongestMm ||
-    Object.fromEntries(order.map((id) => [id, m.offsetsFromMiddleMm[id] - maxOff]));
+    m.offsetsFromLongestMm || Object.fromEntries(order.map((id) => [id, m.offsetsFromMiddleMm[id] - maxOff]));
   const drops = order.map((id) => Number(Math.max(0, -baseOff[id]).toFixed(1)));
   return { widths, drops };
 }
@@ -437,9 +436,7 @@ export function downloadSpecCardPng(metrics, hand = 'right') {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = ms?.isBilateral
-        ? `crimpforge-bilateral-${hand}-spec.png`
-        : `crimpforge-${hand}-spec.png`;
+      a.download = ms?.isBilateral ? `crimpforge-bilateral-${hand}-spec.png` : `crimpforge-${hand}-spec.png`;
       document.body.appendChild(a);
       a.click();
       a.remove();

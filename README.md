@@ -24,6 +24,7 @@ node scripts/dev-server.mjs
 ```
 
 Then open [http://localhost:8000](http://localhost:8000):
+
 - `src/config.js` automatically points `API_BASE_URL` to `http://localhost:4000` when served on `localhost` / `127.0.0.1`.
 - Edits to `styles.css` hot-swap in-place with zero reload.
 - Edits to HTML/JS auto-reload while preserving uploaded photos and marker adjustments in local IndexedDB (dev-only; disabled in production).
@@ -45,6 +46,7 @@ sh scripts/apply-env.sh
 ```
 
 On **Cloudflare Pages**, set `TURNSTILE_SITE_KEY` (and optionally `API_BASE_URL`) in project environment variables with:
+
 - **Build command:** `sh scripts/apply-env.sh`
 - **Publish directory:** `.` (repository root)
 

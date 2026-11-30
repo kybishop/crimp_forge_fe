@@ -24,11 +24,14 @@ This document defines the conventions, commit hygiene, and verification workflow
 
 - **NEVER Hit Real External Services in Tests:** Automated tests must **never** make real network requests to Stripe, Resend, Cloudflare Turnstile, or any live backend API — always inject mocked `fetch` / stubbed dependencies.
 
-Run both verification suites before committing:
+Run formatting checks and both verification suites before committing:
 
 ```bash
+npm run format:check
 node tests/verify_order_client.mjs
 node tests/verify_cv.mjs
 ```
+
+To auto-format with Prettier, run `npm run format` (or `mise run format`).
 
 When changing layout, interactions, or responsive styles, visually inspect the live local dev server (`http://localhost:8000`) and check for zero browser console errors.

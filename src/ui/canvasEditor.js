@@ -351,9 +351,7 @@ export class CanvasEditor {
 
     if (this.dragTarget.type === 'card-corner') {
       const prevCalib = this.calibration;
-      const next = this.calibration.cornersPx.map((p, i) =>
-        i === this.dragTarget.index ? imgPt : { ...p },
-      );
+      const next = this.calibration.cornersPx.map((p, i) => (i === this.dragTarget.index ? imgPt : { ...p }));
       this.callbacks.onCardCornersChange?.(next, false);
       if (this.calibration && this.calibration !== prevCalib && this.calibration.cornersPx?.length) {
         this.dragTarget.index = this._nearestPointIndex(this.calibration.cornersPx, imgPt);
@@ -548,12 +546,8 @@ export class CanvasEditor {
     const minDx = Math.min(...allRawX) - midRaw.x - 10;
     const maxDx = Math.max(...allRawX) - midRaw.x + 10;
 
-    const baseL = this._imgToCss(
-      projectPoint(this.calibration.Hinv, midRaw.x + minDx * cosB, midRaw.y + minDx * sinB),
-    );
-    const baseR = this._imgToCss(
-      projectPoint(this.calibration.Hinv, midRaw.x + maxDx * cosB, midRaw.y + maxDx * sinB),
-    );
+    const baseL = this._imgToCss(projectPoint(this.calibration.Hinv, midRaw.x + minDx * cosB, midRaw.y + minDx * sinB));
+    const baseR = this._imgToCss(projectPoint(this.calibration.Hinv, midRaw.x + maxDx * cosB, midRaw.y + maxDx * sinB));
 
     ctx.save();
     ctx.beginPath();

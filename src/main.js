@@ -428,16 +428,10 @@ function buildCurrentQualitySummary(specPayload = null) {
   if (state.savedSpecSession && state.shots.length === 0 && ms) {
     const isUnreliable = Boolean(ms.unreliable);
     const { shotCount, leftCount, rightCount } = normalizeHandCounts(ms.leftCount, ms.rightCount, ms.shotCount);
-    const grade = isUnreliable
-      ? 'poor'
-      : ['great', 'good', 'fair', 'poor'].includes(ms.grade)
-        ? ms.grade
-        : 'good';
+    const grade = isUnreliable ? 'poor' : ['great', 'good', 'fair', 'poor'].includes(ms.grade) ? ms.grade : 'good';
     return {
       shot_count: shotCount,
-      high_quality_count: isUnreliable
-        ? 0
-        : Math.max(0, Math.min(shotCount, Math.round(ms.highQualityCount || 0))),
+      high_quality_count: isUnreliable ? 0 : Math.max(0, Math.min(shotCount, Math.round(ms.highQualityCount || 0))),
       left_count: leftCount,
       right_count: rightCount,
       combined_error_mm: Number(
@@ -482,20 +476,14 @@ function buildCurrentQualitySummary(specPayload = null) {
   );
   const rawErr = isMulti ? ms.combinedErrorMm : activeShot?.qualityReport?.estimatedErrorMm;
   const rawGrade = isMulti ? ms.grade : activeShot?.qualityReport?.grade;
-  const grade = isUnreliable
-    ? 'poor'
-    : ['great', 'good', 'fair', 'poor'].includes(rawGrade)
-      ? rawGrade
-      : 'good';
+  const grade = isUnreliable ? 'poor' : ['great', 'good', 'fair', 'poor'].includes(rawGrade) ? rawGrade : 'good';
 
   return {
     shot_count: shotCount,
     high_quality_count: isUnreliable ? 0 : Math.min(shotCount, highQualityCount),
     left_count: leftCount,
     right_count: rightCount,
-    combined_error_mm: Number(
-      Math.max(0, Math.min(25, Number.isFinite(rawErr) ? rawErr : 1.0)).toFixed(2),
-    ),
+    combined_error_mm: Number(Math.max(0, Math.min(25, Number.isFinite(rawErr) ? rawErr : 1.0)).toFixed(2)),
     repeatability_mm:
       isMulti && shotCount > 1 && typeof ms.repeatabilityMm === 'number' && Number.isFinite(ms.repeatabilityMm)
         ? Number(Math.max(0, Math.min(25, ms.repeatabilityMm)).toFixed(2))
@@ -1016,7 +1004,10 @@ function bindControls() {
       const cardRect = card.getBoundingClientRect();
       const padLeft = parseFloat(window.getComputedStyle(trackEl).paddingLeft) || 0;
       const maxScroll = Math.max(0, trackEl.scrollWidth - trackEl.clientWidth);
-      const targetLeft = Math.min(maxScroll, Math.max(0, trackEl.scrollLeft + (cardRect.left - trackRect.left) - padLeft));
+      const targetLeft = Math.min(
+        maxScroll,
+        Math.max(0, trackEl.scrollLeft + (cardRect.left - trackRect.left) - padLeft),
+      );
       const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       clearProgrammaticLock();
       if (!reduceMotion && Math.abs(targetLeft - trackEl.scrollLeft) > 2) {
@@ -1515,11 +1506,7 @@ async function handleUploadedFiles(files) {
     return;
   }
 
-  const seenHashes = new Set(
-    isDemoOnly
-      ? []
-      : state.shots.map((s) => s.fileHash).filter(Boolean),
-  );
+  const seenHashes = new Set(isDemoOnly ? [] : state.shots.map((s) => s.fileHash).filter(Boolean));
 
   let added = 0;
   let skippedDuplicates = 0;
@@ -1650,13 +1637,7 @@ function createThumbnailDataUrl(srcCanvas) {
   }
 }
 
-function addDecodedCanvasAsShot(
-  canvas,
-  focalLength35mm = null,
-  isDemo = false,
-  shouldScroll = false,
-  fileHash = null,
-) {
+function addDecodedCanvasAsShot(canvas, focalLength35mm = null, isDemo = false, shouldScroll = false, fileHash = null) {
   state.savedSpecSession = null;
 
   if (isDemo || (state.shots.length === 1 && state.shots[0].isDemo)) {
@@ -1813,12 +1794,7 @@ function runFullDetectionForShot(shot) {
   shot.cardInfo = cardRes;
   shot.cardDetected = cardRes.detected;
   shot.cardConfidence = cardRes.confidence;
-  shot.calibration = buildCardCalibration(
-    cardRes.corners,
-    shot.sourceW,
-    shot.sourceH,
-    shot.focalLength35mm,
-  );
+  shot.calibration = buildCardCalibration(cardRes.corners, shot.sourceW, shot.sourceH, shot.focalLength35mm);
 
   // Fallback guard so calibration/metrics are never left uninitialized if detector returns degenerate geometry
   if (!shot.calibration) {
@@ -1865,12 +1841,7 @@ function runFingerDetectionForShot(shot, t0 = performance.now()) {
 
 function recomputeShotMetrics(shot) {
   if (!shot.calibration || !shot.fingers) return;
-  shot.metrics = computeFingerMetrics(
-    shot.fingers,
-    shot.calibration,
-    shot.fingerHeightMm,
-    shot.baselineAngleDeg,
-  );
+  shot.metrics = computeFingerMetrics(shot.fingers, shot.calibration, shot.fingerHeightMm, shot.baselineAngleDeg);
   shot.qualityReport = computeShotQuality(shot);
 }
 
@@ -2132,7 +2103,18 @@ function renderShotTray({ restoreFocus = false } = {}) {
       badgeText = `Outlier (${formatVal(st.outlierDiffMm)})`;
     }
 
-    return { shot, index: i, isActive, subText, qualityGrade, qualityLabel, gradeTipHtml, warnCls, badgeText, badgeBad };
+    return {
+      shot,
+      index: i,
+      isActive,
+      subText,
+      qualityGrade,
+      qualityLabel,
+      gradeTipHtml,
+      warnCls,
+      badgeText,
+      badgeBad,
+    };
   });
 
   if (dom.shotTrayList.dataset.layoutKey === layoutKey) {
@@ -2245,9 +2227,7 @@ function renderShotTray({ restoreFocus = false } = {}) {
     });
 
     if (trayHadFocus && state.activeShotId) {
-      dom.shotTrayList
-        .querySelector(`[data-shot-id="${state.activeShotId}"]`)
-        ?.focus({ preventScroll: true });
+      dom.shotTrayList.querySelector(`[data-shot-id="${state.activeShotId}"]`)?.focus({ preventScroll: true });
     }
   }
 
@@ -2266,24 +2246,20 @@ function renderShotTray({ restoreFocus = false } = {}) {
   if (isDemoOnly) {
     nudgeMsg = `Select 1–${MAX_SHOTS} real photos of your hand (or both hands) to measure your exact offsets.`;
   } else if (ms?.unreliable) {
-    nudgeMsg = 'Could not reliably detect a card and 4 fingers. Retake following Steps 1–3, or drag the handles manually.';
+    nudgeMsg =
+      'Could not reliably detect a card and 4 fingers. Retake following Steps 1–3, or drag the handles manually.';
   } else if (ms?.hasUnreliableShots) {
     nudgeMsg = `${ms.usedCount} of ${count} photos used (low-confidence shot excluded). Remove the flagged photo or drag its handles manually.`;
   } else if (usedCount === 1) {
     nudgeMsg =
       'Instant result ready! For ~40% tighter accuracy, lift your hand, relax, and add 2 more photos (or your other hand) to average out variation.';
   } else if (usedCount === 2) {
-    nudgeMsg =
-      `2-photo${bilateralLabel} average active. Add 1 more photo (3+ total) so we can verify repeatability and catch any outlier.`;
+    nudgeMsg = `2-photo${bilateralLabel} average active. Add 1 more photo (3+ total) so we can verify repeatability and catch any outlier.`;
   } else {
     nudgeMsg = '';
   }
 
-  const pillCls = isDemoOnly
-    ? ''
-    : pillDone
-      ? 'shot-tray__pill--done'
-      : 'shot-tray__pill--warn';
+  const pillCls = isDemoOnly ? '' : pillDone ? 'shot-tray__pill--done' : 'shot-tray__pill--warn';
   dom.shotTrayNudge.innerHTML = nudgeMsg
     ? `<span class="shot-tray__pill ${pillCls}">${pillText}</span><span>${nudgeMsg}</span>`
     : `<span class="shot-tray__pill ${pillCls}">${pillText}</span>`;
@@ -2555,11 +2531,9 @@ function renderGuaranteeStatus(ms) {
   }
   const qualityHint = hintParts.length ? ` (${hintParts.join('; ')}.)` : '';
   if (state.shots.length >= MAX_SHOTS) {
-    dom.orderGuaranteeText.textContent =
-      `Maximum ${MAX_SHOTS} photos reached. Remove or verify an existing photo to unlock our Perfect-Fit Reprint Guarantee.${qualityHint} Breakage under normal climbing load is always covered.`;
+    dom.orderGuaranteeText.textContent = `Maximum ${MAX_SHOTS} photos reached. Remove or verify an existing photo to unlock our Perfect-Fit Reprint Guarantee.${qualityHint} Breakage under normal climbing load is always covered.`;
   } else {
-    dom.orderGuaranteeText.textContent =
-      `Add ${needed} more high-quality photo${needed === 1 ? '' : 's'} (rated Good or Great) to unlock our Perfect-Fit Reprint Guarantee.${qualityHint} Breakage under normal climbing load is always covered.`;
+    dom.orderGuaranteeText.textContent = `Add ${needed} more high-quality photo${needed === 1 ? '' : 's'} (rated Good or Great) to unlock our Perfect-Fit Reprint Guarantee.${qualityHint} Breakage under normal climbing load is always covered.`;
   }
 }
 
@@ -2591,7 +2565,9 @@ function renderQualityReport(shot, ms) {
 
   dom.qualityBadge.className = `quality-badge quality-badge--${grade}`;
   if (isUnreliable) {
-    dom.qualityBadgeText.textContent = isSavedSession ? 'Low Confidence · Rescan Required' : 'Low Confidence · Verify or Retake';
+    dom.qualityBadgeText.textContent = isSavedSession
+      ? 'Low Confidence · Rescan Required'
+      : 'Low Confidence · Verify or Retake';
   } else if (isSavedSession) {
     dom.qualityBadgeText.textContent =
       ms.shotCount > 1
@@ -2612,9 +2588,7 @@ function renderQualityReport(shot, ms) {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
 
-    const title = isUnreliable
-      ? 'Low Measurement Confidence'
-      : `Estimated Tolerance: ${errStr} (${gradeLabel})`;
+    const title = isUnreliable ? 'Low Measurement Confidence' : `Estimated Tolerance: ${errStr} (${gradeLabel})`;
 
     let meaning;
     if (isUnreliable) {

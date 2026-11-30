@@ -31,14 +31,7 @@ export function renderSampleDemoCanvas(width = 1200, height = 1440) {
   const ctx = canvas.getContext('2d');
 
   // 1. Clean, neutral light-gray / warm-white matte tabletop (ideal high-contrast background)
-  const bgGrad = ctx.createRadialGradient(
-    width * 0.5,
-    height * 0.42,
-    60,
-    width * 0.5,
-    height * 0.5,
-    height * 0.78,
-  );
+  const bgGrad = ctx.createRadialGradient(width * 0.5, height * 0.42, 60, width * 0.5, height * 0.5, height * 0.78);
   bgGrad.addColorStop(0, '#eeece7');
   bgGrad.addColorStop(0.7, '#e4e1da');
   bgGrad.addColorStop(1, '#d6d2c9');

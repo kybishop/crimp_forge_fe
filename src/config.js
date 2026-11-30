@@ -22,11 +22,11 @@ export function resolveApiBaseUrl(
 
 export const CARD = {
   /** ISO/IEC 7810 ID-1 standard card width in millimeters */
-  WIDTH_MM: 85.60,
+  WIDTH_MM: 85.6,
   /** ISO/IEC 7810 ID-1 standard card height in millimeters */
   HEIGHT_MM: 53.98,
   /** Exact aspect ratio (width / height) */
-  ASPECT_RATIO: 85.60 / 53.98,
+  ASPECT_RATIO: 85.6 / 53.98,
   /** Standard rounded corner radius in millimeters */
   CORNER_RADIUS_MM: 3.18,
   /** Standard thickness in millimeters */

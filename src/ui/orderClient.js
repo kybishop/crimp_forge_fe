@@ -11,7 +11,8 @@ const MAX_WIDTH_MM = 34.0;
 const MIN_SPAN_MM = 38.0;
 const MAX_SPAN_MM = 120.0;
 const TOKEN_REGEX = /^[A-Za-z0-9._~-]+$/;
-const EMAIL_REGEX = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
+const EMAIL_REGEX =
+  /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
 const GRADE_LABELS = {
   great: 'Great',
   good: 'Good',
@@ -56,7 +57,11 @@ export function validateSpecForOrdering(specPayload) {
       return { ok: false, message: 'Both left and right hand measurements are required.' };
     }
     const topMiddle = specPayload.offsetsFromMiddleMm?.middle;
-    if (typeof topMiddle !== 'number' || !Number.isFinite(topMiddle) || Math.abs(topMiddle) > MAX_MIDDLE_ABS_OFFSET_MM) {
+    if (
+      typeof topMiddle !== 'number' ||
+      !Number.isFinite(topMiddle) ||
+      Math.abs(topMiddle) > MAX_MIDDLE_ABS_OFFSET_MM
+    ) {
       return { ok: false, message: 'Middle finger baseline offset must be 0.0 mm.' };
     }
     handsToCheck.push(['Left', specPayload.byHand.left], ['Right', specPayload.byHand.right]);
@@ -321,11 +326,7 @@ export async function saveSpecLead({
   };
 }
 
-export async function fetchSavedSpec({
-  token,
-  apiBaseUrl = SITE_CONFIG.API_BASE_URL,
-  fetchImpl = globalThis.fetch,
-}) {
+export async function fetchSavedSpec({ token, apiBaseUrl = SITE_CONFIG.API_BASE_URL, fetchImpl = globalThis.fetch }) {
   if (!token || token.length < 16 || !TOKEN_REGEX.test(token)) {
     throw new Error('Missing or invalid saved spec token.');
   }
@@ -418,11 +419,17 @@ export function buildCombinedMetricsFromSavedSpec(handSpec, qualitySummary = {})
   if (isBilateral) {
     leftCount = Math.max(
       1,
-      toFiniteInt(qs.left_count, toFiniteInt(handSpec.multiShot?.leftCount, toFiniteInt(handSpec.byHand.left.shotCount, 1))),
+      toFiniteInt(
+        qs.left_count,
+        toFiniteInt(handSpec.multiShot?.leftCount, toFiniteInt(handSpec.byHand.left.shotCount, 1)),
+      ),
     );
     rightCount = Math.max(
       1,
-      toFiniteInt(qs.right_count, toFiniteInt(handSpec.multiShot?.rightCount, toFiniteInt(handSpec.byHand.right.shotCount, 1))),
+      toFiniteInt(
+        qs.right_count,
+        toFiniteInt(handSpec.multiShot?.rightCount, toFiniteInt(handSpec.byHand.right.shotCount, 1)),
+      ),
     );
     shotCount = Math.max(
       leftCount + rightCount,
@@ -449,9 +456,7 @@ export function buildCombinedMetricsFromSavedSpec(handSpec, qualitySummary = {})
     : typeof qs.grade_label === 'string' && qs.grade_label.trim()
       ? qs.grade_label
       : GRADE_LABELS[grade];
-  const highQualityCount = unreliable
-    ? 0
-    : Math.max(0, Math.min(shotCount, toFiniteInt(qs.high_quality_count, 0)));
+  const highQualityCount = unreliable ? 0 : Math.max(0, Math.min(shotCount, toFiniteInt(qs.high_quality_count, 0)));
   const combinedErrorMm =
     typeof qs.combined_error_mm === 'number' && Number.isFinite(qs.combined_error_mm) && qs.combined_error_mm >= 0
       ? qs.combined_error_mm
@@ -541,11 +546,7 @@ export function buildCombinedMetricsFromSavedSpec(handSpec, qualitySummary = {})
   };
 }
 
-export async function fetchOrderStatus({
-  token,
-  apiBaseUrl = SITE_CONFIG.API_BASE_URL,
-  fetchImpl = globalThis.fetch,
-}) {
+export async function fetchOrderStatus({ token, apiBaseUrl = SITE_CONFIG.API_BASE_URL, fetchImpl = globalThis.fetch }) {
   if (!token || token.length < 16) {
     throw new Error('Missing or invalid order status token.');
   }

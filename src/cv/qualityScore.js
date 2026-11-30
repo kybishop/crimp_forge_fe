@@ -18,7 +18,8 @@ export function evaluatePhotoQuality({
     return null;
   }
 
-  const calibEdited = calibrationManuallyEdited !== null ? Boolean(calibrationManuallyEdited) : Boolean(manuallyAdjusted);
+  const calibEdited =
+    calibrationManuallyEdited !== null ? Boolean(calibrationManuallyEdited) : Boolean(manuallyAdjusted);
   const fingersEdited = fingersManuallyEdited !== null ? Boolean(fingersManuallyEdited) : Boolean(manuallyAdjusted);
 
   const checks = [];
@@ -82,11 +83,14 @@ export function evaluatePhotoQuality({
     tiltStatus = 'bad';
     tiltValue = `${skewPct.toFixed(0)}% perspective`;
     tiltTip = 'Extreme perspective tilt: hold the camera flat overhead, or verify the blue corners are on a real card.';
-    unreliableReasons.push(`Extreme perspective distortion (${skewPct.toFixed(0)}%): camera was not overhead or wrong rectangle detected.`);
+    unreliableReasons.push(
+      `Extreme perspective distortion (${skewPct.toFixed(0)}%): camera was not overhead or wrong rectangle detected.`,
+    );
   } else if (skew >= 1.18) {
     tiltStatus = 'warn';
     tiltValue = `${skewPct.toFixed(0)}% perspective`;
-    tiltTip = 'Steep camera angle: homography un-warps the table, but holding the phone flatter reduces knuckle parallax.';
+    tiltTip =
+      'Steep camera angle: homography un-warps the table, but holding the phone flatter reduces knuckle parallax.';
   } else if (skew >= 1.07) {
     tiltValue = `${skewPct.toFixed(0)}% un-warped`;
     tiltTip = 'Mild perspective tilt cleanly un-warped via card homography.';
@@ -114,7 +118,8 @@ export function evaluatePhotoQuality({
   if (camMm < 240 && dz > 0) {
     parStatus = 'warn';
     parValue = `Close (~${camCm} cm)`;
-    parTip = 'Phone was fairly close to your hand. Stepping back to ~1.5 ft with your normal 1× camera cuts parallax error in half.';
+    parTip =
+      'Phone was fairly close to your hand. Stepping back to ~1.5 ft with your normal 1× camera cuts parallax error in half.';
   } else if (camMm > 950) {
     parStatus = 'warn';
     parValue = `Far (~${camCm} cm)`;
@@ -142,7 +147,8 @@ export function evaluatePhotoQuality({
     contrastErrMm = 4.2;
     contrastStatus = 'bad';
     contrastValue = 'Fingers not found';
-    contrastTip = 'Could not detect 4 fingers below the card. Retake on a plain surface or drag the 4 colored markers manually.';
+    contrastTip =
+      'Could not detect 4 fingers below the card. Retake on a plain surface or drag the 4 colored markers manually.';
     unreliableReasons.push('Could not detect your 4 fingers below the card.');
   } else if (labContrast > 0 && labContrast < 16) {
     contrastErrMm = 1.2;
@@ -219,7 +225,8 @@ export function evaluatePhotoQuality({
     sanityErrMm = 3.2;
     sanityStatus = 'bad';
     sanityValue = 'Not below card';
-    sanityTip = 'Detected fingers are far away from the card edge. Verify markers or retake with fingers ~1 cm below the card.';
+    sanityTip =
+      'Detected fingers are far away from the card edge. Verify markers or retake with fingers ~1 cm below the card.';
     unreliableReasons.push('Detected fingers are not positioned beneath the card.');
   } else if (residualHandTilt >= 4.5 && Math.abs(creaseDeg) <= 15) {
     sanityErrMm = Math.min(1.4, Math.sin((residualHandTilt * Math.PI) / 180) * 24);
@@ -239,10 +246,7 @@ export function evaluatePhotoQuality({
   // Combine physical error terms in quadrature
   const combinedMm = Math.hypot(resErrMm, lockErrMm, tiltErrMm, parallaxErrMm, contrastErrMm, sanityErrMm);
   const unreliable = unreliableReasons.length > 0;
-  const estimatedErrorMm = Math.max(
-    unreliable ? 4.5 : 0.4,
-    Math.min(8.0, Math.round(combinedMm * 10) / 10),
-  );
+  const estimatedErrorMm = Math.max(unreliable ? 4.5 : 0.4, Math.min(8.0, Math.round(combinedMm * 10) / 10));
 
   const badCount = checks.filter((c) => c.status === 'bad').length;
   const warnCount = checks.filter((c) => c.status === 'warn').length;
@@ -261,8 +265,7 @@ export function evaluatePhotoQuality({
   }
 
   // Pick the highest-priority actionable tip (bad before warn)
-  const firstIssue =
-    checks.find((c) => c.status === 'bad') || checks.find((c) => c.status === 'warn') || null;
+  const firstIssue = checks.find((c) => c.status === 'bad') || checks.find((c) => c.status === 'warn') || null;
   const topTip = firstIssue
     ? `${firstIssue.label}: ${firstIssue.tip}`
     : 'Clean overhead photo: measurements should be within your target tolerance.';
@@ -428,12 +431,7 @@ export function evaluateLiveCameraFrame(rgba, w, h, tiltDeg = null) {
   const hasWarn = badges.some((b) => b.status === 'warn');
   const status = hasBad ? 'poor' : hasWarn ? 'adjust' : 'ready';
 
-  const headline =
-    levelTip ||
-    focusTip ||
-    lightTip ||
-    frameTip ||
-    'Looks sharp & level. Ready to capture ✓';
+  const headline = levelTip || focusTip || lightTip || frameTip || 'Looks sharp & level. Ready to capture ✓';
 
   return {
     status,
