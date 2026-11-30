@@ -781,7 +781,7 @@ async function hydrateSavedSpecFromToken(token, { replaceExisting = false } = {}
     dom.resultsSection.hidden = false;
     renderResults();
     dom.resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    showToast('Loaded your saved hand profile — ready to order!');
+    showToast('Loaded your saved hand profile, ready to order!');
     trackEvent('saved_spec_resumed', {
       isBilateral: Boolean(combinedMetrics.multiShot?.isBilateral),
       shots: combinedMetrics.multiShot?.shotCount || 1,
@@ -1616,8 +1616,8 @@ async function handleUploadedFiles(files) {
   } else if (skippedDuplicates > 0 && added === 0) {
     showToast(
       skippedDuplicates === 1
-        ? 'Duplicate photo skipped — please use a different photo for each shot.'
-        : `Skipped ${skippedDuplicates} duplicate photos — please use a different photo for each shot.`,
+        ? 'Duplicate photo skipped. Please use a different photo for each shot.'
+        : `Skipped ${skippedDuplicates} duplicate photos. Please use a different photo for each shot.`,
     );
   } else if (skippedDuplicates > 0 && added > 0) {
     showToast(
@@ -2324,7 +2324,7 @@ function syncEdgePreviewNote() {
   if (isSavedSession) {
     dom.edgePreviewNote.textContent = isExpanded
       ? '1:1 relative scale · loaded from your saved hand profile'
-      : 'Loaded from your saved profile — click to inspect 1:1 profile & specs';
+      : 'Loaded from your saved profile: click to inspect 1:1 profile & specs';
   } else {
     dom.edgePreviewNote.textContent = isExpanded
       ? '1:1 relative scale · updates live as you drag markers'
@@ -2522,7 +2522,7 @@ function renderGuaranteeStatus(ms) {
   if (unlocked) {
     dom.orderGuaranteePill.textContent = `✓ Unlocked (${highQualityCount} High-Quality Photos)`;
     dom.orderGuaranteeText.textContent =
-      "If your custom Unlevel Alpha doesn't feel dialed in, send us a quick photo of your hand on the block—we'll adjust your profile and reprint it free. If it ever breaks under normal climbing load, we'll replace it.";
+      "If your custom Unlevel Alpha doesn't feel quite right, send us a quick photo of your hand on the block and we'll adjust your profile and reprint it free. If it ever breaks under normal climbing load, we'll replace it.";
     return;
   }
 
@@ -2539,7 +2539,7 @@ function renderGuaranteeStatus(ms) {
   const hintParts = [];
   if (outlierCount > 0) {
     hintParts.push(
-      `${outlierCount} photo${outlierCount === 1 ? ' was' : 's were'} flagged as an outlier—verify handles or remove ${outlierCount === 1 ? 'it' : 'them'}`,
+      `${outlierCount} photo${outlierCount === 1 ? ' was' : 's were'} flagged as an outlier, verify handles or remove ${outlierCount === 1 ? 'it' : 'them'}`,
     );
   }
   if (lowQualityCount > 0) {
@@ -2550,7 +2550,7 @@ function renderGuaranteeStatus(ms) {
   const qualityHint = hintParts.length ? ` (${hintParts.join('; ')}.)` : '';
   if (state.shots.length >= MAX_SHOTS) {
     dom.orderGuaranteeText.textContent =
-      `Maximum ${MAX_SHOTS} photos reached—remove or verify an existing photo to unlock our Perfect-Fit Reprint Guarantee.${qualityHint} Breakage under normal climbing load is always covered.`;
+      `Maximum ${MAX_SHOTS} photos reached. Remove or verify an existing photo to unlock our Perfect-Fit Reprint Guarantee.${qualityHint} Breakage under normal climbing load is always covered.`;
   } else {
     dom.orderGuaranteeText.textContent =
       `Add ${needed} more high-quality photo${needed === 1 ? '' : 's'} (rated Good or Great) to unlock our Perfect-Fit Reprint Guarantee.${qualityHint} Breakage under normal climbing load is always covered.`;
@@ -2616,9 +2616,9 @@ function renderQualityReport(shot, ms) {
         ? 'Detection confidence on this saved profile is too low to estimate an accurate millimeter tolerance. Start a fresh scan in Step 1.'
         : 'Detection confidence is too low to estimate an accurate millimeter tolerance. Retake following Steps 1–3 or drag the handles manually above.';
     } else if (errMm <= 1.1) {
-      meaning = `Your measured offsets are estimated within ${errStr} of your true half-crimp — well inside normal fingertip skin-pad compliance (~1–2 mm).`;
+      meaning = `Your measured offsets are estimated within ${errStr} of your true half-crimp, smaller than the natural give of your fingertip pads (~1–2 mm).`;
     } else if (errMm <= 1.8) {
-      meaning = `Your measured offsets are estimated within ${errStr} of your true half-crimp — comfortably within fingertip skin-pad compliance (~1–2 mm).`;
+      meaning = `Your measured offsets are estimated within ${errStr} of your true half-crimp, well within the natural give of your fingertip pads (~1–2 mm).`;
     } else {
       meaning = isSavedSession
         ? `Current tolerance is ${errStr}. Scanning 3+ flat overhead photos in Step 1 will tighten this estimate.`
