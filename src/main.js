@@ -52,6 +52,10 @@ const dom = {
   heroDemoBtn: document.getElementById('hero-demo-btn'),
   galleryTabs: document.querySelectorAll('[data-gallery-tab]'),
   gallerySlides: document.querySelectorAll('[data-gallery-slide]'),
+  proofGrid: document.getElementById('proof-grid'),
+  proofDots: document.querySelectorAll('[data-proof-dot]'),
+  tipsGrid: document.getElementById('tips-grid'),
+  tipDots: document.querySelectorAll('[data-tip-dot]'),
 
   dropZone: document.getElementById('drop-zone'),
   fileInput: document.getElementById('file-input'),
@@ -78,9 +82,12 @@ const dom = {
 
   resetMarkersBtn: document.getElementById('reset-markers-btn'),
 
+  baselineDetails: document.getElementById('baseline-details'),
   baselineSlider: document.getElementById('baseline-slider'),
   baselineVal: document.getElementById('baseline-val'),
   baselineResetBtn: document.getElementById('baseline-reset-btn'),
+  baselineTip: document.getElementById('baseline-tip'),
+  baselineTipBtn: document.getElementById('baseline-tip-btn'),
 
   editorCanvas: document.getElementById('editor-canvas'),
   edgePreviewContainer: document.getElementById('edge-preview-container'),
@@ -95,6 +102,8 @@ const dom = {
   savedSpecClearBtn: document.getElementById('saved-spec-clear-btn'),
   unreliableBanner: document.getElementById('unreliable-banner'),
   unreliableBannerText: document.getElementById('unreliable-banner-text'),
+  specSheetToggleBtn: document.getElementById('spec-sheet-toggle-btn'),
+  specSheetBody: document.getElementById('spec-sheet-body'),
   edgePreviewNote: document.getElementById('edge-preview-note'),
 
   orderCard: document.getElementById('order-card'),
@@ -111,8 +120,7 @@ const dom = {
   orderGuaranteeHandTip: document.getElementById('order-guarantee-hand-tip'),
   orderGuaranteeActions: document.getElementById('order-guarantee-actions'),
   guaranteeAddPhotoBtn: document.getElementById('guarantee-add-photo-btn'),
-  guaranteeRefs: document.querySelectorAll('.guarantee-ref'),
-  saveSpecEmailBtn: document.getElementById('save-spec-email-btn'),
+  guaranteeTips: document.querySelectorAll('.guarantee-tip'),
   downloadSpecPngBtn: document.getElementById('download-spec-png-btn'),
 
   saveSpecModal: {
@@ -775,7 +783,7 @@ async function hydrateSavedSpecFromToken(token, { replaceExisting = false } = {}
     dom.resultsSection.hidden = false;
     renderResults();
     dom.resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    showToast('Loaded your saved hand profile — ready to order!');
+    showToast('Loaded your saved hand profile. Ready to order!');
     trackEvent('saved_spec_resumed', {
       isBilateral: Boolean(combinedMetrics.multiShot?.isBilateral),
       shots: combinedMetrics.multiShot?.shotCount || 1,
@@ -875,17 +883,17 @@ function bindControls() {
   dom.clearShotsBtn?.addEventListener('click', clearAllShots);
   dom.savedSpecClearBtn?.addEventListener('click', clearAllShots);
 
-  // Smooth scroll + fading highlight when clicking guarantee '*' references
-  dom.guaranteeRefs.forEach((link) => {
-    link.addEventListener('click', (e) => {
-      const targetId = link.getAttribute('href')?.replace(/^#/, '');
-      const targetEl = targetId ? document.getElementById(targetId) : null;
-      if (!targetEl) return;
+  // Guarantee '*' tooltip toggle (hover on desktop + tap/outside-tap/Esc on mobile)
+  dom.guaranteeTips.forEach((tip) => {
+    const btn = tip.querySelector('.guarantee-ref');
+    if (!btn) return;
+    btn.addEventListener('click', (e) => {
       e.preventDefault();
-      targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      targetEl.classList.remove('faq-item--flash');
-      void targetEl.offsetWidth;
-      targetEl.classList.add('faq-item--flash');
+      e.stopPropagation();
+      const willOpen = !tip.classList.contains('guarantee-tip--open');
+      closeAllPopovers({ except: willOpen ? tip : null });
+      tip.classList.toggle('guarantee-tip--open', willOpen);
+      btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
     });
   });
 
@@ -977,16 +985,134 @@ function bindControls() {
     });
   });
 
-  // Dismiss any open shot-card quality tooltips on outside click or Escape
-  document.addEventListener('click', (e) => {
-    if (!e.target.closest('.shot-card__grade-wrap')) {
-      closeAllShotGradeTips();
+  // Mobile horizontal scroll-snap carousel pagination dots (Proof Strip & Step 1 Measure Steps)
+  const bindScrollSnapCarousel = (trackEl, cardSelector, dotsNodeList, activeClass) => {
+    if (!trackEl || !dotsNodeList?.length) return;
+    const cards = Array.from(trackEl.querySelectorAll(cardSelector));
+    const dotsArr = Array.from(dotsNodeList);
+    if (!cards.length) return;
+
+    const setActiveDot = (activeIdx) => {
+      dotsArr.forEach((dot, i) => {
+        const active = i === activeIdx;
+        dot.classList.toggle(activeClass, active);
+        dot.setAttribute('aria-current', active ? 'true' : 'false');
+      });
+    };
+    let programmaticLock = false;
+    let programmaticTimer = 0;
+    const clearProgrammaticLock = () => {
+      programmaticLock = false;
+      if (programmaticTimer) {
+        window.clearTimeout(programmaticTimer);
+        programmaticTimer = 0;
+      }
+    };
+    const scrollToCard = (idx, { focusDot = false } = {}) => {
+      const clamped = Math.max(0, Math.min(cards.length - 1, idx));
+      const card = cards[clamped];
+      if (!card) return;
+      const trackRect = trackEl.getBoundingClientRect();
+      const cardRect = card.getBoundingClientRect();
+      const padLeft = parseFloat(window.getComputedStyle(trackEl).paddingLeft) || 0;
+      const maxScroll = Math.max(0, trackEl.scrollWidth - trackEl.clientWidth);
+      const targetLeft = Math.min(maxScroll, Math.max(0, trackEl.scrollLeft + (cardRect.left - trackRect.left) - padLeft));
+      const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      clearProgrammaticLock();
+      if (!reduceMotion && Math.abs(targetLeft - trackEl.scrollLeft) > 2) {
+        programmaticLock = true;
+        programmaticTimer = window.setTimeout(() => {
+          clearProgrammaticLock();
+          syncDotFromScroll();
+        }, 500);
+      }
+      trackEl.scrollTo({ left: targetLeft, behavior: reduceMotion ? 'auto' : 'smooth' });
+      setActiveDot(clamped);
+      if (focusDot) dotsArr[clamped]?.focus();
+    };
+    const syncDotFromScroll = () => {
+      if (programmaticLock) return;
+      const maxScroll = trackEl.scrollWidth - trackEl.clientWidth;
+      let activeIdx = 0;
+      if (maxScroll <= 1 || trackEl.scrollLeft <= 4) {
+        activeIdx = 0;
+      } else if (trackEl.scrollLeft >= maxScroll - 4) {
+        activeIdx = cards.length - 1;
+      } else {
+        const trackRect = trackEl.getBoundingClientRect();
+        const padLeft = parseFloat(window.getComputedStyle(trackEl).paddingLeft) || 0;
+        const anchorX = trackRect.left + padLeft;
+        let bestDist = Infinity;
+        cards.forEach((card, i) => {
+          const dist = Math.abs(card.getBoundingClientRect().left - anchorX);
+          if (dist < bestDist) {
+            bestDist = dist;
+            activeIdx = i;
+          }
+        });
+      }
+      setActiveDot(activeIdx);
+    };
+
+    dotsArr.forEach((dot, idx) => {
+      dot.addEventListener('click', () => scrollToCard(idx));
+      dot.addEventListener('keydown', (e) => {
+        let nextIdx = null;
+        if (e.key === 'ArrowRight') nextIdx = (idx + 1) % dotsArr.length;
+        else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + dotsArr.length) % dotsArr.length;
+        else if (e.key === 'Home') nextIdx = 0;
+        else if (e.key === 'End') nextIdx = dotsArr.length - 1;
+        if (nextIdx !== null) {
+          e.preventDefault();
+          scrollToCard(nextIdx, { focusDot: true });
+        }
+      });
+    });
+
+    let scrollRaf = 0;
+    const scheduleSync = () => {
+      if (scrollRaf) return;
+      scrollRaf = window.requestAnimationFrame(() => {
+        scrollRaf = 0;
+        syncDotFromScroll();
+      });
+    };
+    trackEl.addEventListener('scroll', scheduleSync, { passive: true });
+    trackEl.addEventListener('scrollend', () => {
+      clearProgrammaticLock();
+      syncDotFromScroll();
+    });
+    window.addEventListener('resize', scheduleSync, { passive: true });
+  };
+
+  bindScrollSnapCarousel(dom.proofGrid, '.proof-card', dom.proofDots, 'carousel-dots__btn--active');
+  bindScrollSnapCarousel(dom.tipsGrid, '.tip-card', dom.tipDots, 'carousel-dots__btn--active');
+
+  // Dismiss any open popover/tooltip on outside tap/click (pointerdown works reliably on iOS Safari) or Escape
+  document.addEventListener('pointerdown', (e) => {
+    const target = e.target;
+    if (
+      target?.closest?.(
+        '.guarantee-tip, #baseline-tip, #pose-hint, #quality-badge-wrap, .shot-card__grade-wrap, .header-origin',
+      )
+    ) {
+      return;
     }
+    closeAllPopovers();
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      closeAllShotGradeTips({ blurActive: true });
+      closeAllPopovers();
     }
+  });
+
+  // Collapsible 1:1 Edge Profile & Millimeter Spec Breakdown toggle
+  dom.specSheetToggleBtn?.addEventListener('click', () => {
+    if (!dom.specSheetBody) return;
+    const willOpen = dom.specSheetBody.hidden;
+    dom.specSheetBody.hidden = !willOpen;
+    dom.specSheetToggleBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    syncEdgePreviewNote();
   });
 
   // Shareable PNG Spec Card download
@@ -1039,7 +1165,6 @@ function bindControls() {
     requestAnimationFrame(() => m.emailInput?.focus());
   };
 
-  dom.saveSpecEmailBtn?.addEventListener('click', (e) => openSaveSpecModal(e.currentTarget));
   dom.orderSaveSpecLink?.addEventListener('click', (e) => openSaveSpecModal(e.currentTarget));
   dom.saveSpecModal?.closeBtn?.addEventListener('click', () => closeSaveSpecModal());
   dom.saveSpecModal?.cancelBtn?.addEventListener('click', () => closeSaveSpecModal());
@@ -1171,7 +1296,7 @@ function bindControls() {
     if (!shot) return;
     const deg = parseFloat(dom.baselineSlider.value) || 0;
     shot.baselineAngleDeg = deg;
-    dom.baselineVal.textContent = `${deg >= 0 ? '+' : ''}${deg.toFixed(1)}°`;
+    dom.baselineVal.textContent = Math.abs(deg) < 0.05 ? '0.0°' : `${deg > 0 ? '+' : ''}${deg.toFixed(1)}°`;
     recomputeShotMetrics(shot);
     recomputeCombinedAndRender();
   });
@@ -1185,64 +1310,49 @@ function bindControls() {
     recomputeCombinedAndRender();
   });
 
-  // Inline '?' pose example toggle (supports tap on mobile + Esc/outside-click dismiss)
+  // Inline '?' baseline angle trim tooltip (hover on desktop + tap/outside-tap/Esc on mobile)
+  if (dom.baselineTip && dom.baselineTipBtn) {
+    dom.baselineTipBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const willOpen = !dom.baselineTip.classList.contains('baseline-tip--open');
+      closeAllPopovers({ except: willOpen ? dom.baselineTip : null });
+      dom.baselineTip.classList.toggle('baseline-tip--open', willOpen);
+      dom.baselineTipBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    });
+  }
+
+  // Inline '?' pose example toggle (supports tap on mobile + Esc/outside-tap dismiss)
   if (dom.poseHint && dom.poseHintBtn) {
-    const setPoseHintOpen = (open) => {
-      dom.poseHint.classList.toggle('pose-hint--open', open);
-      dom.poseHintBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    };
     dom.poseHintBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      setPoseHintOpen(!dom.poseHint.classList.contains('pose-hint--open'));
-    });
-    document.addEventListener('click', (e) => {
-      if (!dom.poseHint.contains(e.target)) setPoseHintOpen(false);
-    });
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') setPoseHintOpen(false);
+      const willOpen = !dom.poseHint.classList.contains('pose-hint--open');
+      closeAllPopovers({ except: willOpen ? dom.poseHint : null });
+      dom.poseHint.classList.toggle('pose-hint--open', willOpen);
+      dom.poseHintBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
     });
   }
 
-  // Quality badge tap/Escape toggle (desktop also works on hover/focus)
+  // Quality badge tap/Escape toggle (desktop also works on hover)
   if (dom.qualityBadgeWrap && dom.qualityBadge) {
-    const setQualityTipOpen = (open) => {
-      dom.qualityBadgeWrap.classList.toggle('quality-badge-wrap--open', open);
-      dom.qualityBadge.setAttribute('aria-expanded', open ? 'true' : 'false');
-    };
     dom.qualityBadge.addEventListener('click', (e) => {
       e.stopPropagation();
-      const isOpen = !dom.qualityBadgeWrap.classList.contains('quality-badge-wrap--open');
-      setQualityTipOpen(isOpen);
-      if (!isOpen) dom.qualityBadge.blur();
-    });
-    document.addEventListener('click', (e) => {
-      if (!dom.qualityBadgeWrap.contains(e.target)) setQualityTipOpen(false);
-    });
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
-        setQualityTipOpen(false);
-        if (document.activeElement === dom.qualityBadge) dom.qualityBadge.blur();
-      }
+      const willOpen = !dom.qualityBadgeWrap.classList.contains('quality-badge-wrap--open');
+      closeAllPopovers({ except: willOpen ? dom.qualityBadgeWrap : null });
+      dom.qualityBadgeWrap.classList.toggle('quality-badge-wrap--open', willOpen);
+      dom.qualityBadge.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
     });
   }
 
-  // Header US flag origin tap/Escape toggle (desktop also works on hover/focus)
+  // Header US flag origin tap/Escape toggle (desktop also works on hover)
   const originEl = document.querySelector('.header-origin');
   const originFlagBtn = originEl?.querySelector('.header-origin__flag-btn');
   if (originEl && originFlagBtn) {
     originFlagBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      const isOpen = originEl.classList.toggle('header-origin--open');
-      if (!isOpen) originFlagBtn.blur();
-    });
-    document.addEventListener('click', (e) => {
-      if (!originEl.contains(e.target)) originEl.classList.remove('header-origin--open');
-    });
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
-        originEl.classList.remove('header-origin--open');
-        if (document.activeElement === originFlagBtn) originFlagBtn.blur();
-      }
+      const willOpen = !originEl.classList.contains('header-origin--open');
+      closeAllPopovers({ except: willOpen ? originEl : null });
+      originEl.classList.toggle('header-origin--open', willOpen);
     });
   }
 
@@ -1495,8 +1605,8 @@ async function handleUploadedFiles(files) {
   } else if (skippedDuplicates > 0 && added === 0) {
     showToast(
       skippedDuplicates === 1
-        ? 'Duplicate photo skipped — please use a different photo for each shot.'
-        : `Skipped ${skippedDuplicates} duplicate photos — please use a different photo for each shot.`,
+        ? 'Duplicate photo skipped. Please use a different photo for each shot.'
+        : `Skipped ${skippedDuplicates} duplicate photos. Please use a different photo for each shot.`,
     );
   } else if (skippedDuplicates > 0 && added > 0) {
     showToast(
@@ -1664,6 +1774,16 @@ function clearAllShots() {
   if (dom.savedSpecBanner) {
     dom.savedSpecBanner.hidden = true;
   }
+  if (dom.specSheetBody) {
+    dom.specSheetBody.hidden = true;
+  }
+  if (dom.specSheetToggleBtn) {
+    dom.specSheetToggleBtn.setAttribute('aria-expanded', 'false');
+  }
+  if (dom.baselineDetails) {
+    dom.baselineDetails.open = false;
+  }
+  closeAllPopovers();
   dom.shotTray.hidden = true;
   dom.shotTrayList.innerHTML = '';
   dom.shotTrayList.dataset.layoutKey = '';
@@ -1772,6 +1892,9 @@ function syncActiveShotToUI({ restoreTrayFocus = false } = {}) {
   if (!shot) return;
 
   syncToggleUI();
+  if (dom.baselineDetails && Math.abs(shot.baselineAngleDeg) >= 0.05) {
+    dom.baselineDetails.open = true;
+  }
   editor.setImage(shot.sourceCanvas, shot.sourceRgba, { render: false });
   editor.setState(
     {
@@ -1872,25 +1995,39 @@ function syncCaptureSectionMode() {
   if (dom.guaranteeAddPhotoBtn) dom.guaranteeAddPhotoBtn.disabled = atMaxShots;
 }
 
-function closeAllShotGradeTips({ except = null, blurActive = false } = {}) {
+function closeAllPopovers({ except = null } = {}) {
+  dom.guaranteeTips?.forEach((tip) => {
+    if (tip === except) return;
+    tip.classList.remove('guarantee-tip--open');
+    const btn = tip.querySelector('.guarantee-ref');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  });
+  if (dom.baselineTip && dom.baselineTip !== except) {
+    dom.baselineTip.classList.remove('baseline-tip--open');
+    dom.baselineTipBtn?.setAttribute('aria-expanded', 'false');
+  }
+  if (dom.poseHint && dom.poseHint !== except) {
+    dom.poseHint.classList.remove('pose-hint--open');
+    dom.poseHintBtn?.setAttribute('aria-expanded', 'false');
+  }
+  if (dom.qualityBadgeWrap && dom.qualityBadgeWrap !== except) {
+    dom.qualityBadgeWrap.classList.remove('quality-badge-wrap--open');
+    dom.qualityBadge?.setAttribute('aria-expanded', 'false');
+  }
+  const originEl = document.querySelector('.header-origin');
+  if (originEl && originEl !== except) {
+    originEl.classList.remove('header-origin--open');
+  }
+  closeAllShotGradeTips({ except });
+}
+
+function closeAllShotGradeTips({ except = null } = {}) {
   dom.shotTrayList?.querySelectorAll('.shot-card__grade-wrap--open').forEach((wrap) => {
     if (wrap === except) return;
     wrap.classList.remove('shot-card__grade-wrap--open');
     const btn = wrap.querySelector('.shot-card__grade');
-    if (btn) {
-      btn.setAttribute('aria-expanded', 'false');
-      if (blurActive && document.activeElement === btn) btn.blur();
-    }
+    if (btn) btn.setAttribute('aria-expanded', 'false');
   });
-  if (
-    blurActive &&
-    document.activeElement instanceof HTMLElement &&
-    document.activeElement.classList.contains('shot-card__grade') &&
-    dom.shotTrayList?.contains(document.activeElement) &&
-    (!except || !except.contains(document.activeElement))
-  ) {
-    document.activeElement.blur();
-  }
 }
 
 function positionShotGradeTip(wrap) {
@@ -2093,11 +2230,10 @@ function renderShotTray({ restoreFocus = false } = {}) {
       gradeBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         const willOpen = !wrap.classList.contains('shot-card__grade-wrap--open');
-        closeAllShotGradeTips({ except: wrap });
+        closeAllPopovers({ except: willOpen ? wrap : null });
         if (willOpen) positionShotGradeTip(wrap);
         wrap.classList.toggle('shot-card__grade-wrap--open', willOpen);
         gradeBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-        if (!willOpen) gradeBtn.blur();
       });
     });
 
@@ -2140,11 +2276,7 @@ function renderShotTray({ restoreFocus = false } = {}) {
     nudgeMsg =
       `2-photo${bilateralLabel} average active. Add 1 more photo (3+ total) so we can verify repeatability and catch any outlier.`;
   } else {
-    const rep =
-      ms?.repeatabilityMm != null
-        ? `±${formatVal(ms.repeatabilityMm)} measured spread`
-        : 'active';
-    nudgeMsg = `${usedCount}-photo${bilateralLabel} consensus (${rep}). Click any shot above to inspect or nudge its handles.`;
+    nudgeMsg = '';
   }
 
   const pillCls = isDemoOnly
@@ -2152,10 +2284,9 @@ function renderShotTray({ restoreFocus = false } = {}) {
     : pillDone
       ? 'shot-tray__pill--done'
       : 'shot-tray__pill--warn';
-  dom.shotTrayNudge.innerHTML = `
-    <span class="shot-tray__pill ${pillCls}">${pillText}</span>
-    <span>${nudgeMsg}</span>
-  `;
+  dom.shotTrayNudge.innerHTML = nudgeMsg
+    ? `<span class="shot-tray__pill ${pillCls}">${pillText}</span><span>${nudgeMsg}</span>`
+    : `<span class="shot-tray__pill ${pillCls}">${pillText}</span>`;
 
   // Optional, dismissible non-error tip nudging the user to include the other hand when all shots are the same hand
   if (dom.shotTrayHandTip) {
@@ -2192,6 +2323,21 @@ function renderShotTray({ restoreFocus = false } = {}) {
   }
 }
 
+function syncEdgePreviewNote() {
+  if (!dom.edgePreviewNote) return;
+  const isSavedSession = Boolean(state.savedSpecSession && state.shots.length === 0);
+  const isExpanded = Boolean(dom.specSheetBody && !dom.specSheetBody.hidden);
+  if (isSavedSession) {
+    dom.edgePreviewNote.textContent = isExpanded
+      ? '1:1 relative scale · loaded from your saved hand profile'
+      : 'Loaded from your saved profile: click to inspect 1:1 profile & specs';
+  } else {
+    dom.edgePreviewNote.textContent = isExpanded
+      ? '1:1 relative scale · updates live as you drag markers'
+      : 'Click to inspect 1:1 stepped profile & full millimeter breakdown';
+  }
+}
+
 function renderResults() {
   const shot = getActiveShot();
   const m = state.combinedMetrics;
@@ -2204,11 +2350,7 @@ function renderResults() {
   if (dom.savedSpecBanner) {
     dom.savedSpecBanner.hidden = !isSavedSession;
   }
-  if (dom.edgePreviewNote) {
-    dom.edgePreviewNote.textContent = isSavedSession
-      ? 'Loaded from your saved hand profile'
-      : 'Updates live as you drag markers';
-  }
+  syncEdgePreviewNote();
 
   // Results subtitle reflects multi-shot consensus, saved profile, or unreliable warning (hidden for single photo)
   let subtitleMsg = '';
@@ -2379,14 +2521,14 @@ function renderGuaranteeStatus(ms) {
   if (isDemoOnly) {
     dom.orderGuaranteePill.textContent = `Demo · 0 / ${RECOMMENDED_SHOTS} Photos`;
     dom.orderGuaranteeText.textContent =
-      'Measure your real hand with 3+ high-quality photos (rated Good or Great) to unlock our Perfect-Fit Reprint Guarantee. Breakage under climbing load is always covered.';
+      'Measure your real hand with 3+ high-quality photos (rated Good or Great) to unlock our Perfect-Fit Reprint Guarantee. Breakage under normal climbing load is always covered.';
     return;
   }
 
   if (unlocked) {
     dom.orderGuaranteePill.textContent = `✓ Unlocked (${highQualityCount} High-Quality Photos)`;
     dom.orderGuaranteeText.textContent =
-      "If your custom Unlevel Alpha doesn't feel dialed in, send us a quick photo of your hand on the block—we'll adjust your profile and reprint it free. If it ever breaks under climbing load, we'll replace it.";
+      "If your custom Unlevel Alpha doesn't feel quite right, send us a quick photo of your hand on the block and we'll adjust your profile and reprint it free. If it ever breaks under normal climbing load, we'll replace it.";
     return;
   }
 
@@ -2396,14 +2538,14 @@ function renderGuaranteeStatus(ms) {
 
   if (isSavedSession) {
     dom.orderGuaranteeText.textContent =
-      'Because your original photos never left your device, unlocking our Perfect-Fit Reprint Guarantee requires starting a fresh 3+ photo scan in Step 1 (which replaces this loaded profile). Breakage under climbing load is always covered.';
+      'Because your original photos never left your device, unlocking our Perfect-Fit Reprint Guarantee requires starting a fresh 3+ photo scan in Step 1 (which replaces this loaded profile). Breakage under normal climbing load is always covered.';
     return;
   }
 
   const hintParts = [];
   if (outlierCount > 0) {
     hintParts.push(
-      `${outlierCount} photo${outlierCount === 1 ? ' was' : 's were'} flagged as an outlier—verify handles or remove ${outlierCount === 1 ? 'it' : 'them'}`,
+      `${outlierCount} photo${outlierCount === 1 ? ' was' : 's were'} flagged as an outlier: verify handles or remove ${outlierCount === 1 ? 'it' : 'them'}`,
     );
   }
   if (lowQualityCount > 0) {
@@ -2414,10 +2556,10 @@ function renderGuaranteeStatus(ms) {
   const qualityHint = hintParts.length ? ` (${hintParts.join('; ')}.)` : '';
   if (state.shots.length >= MAX_SHOTS) {
     dom.orderGuaranteeText.textContent =
-      `Maximum ${MAX_SHOTS} photos reached—remove or verify an existing photo to unlock our Perfect-Fit Reprint Guarantee.${qualityHint} Breakage under climbing load is always covered.`;
+      `Maximum ${MAX_SHOTS} photos reached. Remove or verify an existing photo to unlock our Perfect-Fit Reprint Guarantee.${qualityHint} Breakage under normal climbing load is always covered.`;
   } else {
     dom.orderGuaranteeText.textContent =
-      `Add ${needed} more high-quality photo${needed === 1 ? '' : 's'} (rated Good or Great) to unlock our Perfect-Fit Reprint Guarantee.${qualityHint} Breakage under climbing load is always covered.`;
+      `Add ${needed} more high-quality photo${needed === 1 ? '' : 's'} (rated Good or Great) to unlock our Perfect-Fit Reprint Guarantee.${qualityHint} Breakage under normal climbing load is always covered.`;
   }
 }
 
@@ -2480,9 +2622,9 @@ function renderQualityReport(shot, ms) {
         ? 'Detection confidence on this saved profile is too low to estimate an accurate millimeter tolerance. Start a fresh scan in Step 1.'
         : 'Detection confidence is too low to estimate an accurate millimeter tolerance. Retake following Steps 1–3 or drag the handles manually above.';
     } else if (errMm <= 1.1) {
-      meaning = `Your measured offsets are estimated within ${errStr} of your true half-crimp — well inside normal fingertip skin-pad compliance (~1–2 mm).`;
+      meaning = `Your measured offsets are estimated within ${errStr} of your true half-crimp, smaller than the natural give of your fingertip pads (~1–2 mm).`;
     } else if (errMm <= 1.8) {
-      meaning = `Your measured offsets are estimated within ${errStr} of your true half-crimp — comfortably within fingertip skin-pad compliance (~1–2 mm).`;
+      meaning = `Your measured offsets are estimated within ${errStr} of your true half-crimp, well within the natural give of your fingertip pads (~1–2 mm).`;
     } else {
       meaning = isSavedSession
         ? `Current tolerance is ${errStr}. Scanning 3+ flat overhead photos in Step 1 will tighten this estimate.`

@@ -160,15 +160,22 @@ assert(isLocalDevHost('localhost', false) === false, 'devShotStore disabled when
 
 // Weekly Wednesday 9:00 AM America/New_York batch countdown tests (EST + EDT)
 {
-  // Sun Nov 29, 2026 16:00 EST (21:00Z) -> Wed Dec 2, 2026 09:00 EST (14:00Z) = 2d 17h 0m
+  // Sun Nov 29, 2026 16:00:00 EST (21:00:00Z) -> Wed Dec 2, 2026 09:00:00 EST (14:00:00Z) = 2d 17h 0m 0s
   const sunEst = Date.UTC(2026, 10, 29, 21, 0, 0);
   assert(
     getNextBatchCutoffMs(sunEst) === Date.UTC(2026, 11, 2, 14, 0, 0),
     'computes next Wednesday 9:00 AM EST cutoff accurately',
   );
   assert(
-    formatBatchCountdown(sunEst) === 'Next batch ships in 2d 17h 0m',
-    'formats multi-day batch countdown cleanly',
+    formatBatchCountdown(sunEst) === 'Next batch ships in 2d 17h 0m 0s',
+    'formats multi-day batch countdown with seconds cleanly',
+  );
+
+  // Sun Nov 29, 2026 16:00:15 EST (21:00:15Z) -> 2d 16h 59m 45s remaining
+  const sunEstNonZeroSecs = Date.UTC(2026, 10, 29, 21, 0, 15);
+  assert(
+    formatBatchCountdown(sunEstNonZeroSecs) === 'Next batch ships in 2d 16h 59m 45s',
+    'formats multi-day batch countdown with non-zero seconds cleanly',
   );
 
   // Wed Dec 2, 2026 08:59:30 EST (13:59:30Z) -> 30s remaining
