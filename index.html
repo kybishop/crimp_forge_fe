@@ -3,40 +3,44 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>CrimpForge | Custom Climbing Blocks</title>
+    <title>CrimpForge | The Unlevel Alpha — Custom Ergonomic Climbing Pull Block</title>
     <meta
       name="description"
-      content="Automatically measure your climbing finger offsets, widths, and spacing for custom ergonomic edges and hangboards using any standard card. 100% private: runs locally in your browser with zero uploads."
+      content="Custom ergonomic climbing pull block precision-molded to your exact finger offsets. Sized from a single phone photo in 30 seconds — carbon-reinforced, water and sweat proof, made in the USA."
     />
     <meta name="theme-color" content="#0f1318" />
 
     <!-- Open Graph -->
-    <meta property="og:type" content="website" />
-    <meta property="og:title" content="CrimpForge | Custom Climbing Blocks" />
+    <meta property="og:type" content="product" />
+    <meta property="og:title" content="CrimpForge | The Unlevel Alpha Custom Climbing Pull Block" />
     <meta
       property="og:description"
-      content="Snap a photo next to any gift card, credit card, or ID to measure exact millimeter finger offsets for custom climbing edges. 100% client-side, never uploaded."
+      content="Load all 4 fingers evenly in half-crimp. Precision-molded carbon-reinforced pull block sized from one phone photo in 30 seconds, with a 10mm insert included and Perfect-Fit Reprint and Breakage Guarantee."
     />
 
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
 
-    <link rel="stylesheet" href="./styles.css?v=28" />
+    <link rel="stylesheet" href="./styles.css?v=55" />
 
     <!-- Structured Data for Search Engines -->
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "WebApplication",
-        "name": "CrimpForge",
-        "applicationCategory": "SportsApplication",
-        "operatingSystem": "Any",
+        "@type": "Product",
+        "name": "The Unlevel Alpha Custom Climbing Pull Block",
+        "brand": {
+          "@type": "Brand",
+          "name": "CrimpForge"
+        },
+        "material": "Carbon-Reinforced Composite",
+        "description": "Double-sided Left + Right ergonomic climbing pull block custom precision-molded in the USA to your exact millimeter finger offsets, with a 10mm insert, 5mm accessory cord, and free continental US shipping included.",
         "offers": {
           "@type": "Offer",
-          "price": "0",
-          "priceCurrency": "USD"
-        },
-        "description": "Privacy-first browser tool that measures rock climbing finger offsets and widths from a single photo calibrated against a standard ID-1 card."
+          "price": "110.00",
+          "priceCurrency": "USD",
+          "availability": "https://schema.org/MadeToOrder"
+        }
       }
     </script>
   </head>
@@ -55,7 +59,8 @@
             <span class="brand__name">CrimpForge</span>
           </div>
         </a>
-        <div class="header-origin">
+        <div class="header-origin header-origin--visible">
+          <span class="header-origin__label">Made in Asheville, NC</span>
           <button
             type="button"
             class="header-origin__flag-btn"
@@ -99,31 +104,230 @@
     </header>
 
     <main class="container main-content">
-      <!-- Hero & Capture Section -->
+      <!-- Product-First "Sales Room" Hero -->
+      <section id="product-hero" class="panel product-hero">
+        <div class="product-hero__grid">
+          <div class="product-hero__copy">
+            <h1>Train harder without wrecking your fingers</h1>
+            <p class="hero-lead">
+              <strong>The Unlevel Alpha</strong> is a custom ergonomic pull block precision-molded to your exact finger
+              offsets — sized from a single phone photo in 30 seconds and shipped and made in the USA.
+            </p>
+
+            <div class="hero-cta-row">
+              <button id="hero-scan-btn" type="button" class="btn btn--primary btn--lg">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                  <circle cx="12" cy="13" r="4" />
+                </svg>
+                Scan Your Hand in 30s (Free)
+              </button>
+              <button id="hero-demo-btn" type="button" class="btn btn--secondary btn--lg">
+                Preview Interactive Demo
+              </button>
+            </div>
+
+            <ul class="hero-trust-row" aria-label="Key guarantees and specs">
+              <li>
+                <span class="trust-check" aria-hidden="true">✓</span>
+                <span><strong>Carbon-Reinforced and Ultra Strong</strong></span>
+              </li>
+              <li>
+                <span class="trust-check" aria-hidden="true">✓</span>
+                <span><strong>Water and sweat proof</strong> for long training sessions</span>
+              </li>
+              <li>
+                <span class="trust-check" aria-hidden="true">✓</span>
+                <span>
+                  <strong>
+                    Perfect-Fit Reprint and Breakage Guarantee<a href="#faq-fit-guarantee" class="guarantee-ref" title="Requires 3+ high-quality calibration photos — click for details">*</a>
+                  </strong>
+                </span>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Interactive Product Gallery Placeholder (Swap real photos here in Chunk 2) -->
+          <div class="hero-gallery" role="region" aria-label="Unlevel Alpha product showcase">
+            <div class="hero-gallery__stage">
+              <div
+                id="hero-gallery-panel-0"
+                class="hero-gallery__slide hero-gallery__slide--active"
+                role="tabpanel"
+                aria-labelledby="hero-gallery-tab-0"
+                data-gallery-slide="0"
+              >
+                <span class="placeholder-badge">Photo Placeholder · 1 of 3</span>
+                <svg class="hero-gallery__icon" viewBox="0 0 64 64" width="54" height="54" fill="none" aria-hidden="true">
+                  <path fill="#38bdf8" d="M18.2 19.7C18.2 18.7 19 17.9 20 17.9H25.3C26.3 17.9 27.1 18.7 27.1 19.7V26.2H18.2V19.7Z" />
+                  <path fill="#22c55e" d="M28.4 14.8C28.4 13.8 29.2 13 30.2 13H35.5C36.5 13 37.3 13.8 37.3 14.8V26.2H28.4V14.8Z" />
+                  <path fill="#f59e0b" d="M38.6 17.8C38.6 16.8 39.4 16 40.4 16H45.7C46.7 16 47.5 16.8 47.5 17.8V26.2H38.6V17.8Z" />
+                  <path fill="#f43f5e" d="M48.8 22.3C48.8 21.3 49.6 20.5 50.6 20.5H55.9C56.9 20.5 57.7 21.3 57.7 22.3V26.2H48.8V22.3Z" />
+                  <path fill="currentColor" d="M5 29.5C10.1 29.1 14.5 28.2 18.2 28.2H57.7V32.4C57.7 35.6 55.3 38.1 52.1 38.1H47.5C46 41.4 46.1 45 48.6 48L53 51.7V54.5H41.8L39.4 50.8H30.6L28.2 54.5H17V51.7L21.4 48C23.9 45 24 41.4 22.5 38.1C15.1 37.5 9.1 34.4 5 29.5Z" />
+                </svg>
+                <strong class="hero-gallery__title">Unlevel Alpha — In-Hand Half-Crimp Fit</strong>
+                <p class="hero-gallery__caption">
+                  Hero shot slot: climber's hand sitting naturally on stepped pads with level knuckles and full pinky engagement vs. a flat edge.
+                </p>
+              </div>
+              <div
+                id="hero-gallery-panel-1"
+                class="hero-gallery__slide"
+                role="tabpanel"
+                aria-labelledby="hero-gallery-tab-1"
+                data-gallery-slide="1"
+                hidden
+              >
+                <span class="placeholder-badge">Photo Placeholder · 2 of 3</span>
+                <svg class="hero-gallery__icon" viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <path d="M12 3l9 4.5v9L12 21l-9-4.5v-9L12 3z" />
+                  <path d="M12 12l9-4.5M12 12v9M12 12L3 7.5" />
+                </svg>
+                <strong class="hero-gallery__title">10mm Depth Insert Included</strong>
+                <p class="hero-gallery__caption">
+                  Insert photo slot: removable 10mm depth insert fitted into the 30 mm edge so you can train both deeper comfort pulls and smaller micro-edges.
+                </p>
+              </div>
+              <div
+                id="hero-gallery-panel-2"
+                class="hero-gallery__slide"
+                role="tabpanel"
+                aria-labelledby="hero-gallery-tab-2"
+                data-gallery-slide="2"
+                hidden
+              >
+                <span class="placeholder-badge">Photo Placeholder · 3 of 3</span>
+                <svg class="hero-gallery__icon" viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <circle cx="12" cy="7" r="4" />
+                  <path d="M12 11v10M8 17h8" />
+                </svg>
+                <strong class="hero-gallery__title">Ready to Pull Out of the Box</strong>
+                <p class="hero-gallery__caption">
+                  Rigging slot: Unlevel Alpha rigged with the included 5 mm accessory cord on a loading pin / kettlebell for heavy no-hang pulls.
+                </p>
+              </div>
+            </div>
+
+            <div class="hero-gallery__tabs" role="tablist" aria-label="Product gallery views">
+              <button
+                id="hero-gallery-tab-0"
+                type="button"
+                class="hero-gallery__tab hero-gallery__tab--active"
+                role="tab"
+                aria-selected="true"
+                aria-controls="hero-gallery-panel-0"
+                tabindex="0"
+                data-gallery-tab="0"
+              >
+                In-Hand Fit
+              </button>
+              <button
+                id="hero-gallery-tab-1"
+                type="button"
+                class="hero-gallery__tab"
+                role="tab"
+                aria-selected="false"
+                aria-controls="hero-gallery-panel-1"
+                tabindex="-1"
+                data-gallery-tab="1"
+              >
+                10mm Insert
+              </button>
+              <button
+                id="hero-gallery-tab-2"
+                type="button"
+                class="hero-gallery__tab"
+                role="tab"
+                aria-selected="false"
+                aria-controls="hero-gallery-panel-2"
+                tabindex="-1"
+                data-gallery-tab="2"
+              >
+                5 mm Cord Rig
+              </button>
+            </div>
+
+            <div class="hero-gallery__specs" aria-label="Product highlights">
+              <span>10mm insert included</span>
+              <span>30 mm Edge Depth</span>
+              <span>Custom fit for each hand</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Proof & Material Authority Strip (Swap placeholders with real load test & climber quotes in Chunk 2) -->
+      <section id="proof-section" class="proof-section" aria-label="Built strong and climber proof">
+        <div class="proof-grid">
+          <article class="proof-card proof-card--material">
+            <div class="proof-card__top">
+              <span class="proof-card__kicker">Built to Last</span>
+              <span class="placeholder-badge">Load Rating Slot</span>
+            </div>
+            <h3>Carbon-Reinforced &amp; Built for Heavy Pulls</h3>
+            <p>
+              High-stiffness carbon-reinforced construction delivers a dry, matte, chalk-friendly grip that is water
+              and sweat proof and won't splinter like wood.
+            </p>
+            <p class="proof-card__stat">
+              <strong>[Placeholder: Tested to ___ lbs]</strong>
+            </p>
+          </article>
+
+          <article class="proof-card">
+            <div class="proof-card__top">
+              <span class="proof-card__kicker">Climber Proof #1</span>
+              <span class="placeholder-badge">Testimonial Slot</span>
+            </div>
+            <blockquote>
+              “[Placeholder: Real climber quote — e.g. My pinky sits 20 mm below my middle finger. First session on a
+              custom stepped block and my ring pulley felt rock-solid pulling 15 lbs heavier.]”
+            </blockquote>
+            <p class="proof-card__author">— [Climber Name] · [V-Grade / 5.x] · [City]</p>
+          </article>
+
+          <article class="proof-card">
+            <div class="proof-card__top">
+              <span class="proof-card__kicker">Climber Proof #2</span>
+              <span class="placeholder-badge">Testimonial Slot</span>
+            </div>
+            <blockquote>
+              “[Placeholder: Real climber quote — e.g. Took one photo on my kitchen table, got my block a few days later,
+              and it fits my half-crimp like it was cast directly from my fingers.]”
+            </blockquote>
+            <p class="proof-card__author">— [Climber Name] · [V-Grade / 5.x] · [City]</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- Shared File Input (kept outside capture-section so it stays active when Step 1 hides) -->
+      <input id="file-input" type="file" accept="image/*" multiple hidden />
+
+      <!-- Step 1: Streamlined 30-Second Hand Scan -->
       <section id="capture-section" class="hero-panel">
-        <div class="hero-copy">
-          <h1>Measure your fingers for custom climbing edges in seconds</h1>
+        <div class="panel-header">
+          <div>
+            <h2>1. Measure Your Finger Offsets</h2>
+          </div>
         </div>
 
-        <!-- 3-Step Instructions -->
+        <!-- Streamlined 3-Step Instructions -->
         <div class="tips-grid">
           <div class="tip-card">
             <span class="tip-card__num">1</span>
             <div>
-              <strong>Place a contrasting card</strong>
-              <p>Set any standard card (credit, gift, ID, or transit card) on a plain table or white paper with good contrast.</p>
-              <p class="tip-card__bonus"><strong>Note:</strong> We <em>never</em> upload or see your photos; they stay in your browser.</p>
+              <strong>Place any standard card on a plain surface</strong>
+              <p>Set a credit, gift, or ID card on a contrasting table or sheet of paper.</p>
+              <p class="tip-card__bonus"><strong>100% Private:</strong> Photos stay in your browser and are <em>never</em> uploaded.</p>
             </div>
           </div>
           <div class="tip-card">
             <span class="tip-card__num">2</span>
             <div>
-              <strong>Hold a level half-crimp ~1 cm below the edge</strong>
+              <strong>Half-crimp ~1 cm below the card</strong>
               <p>
-                Curl your fingers into a half-crimp but continue curling until the top of your nails are parallel to
-                the ground. Place them ~1 cm below the card, while keeping the back of your hand flat and
-                level. Let shorter fingers hover naturally instead of rolling your wrist or bending your pinky to
-                touch the table.
+                Curl into a half-crimp with the back of your hand flat and nails parallel to the table. Let shorter
+                fingers float naturally—don't roll your wrist.
               </p>
               <span class="pose-hint" id="pose-hint">
                 <button
@@ -156,49 +360,44 @@
           <div class="tip-card">
             <span class="tip-card__num">3</span>
             <div>
-              <strong>Shoot flat ~1.5 ft up · take 3 shots</strong>
-              <p>Use your normal 1× camera, hold your phone flat ~1.5 ft above the table, and lift &amp; re-set your hand between 3 shots to average out pose variation.</p>
-              <p class="tip-card__bonus"><strong>Bonus:</strong> Most people's left and right hands differ slightly, so consider selecting photos of both hands for a better overall average.</p>
+              <strong>Snap 1 flat photo ~1.5 ft above</strong>
+              <p>Use your normal 1× camera held flat overhead. You'll get your custom spec sheet instantly.</p>
             </div>
           </div>
         </div>
 
         <!-- Upload / Camera Drop Zone -->
         <div id="drop-zone" class="drop-zone">
-          <input id="file-input" type="file" accept="image/*" multiple hidden />
           <div class="drop-zone__actions">
             <button id="camera-btn" type="button" class="btn btn--primary">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                 <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
                 <circle cx="12" cy="13" r="4" />
               </svg>
-              Open Guided Camera
+              Open Guided Camera (30s)
             </button>
             <button id="upload-btn" type="button" class="btn btn--secondary">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                 <polyline points="17 8 12 3 7 8" />
                 <line x1="12" y1="3" x2="12" y2="15" />
               </svg>
-              Select Photos
+              Upload Photo(s)
             </button>
-            <button id="demo-btn" type="button" class="btn btn--ghost">Try Sample Demo</button>
           </div>
-          <p class="drop-zone__hint">Select or drag &amp; drop 1–6 photos (3+ shots recommended) · Nothing is ever uploaded; all calculations run in your browser.</p>
+          <p class="drop-zone__hint">
+            Drag &amp; drop or select 1–12 photos · 100% local in your browser — zero uploads.
+            <button id="demo-btn" type="button" class="link-btn">Try sample demo</button>
+          </p>
         </div>
       </section>
-
-      <!-- Reserved Ad Slot (Hidden until SITE_CONFIG.ADS_ENABLED = true) -->
-      <aside class="ad-slot ad-slot--banner" aria-hidden="true" data-ad-slot="top-banner">
-        <span>Advertisement</span>
-      </aside>
 
       <!-- Interactive Measurement Workspace -->
       <section id="workspace-section" class="panel workspace-panel" hidden>
         <div class="panel-header">
           <div>
-            <h2>1. Verify Calibration &amp; Finger Markers</h2>
-            <p class="panel-sub">Drag any blue calibration corner or colored finger marker. A 3× magnifier pops up automatically.</p>
+            <h2>2. Verify Calibration &amp; Finger Markers</h2>
+            <p class="panel-sub">Drag any blue calibration corner or colored finger marker to fine-tune — a 3× magnifier pops up automatically.</p>
           </div>
           <div class="panel-header__actions">
             <button id="add-photo-btn" type="button" class="btn btn--primary btn--sm">+ Add Photo</button>
@@ -211,11 +410,11 @@
         <div id="shot-tray" class="shot-tray" hidden>
           <div id="shot-tray-list" class="shot-tray__list" role="list" aria-label="Captured photos"></div>
           <div id="shot-tray-nudge" class="shot-tray__nudge"></div>
+          <div id="shot-tray-hand-tip" class="shot-tray__hand-tip" hidden></div>
         </div>
 
-        <div id="status-banner" class="status-banner">
+        <div id="status-banner" class="status-banner" hidden>
           <span id="status-text">Ready.</span>
-          <span id="status-meta" class="status-meta"></span>
         </div>
 
         <!-- Workspace Toolbar -->
@@ -254,17 +453,38 @@
         </div>
       </section>
 
-      <!-- Results & Spec Sheet Section -->
+      <!-- Results & Grand Slam Offer Section -->
       <section id="results-section" class="panel results-panel" hidden>
         <div class="panel-header">
           <div>
-            <h2>2. Your Crimp Spec Sheet</h2>
-            <p id="results-subtitle" class="panel-sub">Offsets are measured relative to your middle finger (0.0 baseline), ready for custom edge orders or 3D printing.</p>
+            <h2>3. Your Custom Block Preview &amp; Spec Sheet</h2>
+            <p id="results-subtitle" class="panel-sub" hidden></p>
           </div>
-          <div id="quality-badge" class="quality-badge quality-badge--great">
-            <span class="quality-badge__dot"></span>
-            <span id="quality-badge-text">Est. ±1.0 mm · Great</span>
+          <div id="quality-badge-wrap" class="quality-badge-wrap">
+            <button
+              id="quality-badge"
+              type="button"
+              class="quality-badge quality-badge--great"
+              aria-describedby="quality-badge-tip"
+              aria-expanded="false"
+            >
+              <span class="quality-badge__dot"></span>
+              <span id="quality-badge-text">Est. ±1.0 mm · Great</span>
+              <span class="quality-badge__q" aria-hidden="true">?</span>
+            </button>
+            <div id="quality-badge-tip" class="quality-badge__tip" role="tooltip"></div>
           </div>
+        </div>
+
+        <!-- Saved Profile Resume Banner (only visible when opened from emailed #spec link) -->
+        <div id="saved-spec-banner" class="saved-spec-banner" role="status" hidden>
+          <div class="saved-spec-banner__copy">
+            <strong>Saved Hand Profile Loaded</strong>
+            <span id="saved-spec-banner-text">
+              Your millimeter measurements and scan quality are ready to order below, or upload new photos in Step 1 to update.
+            </span>
+          </div>
+          <button id="saved-spec-clear-btn" type="button" class="btn btn--ghost btn--sm">Start Fresh</button>
         </div>
 
         <!-- High-Visibility Low-Confidence Warning Banner -->
@@ -279,42 +499,50 @@
           </div>
         </div>
 
-        <!-- Expandable Photo Quality & Error Diagnostics -->
-        <details id="quality-drawer" class="quality-drawer">
-          <summary>
-            <span id="quality-tip" class="quality-tip">Photo diagnostics ready.</span>
-            <span class="quality-drawer__toggle">Details ▾</span>
-          </summary>
-          <div id="quality-checks-grid" class="quality-checks-grid"></div>
-        </details>
-
-        <div id="spec-cards-grid" class="spec-cards-grid"></div>
-        <div id="spacing-summary" class="spacing-summary"></div>
-
-        <!-- Live Scaled Ergonomic Edge Profile SVG -->
+        <!-- Live Scaled Ergonomic Edge Profile SVG + Shareable PNG Download & Email Save -->
         <div class="edge-preview-card">
           <div class="edge-preview-card__head">
-            <h3>Custom Ergonomic Edge Profile (1:1 Relative Scale)</h3>
-            <span class="edge-preview-card__note">Updates live as you drag markers</span>
+            <div>
+              <h3>Your Custom Ergonomic Edge Profile (1:1 Relative Scale)</h3>
+              <span id="edge-preview-note" class="edge-preview-card__note">Updates live as you drag markers</span>
+            </div>
+            <div class="edge-preview-card__actions">
+              <button id="save-spec-email-btn" type="button" class="btn btn--secondary btn--sm">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <rect x="2" y="4" width="20" height="16" rx="2" />
+                  <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                </svg>
+                Email Me My Spec Sheet
+              </button>
+              <button id="download-spec-png-btn" type="button" class="btn btn--secondary btn--sm">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+                Download Spec Card (PNG)
+              </button>
+            </div>
           </div>
           <div id="edge-preview-container" class="edge-preview-container"></div>
         </div>
 
-        <!-- Custom Block Order Card -->
+        <!-- Grand Slam Custom Block Offer Card -->
         <div id="order-card" class="order-card">
           <div class="order-card__layout">
             <!-- Unlevel Alpha Product Photo Carousel Placeholder -->
             <div class="order-carousel-placeholder" role="region" aria-label="Unlevel Alpha product gallery placeholder">
               <div class="order-carousel-placeholder__stage">
-                <svg class="order-carousel-placeholder__icon" viewBox="0 0 64 64" width="44" height="44" fill="none" aria-hidden="true">
+                <span class="placeholder-badge">Product Photos Coming Soon</span>
+                <svg class="order-carousel-placeholder__icon" viewBox="0 0 64 64" width="46" height="46" fill="none" aria-hidden="true">
                   <path fill="#38bdf8" d="M18.2 19.7C18.2 18.7 19 17.9 20 17.9H25.3C26.3 17.9 27.1 18.7 27.1 19.7V26.2H18.2V19.7Z" />
                   <path fill="#22c55e" d="M28.4 14.8C28.4 13.8 29.2 13 30.2 13H35.5C36.5 13 37.3 13.8 37.3 14.8V26.2H28.4V14.8Z" />
                   <path fill="#f59e0b" d="M38.6 17.8C38.6 16.8 39.4 16 40.4 16H45.7C46.7 16 47.5 16.8 47.5 17.8V26.2H38.6V17.8Z" />
                   <path fill="#f43f5e" d="M48.8 22.3C48.8 21.3 49.6 20.5 50.6 20.5H55.9C56.9 20.5 57.7 21.3 57.7 22.3V26.2H48.8V22.3Z" />
                   <path fill="currentColor" d="M5 29.5C10.1 29.1 14.5 28.2 18.2 28.2H57.7V32.4C57.7 35.6 55.3 38.1 52.1 38.1H47.5C46 41.4 46.1 45 48.6 48L53 51.7V54.5H41.8L39.4 50.8H30.6L28.2 54.5H17V51.7L21.4 48C23.9 45 24 41.4 22.5 38.1C15.1 37.5 9.1 34.4 5 29.5Z" />
                 </svg>
-                <span class="order-carousel-placeholder__title">Unlevel Alpha Gallery</span>
-                <span class="order-carousel-placeholder__sub">Product photos coming soon</span>
+                <span class="order-carousel-placeholder__title">Unlevel Alpha · Carbon-Reinforced</span>
+                <span class="order-carousel-placeholder__sub">30 mm edge + 10 mm insert · Double-sided L + R · 5 mm cord</span>
               </div>
               <div class="order-carousel-placeholder__dots" aria-hidden="true">
                 <span class="order-carousel-placeholder__dot order-carousel-placeholder__dot--active"></span>
@@ -324,81 +552,196 @@
             </div>
 
             <div class="order-card__details">
-              <div class="order-card__head">
-                <div>
-                  <h3>Order Your Custom Unlevel Alpha ($120)</h3>
-                  <p class="panel-sub">
-                    Double-sided Left + Right pull block printed in Matte Black ASA · 30 mm edge depth · 5 mm cord included.
-                  </p>
+              <div>
+                <div class="order-card__head">
+                  <div>
+                    <h3>The Custom Unlevel Alpha Kit — <span class="order-card__price">$110</span></h3>
+                    <p class="panel-sub">
+                      Molded from your profile above in carbon-reinforced matte black.
+                    </p>
+                  </div>
                 </div>
-                <span class="shot-tray__pill">Stripe Checkout</span>
+
+                <!-- Value Stack -->
+                <ul class="order-stack" aria-label="What is included with your custom block">
+                  <li>
+                    <span class="order-stack__check" aria-hidden="true">✓</span>
+                    <span><strong>Custom Double-Sided Unlevel Alpha</strong> — Left + Right 30 mm stepped pads</span>
+                  </li>
+                  <li>
+                    <span class="order-stack__check" aria-hidden="true">✓</span>
+                    <span><strong>10 mm Depth Insert Included</strong> — drop-in insert for smaller-edge pulls</span>
+                  </li>
+                  <li>
+                    <span class="order-stack__check" aria-hidden="true">✓</span>
+                    <span><strong>Pre-Cut 5 mm Accessory Cord</strong> — ready for loading pins or kettlebells</span>
+                  </li>
+                  <li>
+                    <span class="order-stack__check" aria-hidden="true">✓</span>
+                    <span><strong>Free Continental US Shipping</strong> — USPS Ground Advantage (3–5 days)</span>
+                  </li>
+                </ul>
+
+                <!-- Live Risk-Reversing Guarantee Status & Nudge -->
+                <div id="order-guarantee" class="order-guarantee order-guarantee--pending">
+                  <div class="order-guarantee__icon" aria-hidden="true">🛡</div>
+                  <div class="order-guarantee__body">
+                    <div class="order-guarantee__top">
+                      <strong>Perfect-Fit Reprint and Breakage Guarantee<a href="#faq-fit-guarantee" class="guarantee-ref" title="Requires 3+ high-quality calibration photos — click for details">*</a></strong>
+                      <span id="order-guarantee-pill" class="order-guarantee__pill">0 / 3 High-Quality Photos</span>
+                    </div>
+                    <p id="order-guarantee-text">
+                      Add 3+ high-quality photos (rated Good or Great) to unlock our Perfect-Fit Reprint Guarantee. If
+                      it ever breaks under climbing load, we'll replace it.
+                    </p>
+                    <div id="order-guarantee-hand-tip" class="order-guarantee__hand-tip" hidden></div>
+                    <div id="order-guarantee-actions" class="order-guarantee__actions">
+                      <button id="guarantee-add-photo-btn" type="button" class="btn btn--secondary btn--sm">+ Add Photo</button>
+                    </div>
+                  </div>
+                </div>
               </div>
 
-              <div class="order-card__options order-card__options--compact">
-                <label>
-                  <span>Quantity</span>
-                  <select id="order-qty">
-                    <option value="1" selected>1</option>
-                    <option value="2">2</option>
-                    <option value="3">3</option>
-                    <option value="4">4</option>
-                  </select>
-                </label>
-              </div>
+              <div>
+                <div class="order-card__options order-card__options--dual">
+                  <label>
+                    <span class="order-option__head">
+                      <span>Custom Blocks</span>
+                    </span>
+                    <select id="order-qty">
+                      <option value="1" selected>1 Block ($110)</option>
+                      <option value="2">2 Blocks ($220)</option>
+                      <option value="3">3 Blocks ($330)</option>
+                      <option value="4">4 Blocks ($440)</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span class="order-option__head">
+                      <span>Extra Insert Kit</span>
+                      <span class="order-addon-deal"><s>$20</s> <strong>$10</strong> w/ block</span>
+                    </span>
+                    <select id="order-insert-kit-qty">
+                      <option value="0" selected>None ($0)</option>
+                      <option value="1">1 Kit (+$10 — Save $10)</option>
+                      <option value="2">2 Kits (+$20 — Save $20)</option>
+                      <option value="3">3 Kits (+$30 — Save $30)</option>
+                      <option value="4">4 Kits (+$40 — Save $40)</option>
+                    </select>
+                    <span class="order-option__hint">
+                      Custom-fit extra 10mm + 5mm insert for your block (half off when ordered together).
+                    </span>
+                  </label>
+                </div>
 
-              <div id="turnstile-widget" class="turnstile-slot" hidden></div>
+                <div id="turnstile-widget" class="turnstile-slot" hidden></div>
 
-              <div class="order-card__foot">
-                <p id="order-card-note" class="order-card__note">
-                  Only your numeric millimeter profile is sent on checkout. Your photos never leave your device.
-                </p>
-                <button id="order-checkout-btn" type="button" class="btn btn--primary">
-                  Order Custom Unlevel Alpha
-                </button>
+                <div class="order-card__foot">
+                  <p id="order-card-note" class="order-card__note" hidden></p>
+                  <div class="order-card__cta-row">
+                    <button id="order-checkout-btn" type="button" class="btn btn--primary btn--lg">
+                      Build My Custom Block — $110
+                    </button>
+                    <span id="batch-countdown" class="batch-countdown" aria-live="off">
+                      <span class="batch-countdown__dot" aria-hidden="true"></span>
+                      <span id="batch-countdown-text">Next batch ships Wednesday at 9 AM ET</span>
+                    </span>
+                  </div>
+                  <button id="order-save-spec-link" type="button" class="order-save-spec-link">
+                    Not ready to order yet? Email me my spec sheet &amp; checkout link →
+                  </button>
+                </div>
               </div>
             </div>
           </div>
         </div>
+
+        <!-- Detailed Millimeter Spec Breakdown -->
+        <div class="spec-breakdown">
+          <div class="spec-breakdown__head">
+            <h3>Full Millimeter Spec Breakdown</h3>
+            <span>Individual finger offsets, pad widths, and center-to-center spacing</span>
+          </div>
+          <div id="spec-cards-grid" class="spec-cards-grid"></div>
+          <div id="spacing-summary" class="spacing-summary"></div>
+        </div>
       </section>
 
-      <!-- Reserved Ad Slot (Hidden until SITE_CONFIG.ADS_ENABLED = true) -->
-      <aside class="ad-slot ad-slot--banner" aria-hidden="true" data-ad-slot="bottom-banner">
-        <span>Advertisement</span>
-      </aside>
-
-      <!-- SEO & Climbing Explainer FAQ -->
-      <section class="faq-section">
-        <h2>How CrimpForge Works</h2>
+      <!-- Objection-Killing Buyer & Measurement FAQ -->
+      <section id="faq-section" class="faq-section">
+        <h2>Questions Climbers Ask Before Ordering</h2>
         <div class="faq-grid">
           <article class="faq-item">
-            <h3>Why any standard credit, gift, or ID card?</h3>
+            <h3>Why custom stepped edges instead of a flat block?</h3>
             <p>
-              Every standard ID-1 card (credit, debit, gift, transit, or driver's license) is machined to
-              <strong>85.60 × 53.98 mm</strong>. Because it's a known 2D rectangle, detecting its 4 straight edges
-              lets us compute a full perspective homography to fix camera tilt in both X and Y axes.
+              Everyone's index, ring, and pinky fingers sit at different heights in a half-crimp. Flat edges force your
+              ring and pinky pulleys to compensate or drop off early. Stepping each pad to your exact offsets lets all
+              4 fingers load evenly so you can train harder with less pulley stress.
+            </p>
+          </article>
+          <article id="faq-fit-guarantee" class="faq-item">
+            <h3>What if my photo is slightly off and the block doesn't fit right?</h3>
+            <p>
+              Orders measured from <strong>3+ high-quality photos</strong> (rated Good or Great) are covered by our
+              <strong>Perfect-Fit Reprint and Breakage Guarantee</strong> (3+ clean shots let CrimpForge average out
+              pose variation and catch outliers). If your Unlevel Alpha still feels off, email us a quick photo of your
+              hand on the pads and we'll dial in your profile and ship a free reprint.
             </p>
           </article>
           <article class="faq-item">
-            <h3>Does my photo get uploaded anywhere?</h3>
+            <h3>What if my left and right hands have different finger lengths?</h3>
             <p>
-              <strong>Never.</strong> Card detection, perspective correction, and finger measurement all
-              run locally inside your browser, so your photos never leave your device.
+              Snap photos of both hands! CrimpForge measures each hand independently and builds a double-sided Left +
+              Right block tailored to your exact bilateral geometry.
             </p>
           </article>
           <article class="faq-item">
-            <h3>How accurate are the measurements?</h3>
+            <h3>How long does custom production &amp; shipping take?</h3>
             <p>
-              With a flat overhead photo taken ~1.5 ft above the table and quick visual verification of the handles,
-              measurements are typically within <strong>±1–2 mm</strong>, well within skin-pad compliance for ergonomic
-              hangboards, custom wooden blocks, and 3D-printed crimp edges.
+              Blocks are generated into custom CAD and made in weekly small batches in Asheville, NC, then shipped with
+              <strong>Free Continental US Shipping via USPS Ground Advantage (3–5 business days)</strong> and live
+              order tracking from CAD to delivery.
             </p>
           </article>
           <article class="faq-item">
-            <h3>What are "vertical finger offsets"?</h3>
+            <h3>How accurate is a smartphone photo measurement?</h3>
             <p>
-              Ergonomic stepped climbing edges and custom offset blocks step the index, ring,
-              and pinky pads downward relative to your longest finger (usually the middle finger = 0.0 mm) so all four
-              fingers load evenly in a half-crimp without stressing your ring/pinky pulleys.
+              Every standard credit, gift, or ID card is machined to <strong>85.60 × 53.98 mm</strong>. We compute a full
+              perspective homography + parallax correction to hit <strong>±1–2 mm</strong> accuracy—well within fingertip
+              skin-pad compliance.
+            </p>
+          </article>
+          <article class="faq-item">
+            <h3>Does my photo ever get uploaded anywhere?</h3>
+            <p>
+              <strong>Never.</strong> Card detection, perspective un-warping, and finger measurement run 100% locally in
+              your browser. On checkout, only your numeric millimeter spec is sent to generate your CAD file.
+            </p>
+          </article>
+          <article class="faq-item">
+            <h3>How strong is the block? Will it snap or feel slippery?</h3>
+            <p>
+              The Unlevel Alpha is molded from a high-stiffness <strong>carbon-reinforced composite</strong> built for
+              heavy no-hang pulls. It has a dry, matte, chalk-friendly texture that is water and sweat proof, won't
+              splinter like wood, and is backed by our <strong>Breakage Guarantee</strong>—if it ever breaks under
+              climbing load, we'll replace it.
+            </p>
+          </article>
+          <article class="faq-item">
+            <h3>How much does a custom Unlevel Alpha cost?</h3>
+            <p>
+              <strong>$110</strong> with <strong>Free Continental US Shipping</strong> — including your custom
+              double-sided pull block, a 10 mm depth insert, and pre-cut 5 mm accessory cord. You can also bundle an
+              extra custom-fit <strong>Insert Kit</strong> (extra 10 mm + 5 mm insert) for <strong>$10</strong>
+              (normally $20). Your 30-second hand scan and 1:1 spec sheet are 100% free.
+            </p>
+          </article>
+          <article class="faq-item">
+            <h3>What's included in the box?</h3>
+            <p>
+              Your custom double-sided <strong>Unlevel Alpha</strong> (30 mm edge depth), a <strong>10 mm depth
+              insert</strong> for smaller-edge training, and a pre-cut <strong>5 mm accessory cord</strong> ready to
+              clip to a loading pin or weight. You can also add an extra custom-fit <strong>Insert Kit</strong> (an
+              extra 10 mm + 5 mm insert) for <strong>$10</strong> with your block (normally $20).
             </p>
           </article>
         </div>
@@ -407,7 +750,8 @@
 
     <footer class="site-footer">
       <div class="container footer-inner">
-        <span>CrimpForge · Built for climbers, by climbers</span>
+        <span>CrimpForge · Custom Ergonomic Climbing Blocks · Made in Asheville, NC</span>
+        <span>Built for climbers, by climbers</span>
       </div>
     </footer>
 
@@ -443,8 +787,46 @@
       </div>
     </div>
 
+    <!-- Email Spec Sheet Modal -->
+    <div id="save-spec-modal" class="camera-modal" role="dialog" aria-modal="true" aria-labelledby="save-spec-modal-title" hidden>
+      <div class="save-spec-dialog">
+        <div class="camera-dialog__head">
+          <strong id="save-spec-modal-title">Email Me My Spec Sheet</strong>
+          <button id="save-spec-close-btn" type="button" class="btn btn--ghost btn--sm">Close</button>
+        </div>
+        <form id="save-spec-form" class="save-spec-dialog__body" novalidate>
+          <p class="save-spec-dialog__lead">
+            We'll email your custom millimeter profile, scan quality, and a one-click resume link so you can jump
+            straight back to checkout anytime.
+          </p>
+          <label class="save-spec-field" for="save-spec-email">
+            <span>Email address</span>
+            <input
+              id="save-spec-email"
+              name="email"
+              type="email"
+              inputmode="email"
+              autocomplete="email"
+              maxlength="254"
+              placeholder="climber@example.com"
+              required
+            />
+          </label>
+          <div id="save-spec-turnstile" class="turnstile-slot" hidden></div>
+          <p class="save-spec-dialog__privacy">
+            Only your numeric millimeter profile and scan quality are saved — your photos never leave your device.
+          </p>
+          <p id="save-spec-status" class="save-spec-status" role="status" aria-live="polite" hidden></p>
+          <div class="save-spec-dialog__actions">
+            <button id="save-spec-submit-btn" type="submit" class="btn btn--primary">Send My Spec Sheet</button>
+            <button id="save-spec-cancel-btn" type="button" class="btn btn--ghost">Cancel</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <script type="module" src="./src/main.js?v=25"></script>
+    <script type="module" src="./src/main.js?v=53"></script>
   </body>
 </html>

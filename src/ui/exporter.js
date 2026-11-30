@@ -277,6 +277,13 @@ export function downloadSpecCardPng(metrics, hand = 'right') {
   ctx.font = '700 32px system-ui, -apple-system, sans-serif';
   ctx.fillText(SITE_CONFIG.APP_NAME, 48, 66);
 
+  ctx.save();
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#f59e0b';
+  ctx.font = '700 16px ui-monospace, SFMono-Regular, monospace';
+  ctx.fillText('CRIMPFORGE.COM · UNLEVEL ALPHA', W - 48, 62);
+  ctx.restore();
+
   ctx.fillStyle = '#94a3b8';
   ctx.font = '500 18px ui-monospace, SFMono-Regular, monospace';
   const subTag =

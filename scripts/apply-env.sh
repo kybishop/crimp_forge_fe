@@ -20,6 +20,7 @@ fi
 PRESET_API_BASE_URL="${API_BASE_URL-__UNSET__}"
 PRESET_TURNSTILE_SITE_KEY="${TURNSTILE_SITE_KEY-__UNSET__}"
 PRESET_ORDERING_ENABLED="${ORDERING_ENABLED-__UNSET__}"
+PRESET_ANALYTICS_PROVIDER="${ANALYTICS_PROVIDER-__UNSET__}"
 
 if [ -f "$ENV_FILE" ]; then
   while IFS= read -r raw_line || [ -n "$raw_line" ]; do
@@ -40,6 +41,7 @@ if [ -f "$ENV_FILE" ]; then
       API_BASE_URL) API_BASE_URL="$val" ;;
       TURNSTILE_SITE_KEY) TURNSTILE_SITE_KEY="$val" ;;
       ORDERING_ENABLED) ORDERING_ENABLED="$val" ;;
+      ANALYTICS_PROVIDER) ANALYTICS_PROVIDER="$val" ;;
     esac
   done < "$ENV_FILE"
 fi
@@ -47,6 +49,7 @@ fi
 [ "$PRESET_API_BASE_URL" != "__UNSET__" ] && API_BASE_URL="$PRESET_API_BASE_URL"
 [ "$PRESET_TURNSTILE_SITE_KEY" != "__UNSET__" ] && TURNSTILE_SITE_KEY="$PRESET_TURNSTILE_SITE_KEY"
 [ "$PRESET_ORDERING_ENABLED" != "__UNSET__" ] && ORDERING_ENABLED="$PRESET_ORDERING_ENABLED"
+[ "$PRESET_ANALYTICS_PROVIDER" != "__UNSET__" ] && ANALYTICS_PROVIDER="$PRESET_ANALYTICS_PROVIDER"
 
 js_str_or_null() {
   cleaned=$(printf '%s' "${1:-}" | tr -d '\r\n')
@@ -73,6 +76,7 @@ export const ENV = {
   API_BASE_URL: $(js_str_or_null "${API_BASE_URL:-}"),
   TURNSTILE_SITE_KEY: $(js_str_or_null "${TURNSTILE_SITE_KEY:-}"),
   ORDERING_ENABLED: $(js_bool_or_null "${ORDERING_ENABLED:-}"),
+  ANALYTICS_PROVIDER: $(js_str_or_null "${ANALYTICS_PROVIDER:-}"),
 };
 EOF
 

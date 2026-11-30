@@ -4,7 +4,7 @@ const STATUS_LABELS = {
   draft: 'Confirming Payment',
   paid: 'Queued for Custom CAD',
   in_production: 'In Production',
-  ready_to_ship: 'Passed QC, Ready to Ship',
+  ready_to_ship: 'Ready to Ship',
   shipped: 'Shipped',
   delivered: 'Delivered',
   cancelled: 'Cancelled',
@@ -12,21 +12,35 @@ const STATUS_LABELS = {
 
 const MFG_LABELS = {
   awaiting_payment: 'Awaiting payment confirmation',
-  pending_cad: 'Generating custom 3D model',
-  cad_ready: '3D model ready for print batch',
+  pending_cad: 'Generating custom CAD profile',
+  cad_ready: 'Custom CAD ready for production',
   cad_failed: 'Under engineer review',
-  batched: 'Scheduled on print plate',
-  printing: 'Printing your custom block',
+  batched: 'Scheduled in production batch',
+  printing: 'Molding your custom block',
   qc_passed: 'Passed quality check',
+  ready_to_pack: 'Queued for custom packing',
   shipped: 'Shipped',
   cancelled: 'Cancelled',
 };
 
+const MATERIAL_LABELS = {
+  petg_cf: 'Carbon-Reinforced',
+  pet_cf: 'Carbon-Reinforced',
+  matte_asa: 'Matte ASA',
+  sls_pa12: 'SLS PA12',
+};
+
+const ACCESSORY_SKU_LABELS = {
+  insert_kit_v1: 'Insert Kit (Extra 10mm + 5mm)',
+};
+
 function formatSlug(slug) {
+  const key = String(slug || '').toLowerCase();
+  if (MATERIAL_LABELS[key]) return MATERIAL_LABELS[key];
   return String(slug || '')
     .split('_')
     .filter(Boolean)
-    .map((part) => (part.toLowerCase() === 'asa' || part.toLowerCase() === 'sls' || part.toLowerCase() === 'pa12'
+    .map((part) => (part.toLowerCase() === 'asa' || part.toLowerCase() === 'sls' || part.toLowerCase() === 'pa12' || part.toLowerCase() === 'petg' || part.toLowerCase() === 'cf'
       ? part.toUpperCase()
       : part.charAt(0).toUpperCase() + part.slice(1)))
     .join(' ');
@@ -112,27 +126,71 @@ async function loadStatus(token, attempt = 0) {
   }
 }
 
+function isAccessoryItem(item) {
+  return item?.item_kind === 'accessory' || item?.sku === 'insert_kit_v1';
+}
+
+function formatAccessoryLabel(sku) {
+  return ACCESSORY_SKU_LABELS[sku] || formatSlug(sku) || 'Accessory';
+}
+
 function renderOrder(data) {
   errorEl.hidden = true;
   headingEl.textContent = data.order_number ? `Order #${data.order_number}` : 'Confirming Your Order';
-  const label = STATUS_LABELS[data.status] || data.status;
+  const label = STATUS_LABELS[data.status] || formatSlug(data.status);
   pillEl.textContent = label;
   pillEl.classList.toggle('shot-tray__pill--done', data.status === 'shipped' || data.status === 'delivered');
+
+  const items = Array.isArray(data.items) ? data.items : [];
+  const hasBlocks = items.some((item) => !isAccessoryItem(item));
+  const hasAccessories = items.some((item) => isAccessoryItem(item));
+
   subtitleEl.textContent =
     data.status === 'draft'
       ? 'Waiting a moment for Stripe payment confirmation...'
-      : 'Live custom manufacturing status for your CrimpForge block.';
+      : hasBlocks && !hasAccessories
+        ? 'Live custom manufacturing status for your CrimpForge block.'
+        : 'Live fulfillment status for your CrimpForge order.';
 
   itemsListEl.innerHTML = '';
-  for (const [idx, item] of (data.items || []).entries()) {
+  let blockIdx = 0;
+  const groupedAccessories = new Map();
+
+  for (const item of items) {
+    if (isAccessoryItem(item)) {
+      const qty = Number.isInteger(item.quantity) && item.quantity > 0 ? item.quantity : 1;
+      const key = `${item.sku || 'accessory'}::${item.mfg_status || ''}`;
+      const existing = groupedAccessories.get(key);
+      if (existing) {
+        existing.count += qty;
+      } else {
+        groupedAccessories.set(key, { sku: item.sku, mfg_status: item.mfg_status, count: qty });
+      }
+      continue;
+    }
+
+    blockIdx += 1;
     const row = document.createElement('div');
     row.className = 'order-item-row';
     const title = document.createElement('strong');
     const material = formatSlug(item.material);
     const color = formatSlug(item.color);
-    title.textContent = `Block ${idx + 1}: ${material} (${color})`;
+    const matLabel = material || 'Custom Block';
+    title.textContent = color ? `Block ${blockIdx}: ${matLabel} (${color})` : `Block ${blockIdx}: ${matLabel}`;
     const state = document.createElement('span');
-    state.textContent = MFG_LABELS[item.mfg_status] || item.mfg_status;
+    state.textContent = MFG_LABELS[item.mfg_status] || formatSlug(item.mfg_status);
+    row.append(title, state);
+    itemsListEl.appendChild(row);
+  }
+
+  for (const acc of groupedAccessories.values()) {
+    const row = document.createElement('div');
+    row.className = 'order-item-row';
+    const title = document.createElement('strong');
+    const name = formatAccessoryLabel(acc.sku);
+    title.textContent = acc.count > 1 ? `${acc.count}× ${name}` : name;
+    const state = document.createElement('span');
+    state.textContent = MFG_LABELS[acc.mfg_status] || formatSlug(acc.mfg_status);
     row.append(title, state);
     itemsListEl.appendChild(row);
   }
@@ -187,7 +245,7 @@ function initFromHash() {
   } else {
     headingEl.textContent = 'Order Status';
     pillEl.textContent = 'Loading';
-    subtitleEl.textContent = 'Checking your custom Unlevel Alpha build progress...';
+    subtitleEl.textContent = 'Checking your CrimpForge order status...';
     loadStatus(activeToken, 0);
   }
 }

@@ -1,4 +1,4 @@
-import { SITE_CONFIG } from '../config.js';
+import { DEFAULT_FINGER_HEIGHT_MM, SITE_CONFIG } from '../config.js';
 
 const FINGER_IDS = ['index', 'middle', 'ring', 'pinky'];
 const MAX_PER_HAND_DROP_MM = 40.0;
@@ -11,6 +11,13 @@ const MAX_WIDTH_MM = 34.0;
 const MIN_SPAN_MM = 38.0;
 const MAX_SPAN_MM = 120.0;
 const TOKEN_REGEX = /^[A-Za-z0-9._~-]+$/;
+const EMAIL_REGEX = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
+const GRADE_LABELS = {
+  great: 'Great',
+  good: 'Good',
+  fair: 'Fair',
+  poor: 'Retake or Verify',
+};
 
 function formatApiError(data, fallback) {
   if (data && typeof data.message === 'string' && data.message.trim()) {
@@ -138,6 +145,32 @@ export function generateIdempotencyKey() {
   return `cf-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 14)}`;
 }
 
+function parseStrictQuantity(value, { fallback, min, max, label }) {
+  if (value === undefined) return fallback;
+  if (typeof value === 'boolean' || value === null) {
+    throw new Error(`${label} must be a whole number between ${min} and ${max}.`);
+  }
+  let parsed;
+  if (typeof value === 'number') {
+    if (!Number.isInteger(value)) {
+      throw new Error(`${label} must be a whole number between ${min} and ${max}.`);
+    }
+    parsed = value;
+  } else if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!/^\d+$/.test(trimmed)) {
+      throw new Error(`${label} must be a whole number between ${min} and ${max}.`);
+    }
+    parsed = Number(trimmed);
+  } else {
+    throw new Error(`${label} must be a whole number between ${min} and ${max}.`);
+  }
+  if (!Number.isInteger(parsed) || parsed < min || parsed > max) {
+    throw new Error(`${label} must be a whole number between ${min} and ${max}.`);
+  }
+  return parsed;
+}
+
 export async function createCustomOrderCheckout({
   specPayload,
   options = {},
@@ -150,20 +183,42 @@ export async function createCustomOrderCheckout({
     throw new Error(check.message);
   }
 
+  const blockQty = parseStrictQuantity(options.quantity, {
+    fallback: 1,
+    min: 1,
+    max: 20,
+    label: 'Block quantity',
+  });
+  const insertKitQty = parseStrictQuantity(options.insertKitQuantity, {
+    fallback: 0,
+    min: 0,
+    max: 20,
+    label: 'Insert kit quantity',
+  });
+  if (blockQty + insertKitQty > 50) {
+    throw new Error('Maximum 50 total items per order.');
+  }
+
   const base = apiBaseUrl.replace(/\/+$/, '');
-  const checkoutBody = {
-    items: [
-      {
-        hand_spec: specPayload,
-        sku: options.sku || 'unlevel_alpha_v1',
-        material: options.material || 'matte_asa',
-        color: options.color || 'charcoal_black',
-        cord_color: options.cordColor || 'black_silver',
-        edge_depth_mm: Number(options.edgeDepthMm ?? 30.0),
-        quantity: Number(options.quantity ?? 1),
-      },
-    ],
-  };
+  const items = [
+    {
+      hand_spec: specPayload,
+      sku: options.sku || 'unlevel_alpha_v1',
+      material: options.material || 'petg_cf',
+      color: options.color || 'charcoal_black',
+      cord_color: options.cordColor || 'black_silver',
+      edge_depth_mm: Number(options.edgeDepthMm ?? 30.0),
+      quantity: blockQty,
+    },
+  ];
+  if (insertKitQty > 0) {
+    items.push({
+      sku: options.insertKitSku || 'insert_kit_v1',
+      quantity: insertKitQty,
+    });
+  }
+
+  const checkoutBody = { items };
 
   if (typeof turnstileToken === 'string' && turnstileToken.trim()) {
     checkoutBody.turnstile_token = turnstileToken.trim();
@@ -190,6 +245,14 @@ export async function createCustomOrderCheckout({
 }
 
 export function extractOrderTokenFromHash(hashString) {
+  return extractHashParamToken(hashString, 'token');
+}
+
+export function extractSpecTokenFromHash(hashString) {
+  return extractHashParamToken(hashString, 'spec');
+}
+
+function extractHashParamToken(hashString, paramName) {
   if (typeof hashString !== 'string' || !hashString) return null;
   const cleaned = hashString.replace(/^#/, '');
   for (const part of cleaned.split('&')) {
@@ -197,7 +260,7 @@ export function extractOrderTokenFromHash(hashString) {
     if (eqIdx <= 0) continue;
     try {
       const key = decodeURIComponent(part.slice(0, eqIdx));
-      if (key === 'token') {
+      if (key === paramName) {
         const token = decodeURIComponent(part.slice(eqIdx + 1));
         return token.length >= 16 && TOKEN_REGEX.test(token) ? token : null;
       }
@@ -206,6 +269,276 @@ export function extractOrderTokenFromHash(hashString) {
     }
   }
   return null;
+}
+
+export async function saveSpecLead({
+  email,
+  specPayload,
+  qualitySummary,
+  turnstileToken = null,
+  apiBaseUrl = SITE_CONFIG.API_BASE_URL,
+  fetchImpl = globalThis.fetch,
+}) {
+  const trimmedEmail = typeof email === 'string' ? email.trim() : '';
+  if (!trimmedEmail || trimmedEmail.length > 254 || !EMAIL_REGEX.test(trimmedEmail)) {
+    throw new Error('Please enter a valid email address.');
+  }
+
+  const check = validateSpecForOrdering(specPayload);
+  if (!check.ok) {
+    throw new Error(check.message);
+  }
+
+  if (!qualitySummary || typeof qualitySummary !== 'object') {
+    throw new Error('Missing scan quality summary.');
+  }
+
+  const base = apiBaseUrl.replace(/\/+$/, '');
+  const body = {
+    email: trimmedEmail,
+    hand_spec: specPayload,
+    quality_summary: qualitySummary,
+  };
+  if (typeof turnstileToken === 'string' && turnstileToken.trim()) {
+    body.turnstile_token = turnstileToken.trim();
+  }
+
+  const res = await fetchImpl(`${base}/api/v1/leads`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.spec_token) {
+    const err = new Error(formatApiError(data, 'Could not email your spec sheet. Please try again.'));
+    err.status = res.status;
+    throw err;
+  }
+
+  return {
+    ok: true,
+    specToken: data.spec_token,
+  };
+}
+
+export async function fetchSavedSpec({
+  token,
+  apiBaseUrl = SITE_CONFIG.API_BASE_URL,
+  fetchImpl = globalThis.fetch,
+}) {
+  if (!token || token.length < 16 || !TOKEN_REGEX.test(token)) {
+    throw new Error('Missing or invalid saved spec token.');
+  }
+
+  const base = apiBaseUrl.replace(/\/+$/, '');
+  const res = await fetchImpl(`${base}/api/v1/saved-specs`, {
+    method: 'GET',
+    headers: { 'X-Spec-Token': token },
+    cache: 'no-store',
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.hand_spec) {
+    const err = new Error(formatApiError(data, 'Could not load your saved hand profile.'));
+    err.status = res.status;
+    throw err;
+  }
+
+  return data;
+}
+
+function toFiniteInt(val, fallback) {
+  if (typeof val === 'number' && Number.isFinite(val)) return Math.round(val);
+  if (typeof val === 'string' && /^\d+$/.test(val.trim())) return Number(val.trim());
+  return fallback;
+}
+
+function toFinitePos(val, fallback) {
+  return typeof val === 'number' && Number.isFinite(val) && val > 0 ? val : fallback;
+}
+
+function buildSideMetricsFromSaved(side) {
+  const offsetsFromMiddleMm = {
+    index: Number(side.offsetsFromMiddleMm.index),
+    middle: 0,
+    ring: Number(side.offsetsFromMiddleMm.ring),
+    pinky: Number(side.offsetsFromMiddleMm.pinky),
+  };
+  const maxOff = Math.max(
+    offsetsFromMiddleMm.index,
+    offsetsFromMiddleMm.middle,
+    offsetsFromMiddleMm.ring,
+    offsetsFromMiddleMm.pinky,
+  );
+  const offsetsFromLongestMm = {
+    index: offsetsFromMiddleMm.index - maxOff,
+    middle: offsetsFromMiddleMm.middle - maxOff,
+    ring: offsetsFromMiddleMm.ring - maxOff,
+    pinky: offsetsFromMiddleMm.pinky - maxOff,
+  };
+  const widthsMm = {
+    index: Number(side.widthsMm.index),
+    middle: Number(side.widthsMm.middle),
+    ring: Number(side.widthsMm.ring),
+    pinky: Number(side.widthsMm.pinky),
+  };
+  const rawSp = side.centerSpacingMm || {};
+  const centerSpacingMm = {
+    indexToMiddle: toFinitePos(rawSp.indexToMiddle, (widthsMm.index + widthsMm.middle) * 0.5),
+    middleToRing: toFinitePos(rawSp.middleToRing, (widthsMm.middle + widthsMm.ring) * 0.5),
+    ringToPinky: toFinitePos(rawSp.ringToPinky, (widthsMm.ring + widthsMm.pinky) * 0.5),
+  };
+  const defaultSpan = widthsMm.index + widthsMm.middle + widthsMm.ring + widthsMm.pinky;
+  const totalSpanMm = toFinitePos(side.totalSpanMm, defaultSpan);
+
+  return {
+    offsetsFromMiddleMm,
+    offsetsFromLongestMm,
+    widthsMm,
+    centerSpacingMm,
+    totalSpanMm,
+  };
+}
+
+/**
+ * Hydrates a saved API hand_spec + quality_summary into the same combinedMetrics shape
+ * expected by renderResults, renderEdgePreviewSvg, formatSpecJson, and downloadSpecCardPng.
+ */
+export function buildCombinedMetricsFromSavedSpec(handSpec, qualitySummary = {}) {
+  const check = validateSpecForOrdering(handSpec);
+  if (!check.ok) {
+    throw new Error(check.message);
+  }
+
+  const qs = qualitySummary && typeof qualitySummary === 'object' ? qualitySummary : {};
+  const isBilateral = Boolean(handSpec.hand === 'both' && handSpec.byHand?.left && handSpec.byHand?.right);
+
+  let leftCount;
+  let rightCount;
+  let shotCount;
+  if (isBilateral) {
+    leftCount = Math.max(
+      1,
+      toFiniteInt(qs.left_count, toFiniteInt(handSpec.multiShot?.leftCount, toFiniteInt(handSpec.byHand.left.shotCount, 1))),
+    );
+    rightCount = Math.max(
+      1,
+      toFiniteInt(qs.right_count, toFiniteInt(handSpec.multiShot?.rightCount, toFiniteInt(handSpec.byHand.right.shotCount, 1))),
+    );
+    shotCount = Math.max(
+      leftCount + rightCount,
+      toFiniteInt(qs.shot_count, toFiniteInt(handSpec.multiShot?.usedCount, leftCount + rightCount)),
+    );
+  } else {
+    const rawSideCount =
+      handSpec.hand === 'left'
+        ? toFiniteInt(qs.left_count, toFiniteInt(handSpec.multiShot?.leftCount, 1))
+        : toFiniteInt(qs.right_count, toFiniteInt(handSpec.multiShot?.rightCount, 1));
+    shotCount = Math.max(
+      1,
+      toFiniteInt(qs.shot_count, toFiniteInt(handSpec.multiShot?.shotCount, Math.max(1, rawSideCount))),
+    );
+    leftCount = handSpec.hand === 'left' ? shotCount : 0;
+    rightCount = handSpec.hand === 'right' ? shotCount : 0;
+  }
+
+  const unreliable = Boolean(qs.unreliable);
+  const rawGrade = typeof qs.grade === 'string' ? qs.grade : 'good';
+  const grade = unreliable ? 'poor' : Object.prototype.hasOwnProperty.call(GRADE_LABELS, rawGrade) ? rawGrade : 'good';
+  const gradeLabel = unreliable
+    ? GRADE_LABELS.poor
+    : typeof qs.grade_label === 'string' && qs.grade_label.trim()
+      ? qs.grade_label
+      : GRADE_LABELS[grade];
+  const highQualityCount = unreliable
+    ? 0
+    : Math.max(0, Math.min(shotCount, toFiniteInt(qs.high_quality_count, 0)));
+  const combinedErrorMm =
+    typeof qs.combined_error_mm === 'number' && Number.isFinite(qs.combined_error_mm) && qs.combined_error_mm >= 0
+      ? qs.combined_error_mm
+      : typeof handSpec.multiShot?.combinedErrorMm === 'number' &&
+          Number.isFinite(handSpec.multiShot.combinedErrorMm) &&
+          handSpec.multiShot.combinedErrorMm >= 0
+        ? handSpec.multiShot.combinedErrorMm
+        : 1.0;
+  const repeatabilityMm =
+    typeof qs.repeatability_mm === 'number' && Number.isFinite(qs.repeatability_mm) && qs.repeatability_mm >= 0
+      ? qs.repeatability_mm
+      : typeof handSpec.multiShot?.repeatabilityMm === 'number' &&
+          Number.isFinite(handSpec.multiShot.repeatabilityMm) &&
+          handSpec.multiShot.repeatabilityMm >= 0
+        ? handSpec.multiShot.repeatabilityMm
+        : null;
+
+  let primaryMetrics;
+  let perHand = null;
+  if (isBilateral) {
+    const leftSide = buildSideMetricsFromSaved(handSpec.byHand.left);
+    const rightSide = buildSideMetricsFromSaved(handSpec.byHand.right);
+    const avgSide = {
+      offsetsFromMiddleMm: {
+        index: (leftSide.offsetsFromMiddleMm.index + rightSide.offsetsFromMiddleMm.index) * 0.5,
+        middle: 0,
+        ring: (leftSide.offsetsFromMiddleMm.ring + rightSide.offsetsFromMiddleMm.ring) * 0.5,
+        pinky: (leftSide.offsetsFromMiddleMm.pinky + rightSide.offsetsFromMiddleMm.pinky) * 0.5,
+      },
+      widthsMm: {
+        index: (leftSide.widthsMm.index + rightSide.widthsMm.index) * 0.5,
+        middle: (leftSide.widthsMm.middle + rightSide.widthsMm.middle) * 0.5,
+        ring: (leftSide.widthsMm.ring + rightSide.widthsMm.ring) * 0.5,
+        pinky: (leftSide.widthsMm.pinky + rightSide.widthsMm.pinky) * 0.5,
+      },
+      centerSpacingMm: {
+        indexToMiddle: (leftSide.centerSpacingMm.indexToMiddle + rightSide.centerSpacingMm.indexToMiddle) * 0.5,
+        middleToRing: (leftSide.centerSpacingMm.middleToRing + rightSide.centerSpacingMm.middleToRing) * 0.5,
+        ringToPinky: (leftSide.centerSpacingMm.ringToPinky + rightSide.centerSpacingMm.ringToPinky) * 0.5,
+      },
+      totalSpanMm: (leftSide.totalSpanMm + rightSide.totalSpanMm) * 0.5,
+    };
+    primaryMetrics = buildSideMetricsFromSaved(avgSide);
+    perHand = {
+      left: { shotCount: leftCount, ...leftSide },
+      right: { shotCount: rightCount, ...rightSide },
+    };
+  } else {
+    primaryMetrics = buildSideMetricsFromSaved(handSpec);
+  }
+
+  const cameraHeightMm = toFinitePos(handSpec.parallaxCalibration?.estimatedCameraHeightMm, 350);
+  const fingerHeightMm =
+    typeof handSpec.parallaxCalibration?.fingerHeightMm === 'number' &&
+    Number.isFinite(handSpec.parallaxCalibration.fingerHeightMm) &&
+    handSpec.parallaxCalibration.fingerHeightMm >= 0
+      ? handSpec.parallaxCalibration.fingerHeightMm
+      : DEFAULT_FINGER_HEIGHT_MM;
+  const parallaxPct = cameraHeightMm > 0 ? (fingerHeightMm / cameraHeightMm) * 100 : 4.0;
+
+  return {
+    ...primaryMetrics,
+    cameraHeightMm,
+    fingerHeightMm,
+    parallaxPct,
+    multiShot: {
+      hand: isBilateral ? 'right' : handSpec.hand,
+      isBilateral,
+      isSavedSpec: true,
+      shotCount,
+      usedCount: shotCount,
+      leftCount,
+      rightCount,
+      highQualityCount,
+      repeatabilityMm,
+      combinedErrorMm,
+      grade,
+      gradeLabel,
+      unreliable,
+      unreliableReasons: [],
+      hasOutliers: false,
+      hasUnreliableShots: false,
+      shotStatuses: [],
+      perFingerSpreadMm: null,
+      perHand,
+    },
+  };
 }
 
 export async function fetchOrderStatus({

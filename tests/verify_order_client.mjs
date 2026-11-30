@@ -1,10 +1,16 @@
 import { resolveApiBaseUrl } from '../src/config.js';
 import { isLocalDevHost } from '../src/devShotStore.js';
+import { formatBatchCountdown, getNextBatchCutoffMs } from '../src/ui/batchCountdown.js';
+import { formatSpecJson } from '../src/ui/exporter.js';
 import {
+  buildCombinedMetricsFromSavedSpec,
   createCustomOrderCheckout,
   extractOrderTokenFromHash,
+  extractSpecTokenFromHash,
   fetchOrderStatus,
+  fetchSavedSpec,
   generateIdempotencyKey,
+  saveSpecLead,
   validateSpecForOrdering,
 } from '../src/ui/orderClient.js';
 
@@ -152,6 +158,45 @@ assert(isLocalDevHost('crimpforge.com', true) === false, 'devShotStore disabled 
 assert(isLocalDevHost('localhost', true) === true, 'devShotStore enabled on localhost with IndexedDB');
 assert(isLocalDevHost('localhost', false) === false, 'devShotStore disabled when IndexedDB unavailable');
 
+// Weekly Wednesday 9:00 AM America/New_York batch countdown tests (EST + EDT)
+{
+  // Sun Nov 29, 2026 16:00 EST (21:00Z) -> Wed Dec 2, 2026 09:00 EST (14:00Z) = 2d 17h 0m
+  const sunEst = Date.UTC(2026, 10, 29, 21, 0, 0);
+  assert(
+    getNextBatchCutoffMs(sunEst) === Date.UTC(2026, 11, 2, 14, 0, 0),
+    'computes next Wednesday 9:00 AM EST cutoff accurately',
+  );
+  assert(
+    formatBatchCountdown(sunEst) === 'Next batch ships in 2d 17h 0m',
+    'formats multi-day batch countdown cleanly',
+  );
+
+  // Wed Dec 2, 2026 08:59:30 EST (13:59:30Z) -> 30s remaining
+  const wedBefore = Date.UTC(2026, 11, 2, 13, 59, 30);
+  assert(
+    formatBatchCountdown(wedBefore) === 'Next batch ships in 0m 30s',
+    'formats sub-hour batch countdown with seconds',
+  );
+
+  // Wed Dec 2, 2026 09:00:01 EST (14:00:01Z) -> rolls to Wed Dec 9, 2026 09:00 EST (14:00Z)
+  const wedAfter = Date.UTC(2026, 11, 2, 14, 0, 1);
+  assert(
+    getNextBatchCutoffMs(wedAfter) === Date.UTC(2026, 11, 9, 14, 0, 0),
+    'rolls past Wednesday 9:00 AM ET to following Wednesday',
+  );
+
+  // Summer EDT check: Tue Jul 7, 2026 10:00 EDT (14:00Z) -> Wed Jul 8, 2026 09:00 EDT (13:00Z) = 23h 0m 0s
+  const tueEdt = Date.UTC(2026, 6, 7, 14, 0, 0);
+  assert(
+    getNextBatchCutoffMs(tueEdt) === Date.UTC(2026, 6, 8, 13, 0, 0),
+    'handles EDT daylight-saving offset accurately',
+  );
+  assert(
+    formatBatchCountdown(tueEdt) === 'Next batch ships in 23h 0m 0s',
+    'formats sub-day countdown cleanly',
+  );
+}
+
 // End-to-end mocked single-step checkout (zero DB before payment + Turnstile) & status flow
 const calls = [];
 const mockFetch = async (url, init) => {
@@ -173,7 +218,7 @@ const mockFetch = async (url, init) => {
       json: async () => ({
         order_number: 1042,
         status: 'in_production',
-        items: [{ sku: 'unlevel_alpha_v1', material: 'matte_asa', color: 'charcoal_black', mfg_status: 'printing' }],
+        items: [{ sku: 'unlevel_alpha_v1', material: 'petg_cf', color: 'charcoal_black', mfg_status: 'printing' }],
       }),
     };
   }
@@ -195,7 +240,7 @@ const mockFetch = async (url, init) => {
   const sentBody = JSON.parse(calls[0].init.body);
   assert(sentBody.turnstile_token === 'cf-turnstile-token-abc123', 'sent turnstile_token on checkout');
   assert(sentBody.items[0].hand_spec.hand === 'both', 'sent inline hand_spec in checkout payload');
-  assert(sentBody.items[0].material === 'matte_asa', 'defaults material to matte_asa');
+  assert(sentBody.items[0].material === 'petg_cf', 'defaults material to petg_cf');
   assert(sentBody.items[0].color === 'charcoal_black', 'defaults color to charcoal_black');
   assert(sentBody.items[0].edge_depth_mm === 30, 'defaults edge_depth_mm to 30mm');
   assert(
@@ -299,6 +344,339 @@ const mockFetch = async (url, init) => {
   assert(
     formattedErr.includes('left_pinky_offset_mm: must be less than or equal to 5.0'),
     'formats server validation details into readable error message',
+  );
+
+  // Verify Insert Kit add-on line item inclusion & strict integer quantity validation
+  let capturedKitBody = null;
+  await createCustomOrderCheckout({
+    specPayload: validSpec,
+    options: { quantity: 1, insertKitQuantity: 2 },
+    apiBaseUrl: 'https://api.crimpforge.com',
+    fetchImpl: async (_url, init) => {
+      capturedKitBody = JSON.parse(init.body);
+      return {
+        ok: true,
+        status: 201,
+        json: async () => ({ checkout_url: 'https://checkout.stripe.com/pay/cs_kit', status_token: 'tok_kit_12345678901234' }),
+      };
+    },
+  });
+  assert(capturedKitBody.items.length === 2, 'appends insert_kit_v1 line item when insertKitQuantity > 0');
+  assert(capturedKitBody.items[1].sku === 'insert_kit_v1', 'uses insert_kit_v1 SKU');
+  assert(capturedKitBody.items[1].quantity === 2, 'sends requested insertKitQuantity');
+  assert(!('hand_spec' in capturedKitBody.items[1]), 'omits duplicate hand_spec on bundled insert_kit_v1');
+
+  let capturedZeroKitBody = null;
+  await createCustomOrderCheckout({
+    specPayload: validSpec,
+    options: { quantity: 1, insertKitQuantity: 0 },
+    apiBaseUrl: 'https://api.crimpforge.com',
+    fetchImpl: async (_url, init) => {
+      capturedZeroKitBody = JSON.parse(init.body);
+      return {
+        ok: true,
+        status: 201,
+        json: async () => ({ checkout_url: 'https://checkout.stripe.com/pay/cs_kit0', status_token: 'tok_kit0_1234567890123' }),
+      };
+    },
+  });
+  assert(capturedZeroKitBody.items.length === 1, 'omits insert_kit_v1 when insertKitQuantity is 0');
+
+  // Verify numeric string quantities are accepted cleanly
+  let capturedStringQtyBody = null;
+  await createCustomOrderCheckout({
+    specPayload: validSpec,
+    options: { quantity: '2', insertKitQuantity: '3' },
+    apiBaseUrl: 'https://api.crimpforge.com',
+    fetchImpl: async (_url, init) => {
+      capturedStringQtyBody = JSON.parse(init.body);
+      return {
+        ok: true,
+        status: 201,
+        json: async () => ({ checkout_url: 'https://checkout.stripe.com/pay/cs_str', status_token: 'tok_str_12345678901234' }),
+      };
+    },
+  });
+  assert(capturedStringQtyBody.items[0].quantity === 2, 'accepts numeric string block quantity');
+  assert(capturedStringQtyBody.items[1].quantity === 3, 'accepts numeric string insertKitQuantity');
+
+  for (const [label, opts] of [
+    ['negative insertKitQuantity', { quantity: 1, insertKitQuantity: -1 }],
+    ['float insertKitQuantity', { quantity: 1, insertKitQuantity: 1.5 }],
+    ['over-max insertKitQuantity', { quantity: 1, insertKitQuantity: 21 }],
+    ['over-max block quantity', { quantity: 21, insertKitQuantity: 0 }],
+    ['NaN insertKitQuantity', { quantity: 1, insertKitQuantity: Number.NaN }],
+    ['Infinity insertKitQuantity', { quantity: 1, insertKitQuantity: Number.POSITIVE_INFINITY }],
+    ['empty-string insertKitQuantity', { quantity: 1, insertKitQuantity: '' }],
+    ['whitespace insertKitQuantity', { quantity: 1, insertKitQuantity: '   ' }],
+    ['boolean insertKitQuantity', { quantity: 1, insertKitQuantity: true }],
+    ['null insertKitQuantity', { quantity: 1, insertKitQuantity: null }],
+    ['zero block quantity', { quantity: 0, insertKitQuantity: 1 }],
+  ]) {
+    let rejected = false;
+    try {
+      await createCustomOrderCheckout({
+        specPayload: validSpec,
+        options: opts,
+        apiBaseUrl: 'https://api.crimpforge.com',
+        fetchImpl: mockFetch,
+      });
+    } catch {
+      rejected = true;
+    }
+    assert(rejected, `rejects ${label}`);
+  }
+
+  // Saved-spec hash extraction (#spec=<token>)
+  assert(
+    extractSpecTokenFromHash('#spec=cf_spec_abcDEF1234567890') === 'cf_spec_abcDEF1234567890',
+    'extracts valid spec token from hash',
+  );
+  assert(
+    extractSpecTokenFromHash('#foo=bar&spec=cf_spec_abcDEF1234567890') === 'cf_spec_abcDEF1234567890',
+    'extracts spec token from multi-param hash',
+  );
+  assert(extractSpecTokenFromHash('#token=cf_spec_abcDEF1234567890') === null, 'ignores order token param');
+  assert(extractSpecTokenFromHash('#spec=short') === null, 'rejects short spec token');
+  assert(extractSpecTokenFromHash('#spec=cf_spec_invalid%20space123') === null, 'rejects invalid chars in spec token');
+  assert(extractSpecTokenFromHash('#spec=%E0%A4%A') === null, 'handles malformed percent-encoding in spec token');
+
+  // saveSpecLead (POST /api/v1/leads)
+  let capturedLeadReq = null;
+  const sampleQuality = {
+    shot_count: 3,
+    high_quality_count: 3,
+    left_count: 1,
+    right_count: 2,
+    combined_error_mm: 0.72,
+    repeatability_mm: 0.85,
+    grade: 'great',
+    unreliable: false,
+  };
+  const savedLead = await saveSpecLead({
+    email: '  climber@example.com  ',
+    specPayload: validSpec,
+    qualitySummary: sampleQuality,
+    turnstileToken: 'cf-lead-turnstile-tok',
+    apiBaseUrl: 'https://api.crimpforge.com/',
+    fetchImpl: async (url, init) => {
+      capturedLeadReq = { url, init, body: JSON.parse(init.body) };
+      return {
+        ok: true,
+        status: 201,
+        json: async () => ({ ok: true, spec_token: 'cf_spec_saved_token_123456' }),
+      };
+    },
+  });
+  assert(savedLead.ok === true && savedLead.specToken === 'cf_spec_saved_token_123456', 'saveSpecLead returns specToken');
+  assert(capturedLeadReq.url === 'https://api.crimpforge.com/api/v1/leads', 'saveSpecLead posts to /api/v1/leads');
+  assert(capturedLeadReq.body.email === 'climber@example.com', 'saveSpecLead trims email');
+  assert(capturedLeadReq.body.turnstile_token === 'cf-lead-turnstile-tok', 'saveSpecLead sends turnstile_token');
+  assert(capturedLeadReq.body.quality_summary.high_quality_count === 3, 'saveSpecLead sends quality_summary');
+
+  for (const [label, args] of [
+    ['invalid email', { email: 'not-an-email', specPayload: validSpec, qualitySummary: sampleQuality }],
+    ['missing qualitySummary', { email: 'a@b.co', specPayload: validSpec, qualitySummary: null }],
+  ]) {
+    let rejected = false;
+    try {
+      await saveSpecLead({ ...args, apiBaseUrl: 'https://api.crimpforge.com', fetchImpl: mockFetch });
+    } catch {
+      rejected = true;
+    }
+    assert(rejected, `saveSpecLead rejects ${label}`);
+  }
+
+  // fetchSavedSpec (GET /api/v1/saved-specs)
+  let capturedSavedSpecReq = null;
+  const fetchedSaved = await fetchSavedSpec({
+    token: 'cf_spec_saved_token_123456',
+    apiBaseUrl: 'https://api.crimpforge.com',
+    fetchImpl: async (url, init) => {
+      capturedSavedSpecReq = { url, init };
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          spec_token: 'cf_spec_saved_token_123456',
+          hand_spec: validSpec,
+          quality_summary: { ...sampleQuality, grade_label: 'Great', is_bilateral: true },
+        }),
+      };
+    },
+  });
+  assert(capturedSavedSpecReq.url === 'https://api.crimpforge.com/api/v1/saved-specs', 'fetchSavedSpec targets /api/v1/saved-specs');
+  assert(capturedSavedSpecReq.init.headers['X-Spec-Token'] === 'cf_spec_saved_token_123456', 'fetchSavedSpec sends X-Spec-Token header');
+  assert(capturedSavedSpecReq.init.cache === 'no-store', 'fetchSavedSpec uses cache: no-store');
+  assert(fetchedSaved.hand_spec.hand === 'both', 'fetchSavedSpec returns hand_spec');
+
+  let savedSpec404 = 0;
+  try {
+    await fetchSavedSpec({
+      token: 'cf_spec_missing_token_1234',
+      apiBaseUrl: 'https://api.crimpforge.com',
+      fetchImpl: async () => ({ ok: false, status: 404, json: async () => ({ error: 'not_found' }) }),
+    });
+  } catch (err) {
+    savedSpec404 = err.status;
+  }
+  assert(savedSpec404 === 404, 'fetchSavedSpec preserves HTTP 404 status');
+
+  // buildCombinedMetricsFromSavedSpec (bilateral + single-hand round-trip through formatSpecJson)
+  const hydratedBilateral = buildCombinedMetricsFromSavedSpec(fetchedSaved.hand_spec, fetchedSaved.quality_summary);
+  assert(hydratedBilateral.multiShot.isBilateral === true, 'hydrates bilateral flag');
+  assert(hydratedBilateral.multiShot.isSavedSpec === true, 'marks hydrated spec as saved session');
+  assert(hydratedBilateral.multiShot.highQualityCount === 3, 'preserves saved highQualityCount');
+  assert(hydratedBilateral.multiShot.grade === 'great' && hydratedBilateral.multiShot.gradeLabel === 'Great', 'preserves grade & label');
+  assert(Math.abs(hydratedBilateral.offsetsFromMiddleMm.pinky - -20.25) < 0.01, 'averages bilateral offsets for preview');
+  const roundTrippedBilateral = JSON.parse(formatSpecJson(hydratedBilateral, hydratedBilateral.multiShot.hand));
+  assert(validateSpecForOrdering(roundTrippedBilateral).ok, 'hydrated bilateral spec round-trips through formatSpecJson + validateSpecForOrdering');
+  assert(roundTrippedBilateral.byHand.left.offsetsFromMiddleMm.pinky === -20.0, 'preserves exact left pinky offset on round-trip');
+  assert(roundTrippedBilateral.byHand.right.offsetsFromMiddleMm.pinky === -20.5, 'preserves exact right pinky offset on round-trip');
+
+  const singleLeftSpec = {
+    hand: 'left',
+    units: 'mm',
+    offsetsFromMiddleMm: { index: -7.5, middle: 0, ring: -6.5, pinky: -20.5 },
+    widthsMm: { index: 18, middle: 19, ring: 17.5, pinky: 15 },
+  };
+  const hydratedSingle = buildCombinedMetricsFromSavedSpec(singleLeftSpec, {
+    shot_count: 1,
+    high_quality_count: 1,
+    left_count: 1,
+    right_count: 0,
+    combined_error_mm: 1.4,
+    grade: 'good',
+    unreliable: true,
+  });
+  assert(hydratedSingle.multiShot.isBilateral === false, 'hydrates single-hand spec');
+  assert(hydratedSingle.multiShot.hand === 'left', 'preserves single-hand side');
+  assert(hydratedSingle.multiShot.highQualityCount === 0, 'forces highQualityCount to 0 when unreliable');
+  const roundTrippedSingle = JSON.parse(formatSpecJson(hydratedSingle, hydratedSingle.multiShot.hand));
+  assert(validateSpecForOrdering(roundTrippedSingle).ok, 'hydrated single-hand spec round-trips cleanly');
+  assert(roundTrippedSingle.hand === 'left', 'round-tripped single-hand preserves left hand');
+  assert(hydratedSingle.multiShot.grade === 'poor' && hydratedSingle.multiShot.gradeLabel === 'Retake or Verify', 'forces grade=poor when unreliable');
+
+  // Bilateral spec with empty qualitySummary uses byHand.*.shotCount and preserves bilateral >=2 shotCount
+  const hydratedBilateralEmptyQs = buildCombinedMetricsFromSavedSpec(validSpec, {});
+  assert(hydratedBilateralEmptyQs.multiShot.leftCount === 2, 'bilateral empty qs falls back to byHand.left.shotCount');
+  assert(hydratedBilateralEmptyQs.multiShot.rightCount === 2, 'bilateral empty qs falls back to byHand.right.shotCount');
+  assert(hydratedBilateralEmptyQs.multiShot.shotCount === 4, 'bilateral empty qs sums left + right shotCount');
+
+  // Non-finite / inconsistent counts cannot produce NaN or false bilateral hand flags
+  const hydratedBadCounts = buildCombinedMetricsFromSavedSpec(singleLeftSpec, {
+    shot_count: Number.NaN,
+    high_quality_count: Number.NaN,
+    left_count: 0,
+    right_count: 3,
+    combined_error_mm: Number.NaN,
+    grade: 'great',
+  });
+  assert(hydratedBadCounts.multiShot.shotCount === 1, 'guards NaN shot_count to 1');
+  assert(hydratedBadCounts.multiShot.leftCount === 1 && hydratedBadCounts.multiShot.rightCount === 0, 'enforces unilateral hand counts');
+  assert(hydratedBadCounts.multiShot.highQualityCount === 0, 'guards NaN high_quality_count to 0');
+  assert(Number.isFinite(hydratedBadCounts.multiShot.combinedErrorMm), 'guards NaN combined_error_mm');
+
+  // Preserves saved centerSpacingMm, totalSpanMm, and parallaxCalibration when provided
+  const specWithSpacing = {
+    ...singleLeftSpec,
+    centerSpacingMm: { indexToMiddle: 20.5, middleToRing: 19.8, ringToPinky: 18.2 },
+    totalSpanMm: 76.4,
+    parallaxCalibration: { estimatedCameraHeightMm: 420, fingerHeightMm: 16 },
+  };
+  const hydratedSpacing = buildCombinedMetricsFromSavedSpec(specWithSpacing, { shot_count: 1, left_count: 1, right_count: 0 });
+  assert(hydratedSpacing.centerSpacingMm.indexToMiddle === 20.5, 'preserves saved centerSpacingMm');
+  assert(hydratedSpacing.totalSpanMm === 76.4, 'preserves saved totalSpanMm');
+  assert(hydratedSpacing.cameraHeightMm === 420 && hydratedSpacing.fingerHeightMm === 16, 'preserves parallaxCalibration');
+
+  // saveSpecLead edge cases: blank turnstile omitted, >254 email, comma/NUL email, invalid spec, 403/429/502/missing token
+  let capturedLeadBlankTok = null;
+  await saveSpecLead({
+    email: 'valid@example.com',
+    specPayload: validSpec,
+    qualitySummary: sampleQuality,
+    turnstileToken: '   ',
+    apiBaseUrl: 'https://api.crimpforge.com',
+    fetchImpl: async (_url, init) => {
+      capturedLeadBlankTok = JSON.parse(init.body);
+      return { ok: true, status: 201, json: async () => ({ ok: true, spec_token: 'cf_spec_blank_tok_12345678' }) };
+    },
+  });
+  assert(!('turnstile_token' in capturedLeadBlankTok), 'saveSpecLead omits blank turnstile_token');
+
+  for (const [label, args] of [
+    ['>254 char email', { email: `${'a'.repeat(250)}@b.co`, specPayload: validSpec, qualitySummary: sampleQuality }],
+    ['comma in email', { email: 'a,b@c.com', specPayload: validSpec, qualitySummary: sampleQuality }],
+    ['NUL byte in email', { email: 'a\u0000@c.com', specPayload: validSpec, qualitySummary: sampleQuality }],
+    ['invalid specPayload', { email: 'ok@example.com', specPayload: { hand: 'left', units: 'in' }, qualitySummary: sampleQuality }],
+  ]) {
+    let rejected = false;
+    try {
+      await saveSpecLead({ ...args, apiBaseUrl: 'https://api.crimpforge.com', fetchImpl: mockFetch });
+    } catch {
+      rejected = true;
+    }
+    assert(rejected, `saveSpecLead rejects ${label}`);
+  }
+
+  for (const [label, resp, expectedSub] of [
+    ['non-JSON 502', { ok: false, status: 502, json: async () => { throw new SyntaxError('bad'); } }, 'Could not email'],
+    ['201 missing spec_token', { ok: true, status: 201, json: async () => ({ ok: true }) }, 'Could not email'],
+    ['403 bot check', { ok: false, status: 403, json: async () => ({ message: 'Bot check failed' }) }, 'Bot check failed'],
+    ['429 cooldown', { ok: false, status: 429, json: async () => ({ message: 'Please wait a minute' }) }, 'Please wait a minute'],
+  ]) {
+    let msg = '';
+    try {
+      await saveSpecLead({
+        email: 'ok@example.com',
+        specPayload: validSpec,
+        qualitySummary: sampleQuality,
+        apiBaseUrl: 'https://api.crimpforge.com',
+        fetchImpl: async () => resp,
+      });
+    } catch (err) {
+      msg = err.message;
+    }
+    assert(msg.includes(expectedSub), `saveSpecLead handles ${label}`);
+  }
+
+  for (const badTok of ['', 'short', 'cf_spec_bad space 123456']) {
+    let rejected = false;
+    try {
+      await fetchSavedSpec({ token: badTok, apiBaseUrl: 'https://api.crimpforge.com', fetchImpl: mockFetch });
+    } catch {
+      rejected = true;
+    }
+    assert(rejected, `fetchSavedSpec rejects invalid token "${badTok}"`);
+  }
+
+  // batchCountdown DST transitions + exact Wednesday 9:00:00 AM ET rollover + sub-second before cutoff
+  // Spring-forward 2026: Sun Mar 8 2026 02:00 EST -> EDT; Wed Mar 11 2026 09:00 EDT = 13:00Z
+  const beforeSpringDst = Date.UTC(2026, 2, 7, 14, 0, 0); // Sat Mar 7 09:00 EST
+  assert(
+    getNextBatchCutoffMs(beforeSpringDst) === Date.UTC(2026, 2, 11, 13, 0, 0),
+    'spring-forward DST crossing targets Wed 09:00 EDT (13:00Z)',
+  );
+  // Fall-back 2026: Sun Nov 1 2026 02:00 EDT -> EST; Wed Nov 4 2026 09:00 EST = 14:00Z
+  const beforeFallDst = Date.UTC(2026, 9, 31, 13, 0, 0); // Sat Oct 31 09:00 EDT
+  assert(
+    getNextBatchCutoffMs(beforeFallDst) === Date.UTC(2026, 10, 4, 14, 0, 0),
+    'fall-back DST crossing targets Wed 09:00 EST (14:00Z)',
+  );
+  // Exact Wed Dec 2 2026 09:00:00.000 EST (14:00:00Z) rolls over to next Wed Dec 9 2026 14:00:00Z
+  assert(
+    getNextBatchCutoffMs(Date.UTC(2026, 11, 2, 14, 0, 0)) === Date.UTC(2026, 11, 9, 14, 0, 0),
+    'exact Wednesday 9:00:00 AM ET rolls over to next week',
+  );
+  // 500ms before Wed Dec 2 2026 09:00:00 EST stays on same day & formats as <1m
+  const subSecBefore = Date.UTC(2026, 11, 2, 13, 59, 59, 500);
+  assert(
+    getNextBatchCutoffMs(subSecBefore) === Date.UTC(2026, 11, 2, 14, 0, 0),
+    'sub-second before Wednesday 9:00 AM ET targets same day',
+  );
+  assert(
+    formatBatchCountdown(subSecBefore) === 'Next batch ships in 0m 1s',
+    'formats sub-second remaining time cleanly as 0m 1s',
   );
 
   log(`Order client tests: ${passed} passed, ${failed} failed.`);
