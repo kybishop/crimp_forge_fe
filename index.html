@@ -21,7 +21,7 @@
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
 
-    <link rel="stylesheet" href="./styles.css?v=56" />
+    <link rel="stylesheet" href="./styles.css?v=57" />
 
     <!-- Structured Data for Search Engines -->
     <script type="application/ld+json">
@@ -493,13 +493,24 @@
           </div>
         </div>
 
-        <!-- Live Scaled Ergonomic Edge Profile SVG + Shareable PNG Download & Email Save -->
-        <div class="edge-preview-card">
+        <!-- Collapsible 1:1 Edge Profile & Full Millimeter Spec Breakdown (collapsed by default) -->
+        <div id="spec-sheet-card" class="edge-preview-card">
           <div class="edge-preview-card__head">
-            <div>
-              <h3>Your Custom Ergonomic Edge Profile (1:1 Relative Scale)</h3>
-              <span id="edge-preview-note" class="edge-preview-card__note">Updates live as you drag markers</span>
-            </div>
+            <button
+              id="spec-sheet-toggle-btn"
+              type="button"
+              class="spec-sheet-toggle"
+              aria-expanded="false"
+              aria-controls="spec-sheet-body"
+            >
+              <svg class="spec-sheet-toggle__chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="9 18 15 12 9 6" />
+              </svg>
+              <span class="spec-sheet-toggle__copy">
+                <span class="spec-sheet-toggle__title">Your Custom Ergonomic Edge Profile &amp; Millimeter Spec</span>
+                <span id="edge-preview-note" class="edge-preview-card__note">Click to inspect 1:1 stepped profile &amp; full millimeter breakdown</span>
+              </span>
+            </button>
             <div class="edge-preview-card__actions">
               <button id="save-spec-email-btn" type="button" class="btn btn--secondary btn--sm">
                 <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -518,7 +529,20 @@
               </button>
             </div>
           </div>
-          <div id="edge-preview-container" class="edge-preview-container"></div>
+
+          <div id="spec-sheet-body" class="spec-sheet-body" hidden>
+            <div id="edge-preview-container" class="edge-preview-container"></div>
+
+            <!-- Detailed Millimeter Spec Breakdown -->
+            <div class="spec-breakdown">
+              <div class="spec-breakdown__head">
+                <h3>Full Millimeter Spec Breakdown</h3>
+                <span>Individual finger offsets, pad widths, and center-to-center spacing</span>
+              </div>
+              <div id="spec-cards-grid" class="spec-cards-grid"></div>
+              <div id="spacing-summary" class="spacing-summary"></div>
+            </div>
+          </div>
         </div>
 
         <!-- Grand Slam Custom Block Offer Card -->
@@ -647,16 +671,6 @@
               </div>
             </div>
           </div>
-        </div>
-
-        <!-- Detailed Millimeter Spec Breakdown -->
-        <div class="spec-breakdown">
-          <div class="spec-breakdown__head">
-            <h3>Full Millimeter Spec Breakdown</h3>
-            <span>Individual finger offsets, pad widths, and center-to-center spacing</span>
-          </div>
-          <div id="spec-cards-grid" class="spec-cards-grid"></div>
-          <div id="spacing-summary" class="spacing-summary"></div>
         </div>
       </section>
 
@@ -793,6 +807,6 @@
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <script type="module" src="./src/main.js?v=54"></script>
+    <script type="module" src="./src/main.js?v=55"></script>
   </body>
 </html>

@@ -95,6 +95,8 @@ const dom = {
   savedSpecClearBtn: document.getElementById('saved-spec-clear-btn'),
   unreliableBanner: document.getElementById('unreliable-banner'),
   unreliableBannerText: document.getElementById('unreliable-banner-text'),
+  specSheetToggleBtn: document.getElementById('spec-sheet-toggle-btn'),
+  specSheetBody: document.getElementById('spec-sheet-body'),
   edgePreviewNote: document.getElementById('edge-preview-note'),
 
   orderCard: document.getElementById('order-card'),
@@ -992,6 +994,15 @@ function bindControls() {
     }
   });
 
+  // Collapsible 1:1 Edge Profile & Millimeter Spec Breakdown toggle
+  dom.specSheetToggleBtn?.addEventListener('click', () => {
+    if (!dom.specSheetBody) return;
+    const willOpen = dom.specSheetBody.hidden;
+    dom.specSheetBody.hidden = !willOpen;
+    dom.specSheetToggleBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    syncEdgePreviewNote();
+  });
+
   // Shareable PNG Spec Card download
   dom.downloadSpecPngBtn?.addEventListener('click', async () => {
     if (!state.combinedMetrics) return;
@@ -1667,6 +1678,12 @@ function clearAllShots() {
   if (dom.savedSpecBanner) {
     dom.savedSpecBanner.hidden = true;
   }
+  if (dom.specSheetBody) {
+    dom.specSheetBody.hidden = true;
+  }
+  if (dom.specSheetToggleBtn) {
+    dom.specSheetToggleBtn.setAttribute('aria-expanded', 'false');
+  }
   dom.shotTray.hidden = true;
   dom.shotTrayList.innerHTML = '';
   dom.shotTrayList.dataset.layoutKey = '';
@@ -2195,6 +2212,21 @@ function renderShotTray({ restoreFocus = false } = {}) {
   }
 }
 
+function syncEdgePreviewNote() {
+  if (!dom.edgePreviewNote) return;
+  const isSavedSession = Boolean(state.savedSpecSession && state.shots.length === 0);
+  const isExpanded = Boolean(dom.specSheetBody && !dom.specSheetBody.hidden);
+  if (isSavedSession) {
+    dom.edgePreviewNote.textContent = isExpanded
+      ? '1:1 relative scale · loaded from your saved hand profile'
+      : 'Loaded from your saved profile — click to inspect 1:1 profile & specs';
+  } else {
+    dom.edgePreviewNote.textContent = isExpanded
+      ? '1:1 relative scale · updates live as you drag markers'
+      : 'Click to inspect 1:1 stepped profile & full millimeter breakdown';
+  }
+}
+
 function renderResults() {
   const shot = getActiveShot();
   const m = state.combinedMetrics;
@@ -2207,11 +2239,7 @@ function renderResults() {
   if (dom.savedSpecBanner) {
     dom.savedSpecBanner.hidden = !isSavedSession;
   }
-  if (dom.edgePreviewNote) {
-    dom.edgePreviewNote.textContent = isSavedSession
-      ? 'Loaded from your saved hand profile'
-      : 'Updates live as you drag markers';
-  }
+  syncEdgePreviewNote();
 
   // Results subtitle reflects multi-shot consensus, saved profile, or unreliable warning (hidden for single photo)
   let subtitleMsg = '';
