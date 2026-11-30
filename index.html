@@ -21,7 +21,7 @@
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
 
-    <link rel="stylesheet" href="./styles.css?v=61" />
+    <link rel="stylesheet" href="./styles.css?v=62" />
 
     <!-- Structured Data for Search Engines -->
     <script type="application/ld+json">
@@ -503,10 +503,30 @@
             </svg>
           </summary>
           <div class="baseline-bar">
-            <label for="baseline-slider" class="baseline-bar__label">
-              <span>Hand Baseline Angle Trim:</span>
-              <strong id="baseline-val">0.0°</strong>
-            </label>
+            <div class="baseline-bar__head">
+              <label for="baseline-slider" class="baseline-bar__label">
+                <span>Hand Baseline Angle Trim:</span>
+                <strong id="baseline-val">0.0°</strong>
+              </label>
+              <span class="baseline-tip" id="baseline-tip">
+                <button
+                  type="button"
+                  class="baseline-tip__btn"
+                  id="baseline-tip-btn"
+                  aria-label="How to use Hand Baseline Angle Trim"
+                  aria-expanded="false"
+                  aria-describedby="baseline-tip-popover"
+                >
+                  <span aria-hidden="true">?</span>
+                </button>
+                <span id="baseline-tip-popover" class="baseline-tip__popover" role="tooltip">
+                  <strong>How to set the baseline angle</strong>
+                  <span><strong>Leave at 0.0°</strong> if your hand was already square to the card.</span>
+                  <span><strong>If your hand was crooked:</strong> slide until the <strong>green dashed line</strong> on the photo runs parallel to your knuckles (perpendicular to your middle finger).</span>
+                  <span>Don't tilt it to match the card edge or to make your other fingertips touch the line.</span>
+                </span>
+              </span>
+            </div>
             <input id="baseline-slider" type="range" min="-15" max="15" step="0.5" value="0" />
             <button id="baseline-reset-btn" type="button" class="btn btn--ghost btn--sm">Reset 0°</button>
           </div>
@@ -876,6 +896,6 @@
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <script type="module" src="./src/main.js?v=62"></script>
+    <script type="module" src="./src/main.js?v=63"></script>
   </body>
 </html>

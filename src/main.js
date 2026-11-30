@@ -86,6 +86,8 @@ const dom = {
   baselineSlider: document.getElementById('baseline-slider'),
   baselineVal: document.getElementById('baseline-val'),
   baselineResetBtn: document.getElementById('baseline-reset-btn'),
+  baselineTip: document.getElementById('baseline-tip'),
+  baselineTipBtn: document.getElementById('baseline-tip-btn'),
 
   editorCanvas: document.getElementById('editor-canvas'),
   edgePreviewContainer: document.getElementById('edge-preview-container'),
@@ -1302,6 +1304,30 @@ function bindControls() {
     recomputeShotMetrics(shot);
     recomputeCombinedAndRender();
   });
+
+  // Inline '?' baseline angle trim tooltip (hover/focus on desktop + tap/outside-click/Esc on mobile)
+  if (dom.baselineTip && dom.baselineTipBtn) {
+    const setBaselineTipOpen = (open) => {
+      dom.baselineTip.classList.toggle('baseline-tip--open', open);
+      dom.baselineTipBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
+    dom.baselineTipBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const willOpen = !dom.baselineTip.classList.contains('baseline-tip--open');
+      setBaselineTipOpen(willOpen);
+      if (!willOpen) dom.baselineTipBtn.blur();
+    });
+    document.addEventListener('click', (e) => {
+      if (!dom.baselineTip.contains(e.target)) setBaselineTipOpen(false);
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        setBaselineTipOpen(false);
+        if (document.activeElement === dom.baselineTipBtn) dom.baselineTipBtn.blur();
+      }
+    });
+  }
 
   // Inline '?' pose example toggle (supports tap on mobile + Esc/outside-click dismiss)
   if (dom.poseHint && dom.poseHintBtn) {
