@@ -260,7 +260,7 @@ export function downloadSpecCardPng(metrics, hand = 'right') {
   const ctx = canvas.getContext('2d');
 
   // Background
-  ctx.fillStyle = '#0f1318';
+  ctx.fillStyle = '#181715';
   ctx.fillRect(0, 0, W, H);
 
   // Subtle top accent bar
@@ -272,18 +272,18 @@ export function downloadSpecCardPng(metrics, hand = 'right') {
   ctx.fillRect(0, 0, W, 6);
 
   // Header
-  ctx.fillStyle = '#f4f2ee';
+  ctx.fillStyle = '#f4efe6';
   ctx.font = '700 32px system-ui, -apple-system, sans-serif';
   ctx.fillText(SITE_CONFIG.APP_NAME, 48, 66);
 
   ctx.save();
   ctx.textAlign = 'right';
-  ctx.fillStyle = '#f59e0b';
+  ctx.fillStyle = '#e07b4c';
   ctx.font = '700 16px ui-monospace, SFMono-Regular, monospace';
   ctx.fillText('CRIMPFORGE.COM · UNLEVEL ALPHA', W - 48, 62);
   ctx.restore();
 
-  ctx.fillStyle = '#94a3b8';
+  ctx.fillStyle = '#aea69a';
   ctx.font = '500 18px ui-monospace, SFMono-Regular, monospace';
   const subTag =
     ms && ms.shotCount > 1
@@ -308,21 +308,21 @@ export function downloadSpecCardPng(metrics, hand = 'right') {
     const meta = FINGER_META[id];
     const x = startX + i * (cardW + cardGap);
 
-    ctx.fillStyle = '#171d25';
-    ctx.strokeStyle = '#2b3544';
+    ctx.fillStyle = '#22201d';
+    ctx.strokeStyle = '#3a352f';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.roundRect(x, cardY, cardW, cardH, 12);
+    ctx.roundRect(x, cardY, cardW, cardH, 10);
     ctx.fill();
     ctx.stroke();
 
     // Top color bar
     ctx.fillStyle = meta.color;
     ctx.beginPath();
-    ctx.roundRect(x, cardY, cardW, 5, [12, 12, 0, 0]);
+    ctx.roundRect(x, cardY, cardW, 5, [10, 10, 0, 0]);
     ctx.fill();
 
-    ctx.fillStyle = '#cbd5e1';
+    ctx.fillStyle = '#d6cfc4';
     ctx.font = '700 18px system-ui, -apple-system, sans-serif';
     ctx.fillText(meta.label.toUpperCase(), x + 20, cardY + 38);
 
@@ -330,11 +330,11 @@ export function downloadSpecCardPng(metrics, hand = 'right') {
     ctx.font = '700 34px ui-monospace, SFMono-Regular, monospace';
     ctx.fillText(formatVal(metrics.offsetsFromMiddleMm[id], true), x + 20, cardY + 90, cardW - 36);
 
-    ctx.fillStyle = '#94a3b8';
+    ctx.fillStyle = '#aea69a';
     ctx.font = '500 14px system-ui, -apple-system, sans-serif';
     ctx.fillText('Offset vs. Middle', x + 20, cardY + 114, cardW - 36);
 
-    ctx.fillStyle = '#e2e8f0';
+    ctx.fillStyle = '#f4efe6';
     ctx.font = '600 16px ui-monospace, SFMono-Regular, monospace';
     ctx.fillText(`Width: ${formatVal(metrics.widthsMm[id])}`, x + 20, cardY + 150, cardW - 36);
   });
@@ -345,10 +345,10 @@ export function downloadSpecCardPng(metrics, hand = 'right') {
   const diagW = W - 96;
   const diagH = 204;
 
-  ctx.fillStyle = '#151b22';
-  ctx.strokeStyle = '#252f3d';
+  ctx.fillStyle = '#1e1c19';
+  ctx.strokeStyle = '#3a352f';
   ctx.beginPath();
-  ctx.roundRect(diagX, diagY, diagW, diagH, 12);
+  ctx.roundRect(diagX, diagY, diagW, diagH, 10);
   ctx.fill();
   ctx.stroke();
 
@@ -392,7 +392,7 @@ export function downloadSpecCardPng(metrics, hand = 'right') {
     ctx.lineTo(cx + bw, ty);
     ctx.stroke();
 
-    ctx.fillStyle = '#f4f2ee';
+    ctx.fillStyle = '#f4efe6';
     ctx.font = '700 15px ui-monospace, SFMono-Regular, monospace';
     ctx.textAlign = 'center';
     ctx.fillText(meta.short, cx + bw * 0.5, botY - 12);
@@ -401,7 +401,7 @@ export function downloadSpecCardPng(metrics, hand = 'right') {
 
   // Footer
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#94a3b8';
+  ctx.fillStyle = '#aea69a';
   ctx.font = '500 15px ui-monospace, SFMono-Regular, monospace';
   ctx.fillText(
     `Total 4-Finger Span: ${formatVal(metrics.totalSpanMm)}   ·   I–M: ${formatVal(metrics.centerSpacingMm.indexToMiddle)}   ·   M–R: ${formatVal(metrics.centerSpacingMm.middleToRing)}   ·   R–P: ${formatVal(metrics.centerSpacingMm.ringToPinky)}`,
@@ -411,7 +411,7 @@ export function downloadSpecCardPng(metrics, hand = 'right') {
   );
 
   if (hasPerHand) {
-    ctx.strokeStyle = '#252f3d';
+    ctx.strokeStyle = '#3a352f';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(48, 608);
@@ -421,7 +421,7 @@ export function downloadSpecCardPng(metrics, hand = 'right') {
     const fmtHandRow = (label, h) =>
       `${label} (${h.shotCount}): I ${formatVal(h.offsetsFromMiddleMm.index, true)} · M ${formatVal(h.offsetsFromMiddleMm.middle, true)} · R ${formatVal(h.offsetsFromMiddleMm.ring, true)} · P ${formatVal(h.offsetsFromMiddleMm.pinky, true)}   ·   Span ${formatVal(h.totalSpanMm)}`;
 
-    ctx.fillStyle = '#cbd5e1';
+    ctx.fillStyle = '#d6cfc4';
     ctx.font = '500 14px ui-monospace, SFMono-Regular, monospace';
     ctx.fillText(fmtHandRow('Left Only ', ms.perHand.left), 48, 636, W - 96);
     ctx.fillText(fmtHandRow('Right Only', ms.perHand.right), 48, 662, W - 96);
