@@ -6,7 +6,7 @@
     <title>CrimpForge | The Unlevel Alpha: Custom Ergonomic Climbing Edge</title>
     <meta
       name="description"
-      content="Ergonomic climbing edge custom-molded to your exact finger offsets. Sized from a single phone photo in 30 seconds. Carbon-reinforced, water and sweat proof, made in the USA."
+      content="Ergonomic climbing edge custom-molded to your exact finger widths and lengths. Sized from a single phone photo in 30 seconds. Carbon-reinforced, water and sweat proof, made in the USA."
     />
     <meta name="theme-color" content="#f7f4ee" />
 
@@ -21,7 +21,7 @@
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
 
-    <link rel="stylesheet" href="./styles.css?v=67" />
+    <link rel="stylesheet" href="./styles.css?v=74" />
 
     <!-- Structured Data for Search Engines -->
     <script type="application/ld+json">
@@ -34,7 +34,7 @@
           "name": "CrimpForge"
         },
         "material": "Carbon-Reinforced Composite",
-        "description": "Double-sided Left + Right ergonomic climbing edge custom-molded in the USA to your exact millimeter finger offsets, with a 10 mm insert, 5 mm accessory cord, and free continental US shipping included.",
+        "description": "Double-sided Left + Right ergonomic climbing edge custom-molded in the USA to your exact finger widths and lengths, with a 10 mm insert, 5 mm accessory cord, and free continental US shipping included.",
         "offers": {
           "@type": "Offer",
           "price": "110.00",
@@ -121,14 +121,12 @@
               <h1>Train harder without wrecking your fingers</h1>
               <p class="hero-lead">
                 <strong>The Unlevel Alpha</strong> is a custom-molded <strong>climbing training edge</strong> stepped to
-                your exact millimeter finger offsets from a single phone photo in just 30 seconds.
+                your exact finger widths and lengths from a single phone photo in just 30 seconds.
               </p>
 
               <div class="hero-price-bar" aria-label="Pricing and included items">
                 <span class="hero-price-bar__price">$110</span>
-                <span class="hero-price-bar__meta">
-                  Double-sided L + R · 10 mm insert, 5 mm cord &amp; Free US Shipping
-                </span>
+                <span class="hero-price-bar__meta">+ Free US Shipping &amp; 10 mm Insert</span>
               </div>
 
               <div class="hero-cta-row">
@@ -148,7 +146,7 @@
                   Scan My Hand Free (30s)
                 </button>
                 <button id="hero-demo-btn" type="button" class="btn btn--ghost btn--lg hero-demo-btn">
-                  See Interactive Demo
+                  See Example Scan
                 </button>
               </div>
 
@@ -206,7 +204,6 @@
                   aria-labelledby="hero-gallery-tab-0"
                   data-gallery-slide="0"
                 >
-                  <span class="placeholder-badge">Photo Placeholder · 1 of 3</span>
                   <svg
                     class="hero-gallery__icon"
                     viewBox="0 0 64 64"
@@ -250,7 +247,6 @@
                   data-gallery-slide="1"
                   hidden
                 >
-                  <span class="placeholder-badge">Photo Placeholder · 2 of 3</span>
                   <svg
                     class="hero-gallery__icon"
                     viewBox="0 0 24 24"
@@ -278,7 +274,6 @@
                   data-gallery-slide="2"
                   hidden
                 >
-                  <span class="placeholder-badge">Photo Placeholder · 3 of 3</span>
                   <svg
                     class="hero-gallery__icon"
                     viewBox="0 0 24 24"
@@ -423,7 +418,9 @@
                   <ul class="compare-list">
                     <li class="compare-list__item compare-list__item--yes">
                       <span class="compare-icon" aria-hidden="true">✓</span>
-                      <span><strong>Molded to your exact mm offsets</strong> (separate L + R sides)</span>
+                      <span
+                        ><strong>Molded to your exact finger widths &amp; lengths</strong> (separate L + R sides)</span
+                      >
                     </li>
                     <li class="compare-list__item compare-list__item--yes">
                       <span class="compare-icon" aria-hidden="true">✓</span>
@@ -452,7 +449,6 @@
             <article class="proof-card proof-card--material">
               <div class="proof-card__top">
                 <span class="proof-card__kicker">Built to Last</span>
-                <span class="placeholder-badge">Load Rating Slot</span>
               </div>
               <h3>Carbon-Reinforced &amp; Built for Heavy Pulls</h3>
               <p>
@@ -467,7 +463,6 @@
             <article class="proof-card">
               <div class="proof-card__top">
                 <span class="proof-card__kicker">Climber Proof #1</span>
-                <span class="placeholder-badge">Testimonial Slot</span>
               </div>
               <blockquote>
                 “[Placeholder: Real climber quote — e.g. My pinky sits 20 mm below my middle finger. First session on a
@@ -479,7 +474,6 @@
             <article class="proof-card">
               <div class="proof-card__top">
                 <span class="proof-card__kicker">Climber Proof #2</span>
-                <span class="placeholder-badge">Testimonial Slot</span>
               </div>
               <blockquote>
                 “[Placeholder: Real climber quote — e.g. Took one photo on my kitchen table, got my block a few days
@@ -522,8 +516,8 @@
         <div class="container">
           <div class="panel-header">
             <div>
-              <span class="section-eyebrow">Step 01 · Free 30-Second Scan</span>
-              <h2>Measure Your Finger Offsets</h2>
+              <span class="section-eyebrow">Free 30-Second Scan</span>
+              <h2>Measure Your Fingers</h2>
             </div>
           </div>
 
@@ -714,8 +708,7 @@
         <div class="container">
           <div class="panel-header">
             <div>
-              <span class="section-eyebrow">Step 02 · Optical Calibration Bench</span>
-              <h2>Verify Calibration &amp; Finger Markers</h2>
+              <h2>Verify Your Scan</h2>
             </div>
             <div class="panel-header__actions">
               <button id="add-photo-btn" type="button" class="btn btn--primary btn--sm">+ Add Photo</button>
@@ -726,8 +719,11 @@
 
           <!-- Multi-Photo Shot Tray -->
           <div id="shot-tray" class="shot-tray" hidden>
-            <div id="shot-tray-list" class="shot-tray__list" role="list" aria-label="Captured photos"></div>
-            <div id="shot-tray-nudge" class="shot-tray__nudge"></div>
+            <div class="shot-tray__top">
+              <div id="shot-tray-list" class="shot-tray__list" role="list" aria-label="Captured photos"></div>
+              <span id="shot-tray-pill" class="shot-tray__pill"></span>
+            </div>
+            <div id="shot-tray-nudge" class="shot-tray__nudge" hidden></div>
             <div id="shot-tray-hand-tip" class="shot-tray__hand-tip" hidden></div>
           </div>
 
@@ -742,9 +738,7 @@
                 <button type="button" class="seg-btn seg-btn--active" data-view="original" aria-pressed="true">
                   Original Photo
                 </button>
-                <button type="button" class="seg-btn" data-view="rectified" aria-pressed="false">
-                  Rectified Flat Grid
-                </button>
+                <button type="button" class="seg-btn" data-view="rectified" aria-pressed="false">Grid View</button>
               </div>
 
               <div class="seg-group" role="group" aria-label="Hand side">
@@ -761,8 +755,7 @@
           </div>
 
           <p class="canvas-hint">
-            Drag any blue calibration corner or colored finger marker to fine-tune. A 3× magnifier pops up
-            automatically.
+            Drag any blue card corner or colored finger dot to fine-tune. A 3× magnifier pops up automatically.
           </p>
 
           <!-- Interactive Canvas Stage -->
@@ -792,7 +785,7 @@
             <div class="baseline-bar">
               <div class="baseline-bar__head">
                 <label for="baseline-slider" class="baseline-bar__label">
-                  <span>Hand Baseline Angle Trim:</span>
+                  <span>Hand Angle:</span>
                   <strong id="baseline-val">0.0°</strong>
                 </label>
                 <span class="baseline-tip" id="baseline-tip">
@@ -800,14 +793,14 @@
                     type="button"
                     class="baseline-tip__btn"
                     id="baseline-tip-btn"
-                    aria-label="How to use Hand Baseline Angle Trim"
+                    aria-label="How to use Hand Angle"
                     aria-expanded="false"
                     aria-describedby="baseline-tip-popover"
                   >
                     <span aria-hidden="true">?</span>
                   </button>
                   <span id="baseline-tip-popover" class="baseline-tip__popover" role="tooltip">
-                    <strong>How to set the baseline angle</strong>
+                    <strong>How to straighten your hand</strong>
                     <span><strong>Leave at 0.0°</strong> if your hand was already square to the card.</span>
                     <span
                       ><strong>If your hand was crooked:</strong> slide until the <strong>green dashed line</strong> on
@@ -829,8 +822,7 @@
         <div class="container">
           <div class="panel-header">
             <div>
-              <span class="section-eyebrow">Step 03 · Custom Millimeter Blueprint</span>
-              <h2>Your Custom Block Preview &amp; Spec Sheet</h2>
+              <h2>Your Custom Edge Preview</h2>
               <p id="results-subtitle" class="panel-sub" hidden></p>
             </div>
             <div id="quality-badge-wrap" class="quality-badge-wrap">
@@ -865,10 +857,10 @@
           <div id="unreliable-banner" class="unreliable-banner" role="alert" hidden>
             <div class="unreliable-banner__icon" aria-hidden="true">!</div>
             <div class="unreliable-banner__body">
-              <strong>Low Confidence: Measurements Likely Incorrect</strong>
+              <strong>Couldn't Read This Photo Clearly</strong>
               <p id="unreliable-banner-text">
-                We couldn't reliably detect a card and 4 fingers in this photo. Retake following Steps 1–3 above, or
-                drag the handles manually to verify.
+                We couldn't get a clean read on your card and 4 fingers in this photo. Retake it above, or drag the dots
+                onto your card corners and fingertips.
               </p>
             </div>
           </div>
@@ -877,10 +869,8 @@
           <div id="spec-sheet-card" class="edge-preview-card">
             <div class="edge-preview-card__head">
               <div class="edge-preview-card__title-wrap">
-                <span class="spec-sheet-toggle__title">Your Custom 1:1 Ergonomic Edge Profile</span>
-                <span id="edge-preview-note" class="edge-preview-card__note"
-                  >1:1 relative scale · updates live as you drag markers</span
-                >
+                <span class="spec-sheet-toggle__title">Your 1:1 Edge Shape</span>
+                <span id="edge-preview-note" class="edge-preview-card__note">1:1 scale · updates as you drag</span>
               </div>
               <button id="download-spec-png-btn" type="button" class="btn btn--ghost btn--sm">
                 <svg
@@ -927,7 +917,7 @@
                   <polyline points="9 18 15 12 9 6" />
                 </svg>
                 <span class="spec-sheet-toggle__copy">
-                  <span class="spec-sheet-toggle__sublabel">Inspect Full Millimeter Spec Breakdown</span>
+                  <span class="spec-sheet-toggle__sublabel">View Full Measurements</span>
                 </span>
               </button>
             </div>
@@ -936,8 +926,8 @@
               <!-- Detailed Millimeter Spec Breakdown -->
               <div class="spec-breakdown">
                 <div class="spec-breakdown__head">
-                  <h3>Full Millimeter Spec Breakdown</h3>
-                  <span>Individual finger offsets, pad widths, and center-to-center spacing</span>
+                  <h3>Full Measurements</h3>
+                  <span>Individual finger steps, pad widths, and finger spacing</span>
                 </div>
                 <div id="spec-cards-grid" class="spec-cards-grid"></div>
                 <div id="spacing-summary" class="spacing-summary"></div>
@@ -955,7 +945,6 @@
                 aria-label="Unlevel Alpha product gallery placeholder"
               >
                 <div class="order-carousel-placeholder__stage">
-                  <span class="placeholder-badge">Product Photos Coming Soon</span>
                   <svg
                     class="order-carousel-placeholder__icon"
                     viewBox="0 0 64 64"
@@ -1073,19 +1062,7 @@
                 </div>
 
                 <div>
-                  <div class="order-card__options order-card__options--stack">
-                    <label class="order-qty-row">
-                      <span class="order-option__head">
-                        <span>Custom Blocks</span>
-                      </span>
-                      <select id="order-qty">
-                        <option value="1" selected>1 Block ($110)</option>
-                        <option value="2">2 Blocks ($220)</option>
-                        <option value="3">3 Blocks ($330)</option>
-                        <option value="4">4 Blocks ($440)</option>
-                      </select>
-                    </label>
-
+                  <div class="order-card__options">
                     <!-- Highlighted Checkbox Order Bump -->
                     <div id="order-insert-bump" class="order-bump">
                       <label class="order-bump__label" for="order-insert-kit-check">
@@ -1096,20 +1073,10 @@
                             <span class="order-addon-deal"><s>$20</s> <strong>+$10</strong> · Save 50%</span>
                           </span>
                           <span class="order-bump__desc">
-                            Printed custom-fit to this scan for smaller micro-edge pulls. Ships free in the same box.
+                            Custom-fit for smaller edge pulls. Ships free in the same box.
                           </span>
                         </span>
                       </label>
-                      <div id="order-insert-kit-qty-wrap" class="order-bump__qty" hidden>
-                        <label for="order-insert-kit-qty">Kit qty:</label>
-                        <select id="order-insert-kit-qty">
-                          <option value="0" selected>0</option>
-                          <option value="1">1 Kit (+$10)</option>
-                          <option value="2">2 Kits (+$20)</option>
-                          <option value="3">3 Kits (+$30)</option>
-                          <option value="4">4 Kits (+$40)</option>
-                        </select>
-                      </div>
                     </div>
                   </div>
 
@@ -1174,7 +1141,7 @@
                 <summary>How accurate is a phone photo, and what if my hands are different?</summary>
                 <p>
                   Every standard credit, gift, or ID card is cut to <strong>85.60 × 53.98 mm</strong>. Using the card
-                  for scale, we correct for camera angle and parallax to get within <strong>±1–2 mm</strong>, which is
+                  for scale, we correct for camera tilt and distance to get within <strong>±1–2 mm</strong>, which is
                   smaller than the natural give of your fingertip pads. Snap photos of both hands and we'll measure each
                   side separately for a custom double-sided Left + Right block.
                 </p>
@@ -1187,8 +1154,8 @@
                   order includes the 30 mm stepped block, a <strong>10 mm depth insert</strong>, and pre-cut
                   <strong>5 mm accessory cord</strong>. You can also add an extra custom-fit
                   <strong>Insert Kit</strong> (extra 10 mm + 5 mm insert) for <strong>$10</strong> instead of $20. We
-                  make blocks in weekly small batches in Asheville, NC with live tracking from CAD to delivery. Scanning
-                  your hand and downloading your spec sheet are free.
+                  make blocks in weekly small batches in Asheville, NC with live tracking from design to delivery.
+                  Scanning your hand and downloading your spec sheet are free.
                 </p>
               </details>
               <details class="faq-accordion">
@@ -1208,18 +1175,18 @@
       <section id="final-cta-section" class="band band--carbon final-cta-section" aria-labelledby="final-cta-heading">
         <div class="container final-cta__inner">
           <div class="final-cta__copy">
-            <h2 id="final-cta-heading">See your exact millimeter offsets in 30 seconds</h2>
+            <h2 id="final-cta-heading">Measure your hand in 30 seconds</h2>
             <p id="final-cta-body">
-              Scanning is 100% free and browser-local. Download and keep your 1:1 spec sheet even if you don't order.
-              Ready to build? Custom double-sided Unlevel Alpha kits are <strong>$110 all-in</strong> with Free US
-              Shipping.
+              Scanning is 100% free and stays on your device. Download and keep your 1:1 spec sheet even if you don't
+              order. Ready to build? Custom double-sided Unlevel Alpha kits are <strong>$110 all-in</strong> with Free
+              US Shipping.
             </p>
           </div>
           <div class="final-cta__actions">
             <button id="final-cta-scan-btn" type="button" class="btn btn--primary btn--lg">
               Scan My Hand Free (30s)
             </button>
-            <button id="final-cta-demo-btn" type="button" class="btn btn--ghost btn--sm">See Interactive Demo</button>
+            <button id="final-cta-demo-btn" type="button" class="btn btn--ghost btn--sm">See Example Scan</button>
           </div>
         </div>
       </section>
@@ -1236,7 +1203,7 @@
 
     <footer class="site-footer">
       <div class="container footer-inner">
-        <span>CrimpForge · Custom Ergonomic Climbing Blocks · Made in Asheville, NC</span>
+        <span>CrimpForge · Custom Stepped Climbing Blocks</span>
       </div>
     </footer>
 
@@ -1251,7 +1218,7 @@
     >
       <div class="camera-dialog">
         <div class="camera-dialog__head">
-          <strong id="camera-modal-title">Guided Overhead Capture</strong>
+          <strong id="camera-modal-title">Overhead Hand Camera</strong>
           <div id="level-pill" class="level-pill" hidden>
             <div class="level-ring"><div id="level-dot" class="level-dot"></div></div>
             <span id="level-text">Level</span>
@@ -1313,7 +1280,7 @@
           </label>
           <div id="save-spec-turnstile" class="turnstile-slot" hidden></div>
           <p class="save-spec-dialog__privacy">
-            Only your numeric millimeter profile and scan quality are saved — your photos never leave your device.
+            Only your finger measurements are saved — your photos never leave your device.
           </p>
           <p id="save-spec-status" class="save-spec-status" role="status" aria-live="polite" hidden></p>
           <div class="save-spec-dialog__actions">
@@ -1326,6 +1293,6 @@
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <script type="module" src="./src/main.js?v=68"></script>
+    <script type="module" src="./src/main.js?v=71"></script>
   </body>
 </html>

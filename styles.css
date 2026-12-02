@@ -253,7 +253,7 @@ h3 {
 
 .band {
   width: 100%;
-  padding: 56px 0;
+  padding: 40px 0;
   scroll-margin-top: 64px;
 }
 
@@ -265,21 +265,16 @@ h3 {
 .band--stone {
   background: var(--bg-stone);
   color: var(--text);
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
 }
 
 .band--workbench {
   background: var(--bench-bg);
   color: var(--bench-text);
-  border-top: 1px solid var(--bench-border);
-  border-bottom: 1px solid var(--bench-border);
 }
 
 .band--carbon {
   background: var(--bench-bg);
   color: var(--bench-text);
-  border-top: 1px solid var(--bench-border);
 }
 
 .band--workbench h1,
@@ -426,8 +421,7 @@ h3 {
 .hero-trust-row {
   list-style: none;
   margin: 22px 0 0;
-  padding: 18px 0 0;
-  border-top: 1px solid var(--border);
+  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -685,29 +679,11 @@ h3 {
   outline-offset: -2px;
 }
 
-/* Understated Editorial Photo Slot Tag */
-.placeholder-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  border-radius: 4px;
-  font-family: var(--display);
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  background: rgba(26, 24, 22, 0.06);
-  border: 1px solid var(--border);
-}
-
 /* ==========================================================================
    Hero Inline Comparison Disclosure (Why Stepped Beats Flat)
    ========================================================================== */
 .hero-compare {
-  margin-top: 36px;
-  padding-top: 18px;
-  border-top: 1px solid var(--border);
+  margin-top: 32px;
 }
 
 .hero-compare__summary {
@@ -816,8 +792,6 @@ h3 {
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--border);
 }
 
 .compare-card__head h3 {
@@ -903,29 +877,17 @@ h3 {
 .proof-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0;
+  gap: 38px;
 }
 
 .proof-card {
   background: transparent;
   border: 0;
   border-radius: 0;
-  padding: 4px 28px;
+  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
-}
-
-.proof-card:first-child {
-  padding-left: 0;
-}
-
-.proof-card:last-child {
-  padding-right: 0;
-}
-
-.proof-card + .proof-card {
-  border-left: 1px solid var(--border);
 }
 
 .proof-card__top {
@@ -971,8 +933,7 @@ h3 {
 .proof-card__stat,
 .proof-card__author {
   margin-top: auto !important;
-  padding-top: 10px;
-  border-top: 1px solid rgba(26, 24, 22, 0.1);
+  padding-top: 6px;
   font-size: 0.8rem !important;
   color: var(--text-muted);
 }
@@ -1304,9 +1265,8 @@ h3 {
   gap: 8px;
   background: transparent;
   border: 0;
-  border-top: 2px solid var(--border);
   border-radius: 0;
-  padding: 16px 0 4px;
+  padding: 4px 0;
 }
 
 .tip-card__num {
@@ -1522,9 +1482,7 @@ h3 {
 
 /* Desktop-to-Phone QR Handoff inside Step 1 Drop Zone */
 .phone-handoff {
-  margin-top: 18px;
-  padding-top: 16px;
-  border-top: 1px solid var(--border);
+  margin-top: 16px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1690,7 +1648,7 @@ h3 {
 .panel-header {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 14px;
   margin-bottom: 18px;
@@ -1742,12 +1700,35 @@ h3 {
   display: none;
 }
 
+.shot-tray__top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px 12px;
+}
+
 .shot-tray__list {
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 12px 10px;
   padding-top: 8px;
+}
+
+.shot-tray__top > .shot-tray__pill {
+  margin-top: 8px;
+  white-space: nowrap;
+}
+
+@media (max-width: 360px) {
+  .shot-tray__top {
+    grid-template-columns: 1fr;
+  }
+  .shot-tray__top > .shot-tray__pill {
+    justify-self: start;
+    margin-top: 0;
+  }
 }
 
 .shot-card {
@@ -2030,45 +2011,40 @@ h3 {
 }
 
 .shot-tray__nudge {
-  font-size: 0.79rem;
+  font-size: 0.78rem;
+  line-height: 1.45;
   color: var(--bench-muted);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
 }
 
 .shot-tray__hand-tip {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 8px 12px;
-  padding: 9px 11px;
-  border-radius: var(--radius-sm);
-  background: rgba(244, 239, 230, 0.05);
-  border: 1px solid var(--bench-border-strong);
-  font-size: 0.78rem;
-  line-height: 1.45;
-  color: #ded8ce;
+  padding: 2px 0 0;
+  font-size: 0.77rem;
+  line-height: 1.42;
+  color: var(--bench-muted);
 }
 
 .shot-tray__hand-tip-copy {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 7px;
   flex: 1 1 auto;
+}
+
+.shot-tray__hand-tip-copy strong {
+  color: var(--bench-text);
+  font-weight: 600;
 }
 
 .shot-tray__hand-tip-close {
   flex: 0 0 auto;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
   border: 0;
-  background: rgba(24, 23, 21, 0.7);
+  background: transparent;
   color: var(--bench-muted);
-  font-size: 0.88rem;
+  font-size: 0.9rem;
   line-height: 1;
   cursor: pointer;
   display: inline-flex;
@@ -2080,7 +2056,7 @@ h3 {
 }
 
 .shot-tray__hand-tip-close:hover {
-  background: rgba(244, 239, 230, 0.14);
+  background: rgba(244, 239, 230, 0.12);
   color: var(--bench-text);
 }
 
@@ -3234,54 +3210,9 @@ h3 {
   gap: 8px;
 }
 
-/* Order Quantity & Checkbox Order Bump */
+/* Checkbox Order Bump */
 .order-card__options {
   margin-top: 16px;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 10px;
-}
-
-.order-card__options--stack {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.order-qty-row {
-  max-width: 240px;
-}
-
-.order-card__options label {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--text-muted);
-  min-width: 0;
-}
-
-.order-option__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  min-height: 20px;
-}
-
-.order-card__options select {
-  width: 100%;
-  min-width: 0;
-  background: var(--bg);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  color: var(--text);
-  padding: 8px 10px;
-  font-family: var(--sans);
-  font-size: 0.86rem;
-  font-weight: 500;
 }
 
 .order-bump {
@@ -3380,33 +3311,6 @@ h3 {
   color: var(--text-secondary);
 }
 
-.order-bump__qty {
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid rgba(36, 87, 67, 0.22);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.order-bump__qty[hidden] {
-  display: none;
-}
-
-.order-card__options .order-bump__qty label {
-  flex-direction: row;
-  font-size: 0.78rem;
-  color: var(--pine);
-  white-space: nowrap;
-}
-
-.order-bump__qty select {
-  width: auto;
-  min-width: 136px;
-  padding: 5px 9px;
-  font-size: 0.82rem;
-}
-
 .turnstile-slot {
   margin-top: 14px;
 }
@@ -3493,7 +3397,7 @@ h3 {
    FAQ Band (Editorial Two-Column Hairline Rows — Zero Floating Boxes)
    ========================================================================== */
 .faq-section {
-  padding: 58px 0;
+  padding: 44px 0;
 }
 
 .faq-layout {
@@ -3522,15 +3426,18 @@ h3 {
 .faq-list {
   display: flex;
   flex-direction: column;
-  border-top: 1px solid var(--border-strong);
 }
 
 .faq-accordion {
   background: transparent;
   border: 0;
-  border-bottom: 1px solid var(--border-strong);
+  border-bottom: 1px solid rgba(26, 24, 22, 0.12);
   border-radius: 0;
   scroll-margin-top: 84px;
+}
+
+.faq-accordion:last-child {
+  border-bottom: 0;
 }
 
 .faq-accordion summary {
@@ -3605,7 +3512,7 @@ h3 {
    Final CTA Closer Band (Warm Matte Carbon Bookend)
    ========================================================================== */
 .final-cta-section {
-  padding: 56px 0;
+  padding: 44px 0;
 }
 
 .final-cta__inner {
@@ -3653,7 +3560,6 @@ h3 {
    ========================================================================== */
 .site-footer {
   background: #131210;
-  border-top: 1px solid #292622;
   padding: 20px 0;
   font-size: 0.8rem;
   color: #938b80;
@@ -4137,7 +4043,7 @@ h3 {
     padding: 0 18px;
   }
   .band {
-    padding: 38px 0;
+    padding: 30px 0;
   }
   .proof-grid,
   .tips-grid {

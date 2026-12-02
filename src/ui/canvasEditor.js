@@ -519,7 +519,7 @@ export class CanvasEditor {
       x: (pts[0].x + pts[1].x + pts[2].x + pts[3].x) * 0.25,
       y: (pts[0].y + pts[1].y + pts[2].y + pts[3].y) * 0.25,
     };
-    const cardLabel = cardCssW < 175 ? '85.6×54.0' : 'ID-1 · 85.6 × 54.0 mm';
+    const cardLabel = cardCssW < 175 ? '85.6×54.0' : 'Card · 85.6 × 54.0 mm';
     this._drawBadge(ctx, mid.x, mid.y, cardLabel, '#0c2738', '#7dd3fc', cardCssW < 175 ? 10 : 11);
 
     // Draw 4 draggable corner handles
