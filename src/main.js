@@ -82,6 +82,7 @@ const dom = {
 
   shotTray: document.getElementById('shot-tray'),
   shotTrayList: document.getElementById('shot-tray-list'),
+  shotTrayPill: document.getElementById('shot-tray-pill'),
   shotTrayNudge: document.getElementById('shot-tray-nudge'),
   shotTrayHandTip: document.getElementById('shot-tray-hand-tip'),
 
@@ -122,11 +123,8 @@ const dom = {
 
   orderCard: document.getElementById('order-card'),
   turnstileWidget: document.getElementById('turnstile-widget'),
-  orderQty: document.getElementById('order-qty'),
   orderInsertBump: document.getElementById('order-insert-bump'),
   orderInsertKitCheck: document.getElementById('order-insert-kit-check'),
-  orderInsertKitQtyWrap: document.getElementById('order-insert-kit-qty-wrap'),
-  orderInsertKitQty: document.getElementById('order-insert-kit-qty'),
   orderCheckoutBtn: document.getElementById('order-checkout-btn'),
   orderCardNote: document.getElementById('order-card-note'),
   orderSaveSpecLink: document.getElementById('order-save-spec-link'),
@@ -175,25 +173,12 @@ function setOrderCardNote(msg = '') {
 }
 
 function formatCheckoutBtnText() {
-  const qty = Math.max(1, Number(dom.orderQty?.value || 1));
-  const kitQty = Math.max(0, Number(dom.orderInsertKitQty?.value || 0));
+  const includeKit = Boolean(dom.orderInsertKitCheck?.checked);
   const unitPrice = SITE_CONFIG.UNIT_PRICE_USD || 110;
   const insertKitPrice = SITE_CONFIG.INSERT_KIT_PRICE_USD ?? 10;
-  const total = qty * unitPrice + kitQty * insertKitPrice;
+  const total = unitPrice + (includeKit ? insertKitPrice : 0);
 
-  if (qty === 1 && kitQty === 0) {
-    return `Build My Custom Block — $${total}`;
-  }
-  if (qty === 1 && kitQty === 1) {
-    return `Build My Custom Block + Insert Kit — $${total}`;
-  }
-  if (qty === 1) {
-    return `Build My Custom Block + ${kitQty} Insert Kits — $${total}`;
-  }
-  if (kitQty === 0) {
-    return `Build My Custom Blocks (${qty}) — $${total}`;
-  }
-  return `Build My Order (${qty} Blocks + ${kitQty} Insert Kit${kitQty > 1 ? 's' : ''}) — $${total}`;
+  return includeKit ? `Build My Custom Block + Insert Kit — $${total}` : `Build My Custom Block — $${total}`;
 }
 
 let turnstileToken = null;
@@ -417,8 +402,8 @@ function isCheckoutBlocked() {
   const isUnreliable = Boolean(ms ? ms.unreliable : activeShot?.qualityReport?.unreliable);
   if (isUnreliable) {
     return state.savedSpecSession && state.shots.length === 0
-      ? 'This saved profile has low measurement confidence. Scan clear overhead photos in Step 1 before ordering.'
-      : 'Measurement confidence is too low to order. Retake a clearer photo or drag the handles manually to verify first.';
+      ? "We couldn't get a clean read from this saved scan. Snap a fresh overhead photo above before ordering."
+      : "We couldn't get a clean read on this photo. Retake it or drag the dots onto your card and fingertips first.";
   }
   return null;
 }
@@ -1387,24 +1372,16 @@ function bindControls() {
   };
 
   const syncOrderBumpUI = () => {
-    const qty = Math.max(0, Number(dom.orderInsertKitQty?.value || 0));
-    const checked = qty > 0;
-    if (dom.orderInsertKitCheck) dom.orderInsertKitCheck.checked = checked;
+    const checked = Boolean(dom.orderInsertKitCheck?.checked);
     if (dom.orderInsertBump) dom.orderInsertBump.classList.toggle('order-bump--checked', checked);
-    if (dom.orderInsertKitQtyWrap) dom.orderInsertKitQtyWrap.hidden = !checked;
     syncCheckoutBtnText();
   };
 
-  dom.orderQty?.addEventListener('change', syncCheckoutBtnText);
   dom.orderInsertKitCheck?.addEventListener('change', () => {
     const checked = Boolean(dom.orderInsertKitCheck.checked);
-    if (dom.orderInsertKitQty) {
-      dom.orderInsertKitQty.value = checked ? String(Math.max(1, Number(dom.orderInsertKitQty.value || 1))) : '0';
-    }
     syncOrderBumpUI();
-    trackEvent('order_bump_toggled', { checked, qty: Number(dom.orderInsertKitQty?.value || 0) });
+    trackEvent('order_bump_toggled', { checked, qty: checked ? 1 : 0 });
   });
-  dom.orderInsertKitQty?.addEventListener('change', syncOrderBumpUI);
   syncOrderBumpUI();
 
   // Reset markers back to original auto-detected positions
@@ -1528,8 +1505,8 @@ function bindControls() {
     dom.orderCheckoutBtn.disabled = true;
     dom.orderCheckoutBtn.textContent = 'Starting Stripe Checkout...';
     try {
-      const blockQty = Number(dom.orderQty?.value || 1);
-      const insertKitQty = Number(dom.orderInsertKitQty?.value || 0);
+      const blockQty = 1;
+      const insertKitQty = dom.orderInsertKitCheck?.checked ? 1 : 0;
       const { checkoutUrl } = await createCustomOrderCheckout({
         specPayload,
         turnstileToken: tokenToSend,
@@ -2074,8 +2051,8 @@ function updateStatusBanner(shot) {
     const reason =
       shot.qualityReport.unreliableReasons?.[0] ||
       shot.qualityReport.topTip ||
-      'Could not reliably detect a card and 4 fingers.';
-    dom.statusText.textContent = `${shotTag}Low confidence: ${reason} Retake a clearer photo or drag the handles manually.`;
+      "Couldn't find your card and 4 fingers clearly.";
+    dom.statusText.textContent = `${shotTag}Couldn't read photo cleanly: ${reason} Retake it or drag the dots into place.`;
   } else if (shot.qualityReport?.grade === 'fair') {
     dom.statusBanner.hidden = false;
     dom.statusBanner.classList.add('status-banner--warn');
@@ -2140,16 +2117,17 @@ function syncFinalCtaMode() {
 
   dom.finalCtaSection.hidden = false;
   if (dom.finalCtaHeading) {
-    dom.finalCtaHeading.textContent = 'See your exact millimeter offsets in 30 seconds';
+    dom.finalCtaHeading.textContent = 'Measure your hand in 30 seconds';
   }
   if (dom.finalCtaBody) {
     dom.finalCtaBody.innerHTML =
-      "Scanning is 100% free and browser-local. Download and keep your 1:1 spec sheet even if you don't order. Ready to build? Custom double-sided Unlevel Alpha kits are <strong>$110 all-in</strong> with Free US Shipping.";
+      "Scanning is 100% free and stays on your device. Download and keep your 1:1 spec sheet even if you don't order. Ready to build? Custom double-sided Unlevel Alpha kits are <strong>$110 all-in</strong> with Free US Shipping.";
   }
   if (dom.finalCtaScanBtn) {
     dom.finalCtaScanBtn.textContent = 'Scan My Hand Free (30s)';
   }
   if (dom.finalCtaDemoBtn) {
+    dom.finalCtaDemoBtn.textContent = 'See Example Scan';
     dom.finalCtaDemoBtn.hidden = false;
   }
 }
@@ -2434,23 +2412,27 @@ function renderShotTray({ restoreFocus = false } = {}) {
   if (isDemoOnly) {
     nudgeMsg = `Select 1–${MAX_SHOTS} real photos of your hand (or both hands) to measure your exact offsets.`;
   } else if (ms?.unreliable) {
-    nudgeMsg =
-      'Could not reliably detect a card and 4 fingers. Retake following Steps 1–3, or drag the handles manually.';
+    nudgeMsg = "Couldn't read your card and 4 fingers clearly. Retake a photo above, or drag the dots into place.";
   } else if (ms?.hasUnreliableShots) {
-    nudgeMsg = `${ms.usedCount} of ${count} photos used (low-confidence shot excluded). Remove the flagged photo or drag its handles manually.`;
+    nudgeMsg = `${ms.usedCount} of ${count} photos used (1 unclear photo excluded). Remove the flagged photo or drag its dots into place.`;
   } else if (usedCount === 1) {
     nudgeMsg =
-      'Instant result ready! For ~40% tighter accuracy, lift your hand, relax, and add 2 more photos (or your other hand) to average out variation.';
+      'Instant result ready! For tighter accuracy, lift your hand, relax, and add 2 more photos (or your other hand) to average out variation.';
   } else if (usedCount === 2) {
-    nudgeMsg = `2-photo${bilateralLabel} average active. Add 1 more photo (3+ total) so we can verify repeatability and catch any outlier.`;
+    nudgeMsg = `Averaging 2${bilateralLabel} photos. Add 1 more (3 total) to double-check your fit and catch any bad angle.`;
   } else {
     nudgeMsg = '';
   }
 
   const pillCls = isDemoOnly ? '' : pillDone ? 'shot-tray__pill--done' : 'shot-tray__pill--warn';
-  dom.shotTrayNudge.innerHTML = nudgeMsg
-    ? `<span class="shot-tray__pill ${pillCls}">${pillText}</span><span>${nudgeMsg}</span>`
-    : `<span class="shot-tray__pill ${pillCls}">${pillText}</span>`;
+  if (dom.shotTrayPill) {
+    dom.shotTrayPill.className = pillCls ? `shot-tray__pill ${pillCls}` : 'shot-tray__pill';
+    dom.shotTrayPill.textContent = pillText;
+  }
+  if (dom.shotTrayNudge) {
+    dom.shotTrayNudge.hidden = !nudgeMsg;
+    dom.shotTrayNudge.textContent = nudgeMsg || '';
+  }
 
   // Optional, dismissible non-error tip nudging the user to include the other hand when all shots are the same hand
   if (dom.shotTrayHandTip) {
@@ -2469,11 +2451,10 @@ function renderShotTray({ restoreFocus = false } = {}) {
       if (dom.shotTrayHandTip.dataset.tipKey !== otherHand) {
         dom.shotTrayHandTip.dataset.tipKey = otherHand;
         dom.shotTrayHandTip.innerHTML = `
-          <div class="shot-tray__hand-tip-copy">
-            <span class="shot-tray__pill">Optional Tip</span>
-            <span>Every climber's left and right hands are distinct. Add a photo of your <strong>${otherHand} hand</strong> (even more photos help!) so we can custom-mold each side of your double-sided block for an even better fit.</span>
-          </div>
-          <button type="button" class="shot-tray__hand-tip-close" id="shot-tray-hand-tip-close" aria-label="Dismiss optional tip" title="Dismiss">×</button>
+          <span class="shot-tray__hand-tip-copy">
+            <strong>Tip:</strong> Add a <strong>${otherHand} hand</strong> photo too to custom-mold each side of your double-sided block.
+          </span>
+          <button type="button" class="shot-tray__hand-tip-close" id="shot-tray-hand-tip-close" aria-label="Dismiss tip" title="Dismiss">×</button>
         `;
         document.getElementById('shot-tray-hand-tip-close')?.addEventListener('click', () => {
           state.handTipDismissed = true;
@@ -2491,14 +2472,12 @@ function syncEdgePreviewNote() {
   if (dom.edgePreviewNote) {
     const isSavedSession = Boolean(state.savedSpecSession && state.shots.length === 0);
     dom.edgePreviewNote.textContent = isSavedSession
-      ? '1:1 relative scale · loaded from your saved hand profile'
-      : '1:1 relative scale · updates live as you drag markers';
+      ? '1:1 scale · loaded from your saved hand profile'
+      : '1:1 scale · updates as you drag';
   }
   const sublabel = dom.specSheetToggleBtn?.querySelector('.spec-sheet-toggle__sublabel');
   if (sublabel && dom.specSheetBody) {
-    sublabel.textContent = dom.specSheetBody.hidden
-      ? 'Inspect Full Millimeter Spec Breakdown'
-      : 'Hide Full Millimeter Spec Breakdown';
+    sublabel.textContent = dom.specSheetBody.hidden ? 'View Full Measurements' : 'Hide Measurements';
   }
 }
 
@@ -2556,8 +2535,8 @@ function renderResults() {
   let subtitleMsg = '';
   if (ms?.unreliable) {
     subtitleMsg = isSavedSession
-      ? 'This saved profile has low measurement confidence. Scan fresh photos in Step 1 before ordering.'
-      : 'Detection confidence is too low to trust these numbers. Verify handles above or retake the photo.';
+      ? "We couldn't get a clean read from this saved scan. Snap fresh photos above before ordering."
+      : "Couldn't get a clean read on this photo — drag the dots into place above or retake it.";
   } else if (isSavedSession) {
     subtitleMsg =
       ms && ms.shotCount > 1
@@ -2589,7 +2568,7 @@ function renderResults() {
             <span class="spec-card__name">${meta.label}</span>
           </div>
           <div class="spec-card__value">${formatVal(off, true)}</div>
-          <div class="spec-card__sub">Offset vs. Middle${spreadHtml}</div>
+          <div class="spec-card__sub">Step from middle${spreadHtml}</div>
           <div class="spec-card__width">Pad width: <strong>${formatVal(w)}</strong></div>
         </div>
       `;
@@ -2786,8 +2765,8 @@ function renderQualityReport(shot, ms) {
       const reasons = (ms?.unreliableReasons?.length ? ms.unreliableReasons : report?.unreliableReasons) || [];
       const why = reasons.length ? `${reasons.join(' ')} ` : '';
       dom.unreliableBannerText.textContent = isSavedSession
-        ? `${why}This saved profile has low measurement confidence. Scan clear overhead photos in Step 1 before ordering.`
-        : `${why}Retake a clear overhead photo following Steps 1–3 above, or drag the blue calibration corners and colored finger handles manually to verify.`;
+        ? `${why}We couldn't get a clean read from this saved scan. Snap a fresh overhead photo above before ordering.`
+        : `${why}Retake a flat overhead photo above, or drag the blue card corners and colored finger dots into place.`;
     }
   }
   dom.resultsSection.classList.toggle('results-panel--unreliable', isUnreliable);
@@ -2796,9 +2775,7 @@ function renderQualityReport(shot, ms) {
 
   dom.qualityBadge.className = `quality-badge quality-badge--${grade}`;
   if (isUnreliable) {
-    dom.qualityBadgeText.textContent = isSavedSession
-      ? 'Low Confidence · Rescan Required'
-      : 'Low Confidence · Verify or Retake';
+    dom.qualityBadgeText.textContent = isSavedSession ? 'Unclear Scan · Rescan Needed' : 'Unclear Scan · Check Dots';
   } else if (isSavedSession) {
     dom.qualityBadgeText.textContent =
       ms.shotCount > 1
@@ -2819,21 +2796,21 @@ function renderQualityReport(shot, ms) {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
 
-    const title = isUnreliable ? 'Low Measurement Confidence' : `Estimated Tolerance: ${errStr} (${gradeLabel})`;
+    const title = isUnreliable ? 'Unclear Photo Read' : `Estimated Accuracy: ${errStr} (${gradeLabel})`;
 
     let meaning;
     if (isUnreliable) {
       meaning = isSavedSession
-        ? 'Detection confidence on this saved profile is too low to estimate an accurate millimeter tolerance. Start a fresh scan in Step 1.'
-        : 'Detection confidence is too low to estimate an accurate millimeter tolerance. Retake following Steps 1–3 or drag the handles manually above.';
+        ? "We couldn't get a clean read from this saved scan. Start a fresh scan above."
+        : "We couldn't get a clean read on this photo. Retake it or drag the dots into place above.";
     } else if (errMm <= 1.1) {
-      meaning = `Your measured offsets are estimated within ${errStr} of your true half-crimp, smaller than the natural give of your fingertip pads (~1–2 mm).`;
+      meaning = `Your finger measurements are estimated within ${errStr} of your true half-crimp, smaller than the natural squish of your fingertip pads (~1–2 mm).`;
     } else if (errMm <= 1.8) {
-      meaning = `Your measured offsets are estimated within ${errStr} of your true half-crimp, well within the natural give of your fingertip pads (~1–2 mm).`;
+      meaning = `Your finger measurements are estimated within ${errStr} of your true half-crimp, well within the natural squish of your fingertip pads (~1–2 mm).`;
     } else {
       meaning = isSavedSession
-        ? `Current tolerance is ${errStr}. Scanning 3+ flat overhead photos in Step 1 will tighten this estimate.`
-        : `Current tolerance is ${errStr}. Adding more flat overhead photos or fine-tuning the handles above will tighten this estimate.`;
+        ? `Current accuracy is ${errStr}. Scanning 3+ flat overhead photos above will tighten this.`
+        : `Current accuracy is ${errStr}. Adding more flat overhead photos or tweaking the dots above will tighten this.`;
     }
 
     const bullets = [];

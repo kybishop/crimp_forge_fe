@@ -6,9 +6,9 @@
     <title>Order Status | CrimpForge</title>
     <meta name="robots" content="noindex, nofollow" />
     <meta name="referrer" content="no-referrer" />
-    <meta name="theme-color" content="#0f1318" />
+    <meta name="theme-color" content="#f7f4ee" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-    <link rel="stylesheet" href="./styles.css?v=66" />
+    <link rel="stylesheet" href="./styles.css?v=74" />
   </head>
   <body>
     <header class="site-header">
@@ -80,43 +80,48 @@
       </div>
     </header>
 
-    <main class="container main-content">
-      <section class="panel order-status-panel">
-        <div class="panel-header">
-          <div>
-            <h1 id="order-heading">Order Status</h1>
-            <p id="order-subtitle" class="panel-sub">Checking your CrimpForge order status...</p>
+    <main class="main-content">
+      <section class="band band--chalk order-status-band">
+        <div class="container">
+          <div class="order-status-panel">
+            <div class="panel-header">
+              <div>
+                <span class="section-eyebrow">Asheville Workshop Fulfillment</span>
+                <h1 id="order-heading">Order Status</h1>
+                <p id="order-subtitle" class="panel-sub">Checking your CrimpForge order status...</p>
+              </div>
+              <span id="order-state-pill" class="shot-tray__pill">Loading</span>
+            </div>
+
+            <div id="order-error" class="unreliable-banner" role="alert" hidden>
+              <div class="unreliable-banner__icon" aria-hidden="true">!</div>
+              <div class="unreliable-banner__body">
+                <strong>Unable to Load Order</strong>
+                <p id="order-error-text"></p>
+              </div>
+            </div>
+
+            <div id="order-items-list" class="order-items-list"></div>
+
+            <div id="order-refresh-wrap" class="order-refresh-wrap" hidden>
+              <button id="order-refresh-btn" type="button" class="btn btn--secondary btn--sm">Refresh Status</button>
+            </div>
+
+            <div id="order-tracking" class="order-tracking" hidden>
+              <strong>Shipping Tracking</strong>
+              <p id="order-tracking-text"></p>
+            </div>
           </div>
-          <span id="order-state-pill" class="shot-tray__pill">Loading</span>
-        </div>
-
-        <div id="order-error" class="unreliable-banner" role="alert" hidden>
-          <div class="unreliable-banner__icon" aria-hidden="true">!</div>
-          <div class="unreliable-banner__body">
-            <strong>Unable to Load Order</strong>
-            <p id="order-error-text"></p>
-          </div>
-        </div>
-
-        <div id="order-items-list" class="order-items-list"></div>
-
-        <div id="order-refresh-wrap" class="order-refresh-wrap" hidden>
-          <button id="order-refresh-btn" type="button" class="btn btn--secondary btn--sm">Refresh Status</button>
-        </div>
-
-        <div id="order-tracking" class="order-tracking" hidden>
-          <strong>Shipping Tracking</strong>
-          <p id="order-tracking-text"></p>
         </div>
       </section>
     </main>
 
     <footer class="site-footer">
       <div class="container footer-inner">
-        <span>CrimpForge · Made in Asheville, NC</span>
+        <span>CrimpForge · Custom Stepped Climbing Blocks</span>
       </div>
     </footer>
 
-    <script type="module" src="./src/orderPage.js?v=5"></script>
+    <script type="module" src="./src/orderPage.js?v=6"></script>
   </body>
 </html>

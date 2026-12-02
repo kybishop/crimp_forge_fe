@@ -441,7 +441,7 @@ export class CanvasEditor {
 
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = '#0d1117';
+    ctx.fillStyle = '#11100f';
     ctx.fillRect(0, 0, w, h);
 
     if (this.viewMode === 'rectified' && this.calibration) {
@@ -519,7 +519,7 @@ export class CanvasEditor {
       x: (pts[0].x + pts[1].x + pts[2].x + pts[3].x) * 0.25,
       y: (pts[0].y + pts[1].y + pts[2].y + pts[3].y) * 0.25,
     };
-    const cardLabel = cardCssW < 175 ? '85.6×54.0' : 'ID-1 · 85.6 × 54.0 mm';
+    const cardLabel = cardCssW < 175 ? '85.6×54.0' : 'Card · 85.6 × 54.0 mm';
     this._drawBadge(ctx, mid.x, mid.y, cardLabel, '#0c2738', '#7dd3fc', cardCssW < 175 ? 10 : 11);
 
     // Draw 4 draggable corner handles
@@ -618,7 +618,7 @@ export class CanvasEditor {
       if (compact && id === 'pinky') {
         badgeY = p.y + 25;
       }
-      this._drawBadge(ctx, p.x, badgeY, offText, '#11161d', meta.color, compact ? 10 : 11);
+      this._drawBadge(ctx, p.x, badgeY, offText, '#181715', meta.color, compact ? 10 : 11);
     }
 
     ctx.restore();
@@ -679,7 +679,7 @@ export class CanvasEditor {
 
     // Draw crisp 10 mm metric grid overlay
     ctx.save();
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.20)';
+    ctx.strokeStyle = 'rgba(174, 166, 154, 0.20)';
     ctx.lineWidth = 1;
     for (let mx = Math.ceil(cache.minX / 10) * 10; mx <= cache.maxX; mx += 10) {
       const p0 = mmToCss(mx, cache.minY);
@@ -763,12 +763,12 @@ export class CanvasEditor {
         const active = this.dragTarget?.type === 'finger-peak' && this.dragTarget.fingerId === id;
         this._drawHandle(ctx, p.x, p.y, active ? 11 : 9, meta.color, meta.short, active);
         const badgeY = id === 'middle' ? p.y - 23 : p.y + 23;
-        this._drawBadge(ctx, p.x, badgeY, this._fmt(this.metrics.offsetsFromMiddleMm[id], true), '#11161d', meta.color);
+        this._drawBadge(ctx, p.x, badgeY, this._fmt(this.metrics.offsetsFromMiddleMm[id], true), '#181715', meta.color);
       }
     }
 
     // Small metric scale indicator in corner
-    this._drawBadge(ctx, ox + 78, oy + 20, 'Grid: 10 mm squares', '#0d1117', '#cbd5e1');
+    this._drawBadge(ctx, ox + 78, oy + 20, 'Grid: 10 mm squares', '#181715', '#d6cfc4');
     ctx.restore();
   }
 
@@ -790,7 +790,7 @@ export class CanvasEditor {
     ctx.beginPath();
     ctx.arc(lx, ly, radius, 0, Math.PI * 2);
     ctx.closePath();
-    ctx.fillStyle = '#0d1117';
+    ctx.fillStyle = '#11100f';
     ctx.fill();
     ctx.clip();
 
@@ -855,14 +855,14 @@ export class CanvasEditor {
     ctx.save();
     ctx.beginPath();
     ctx.arc(x, y, r + (active ? 3 : 0), 0, Math.PI * 2);
-    ctx.fillStyle = active ? color : 'rgba(13, 17, 23, 0.88)';
+    ctx.fillStyle = active ? color : 'rgba(20, 19, 17, 0.88)';
     ctx.fill();
     ctx.strokeStyle = color;
     ctx.lineWidth = active ? 3 : 2.2;
     ctx.stroke();
 
     if (label) {
-      ctx.fillStyle = active ? '#0d1117' : '#f4f2ee';
+      ctx.fillStyle = active ? '#141311' : '#f4efe6';
       ctx.font = '700 10px ui-monospace, SFMono-Regular, monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -879,7 +879,7 @@ export class CanvasEditor {
     ctx.lineTo(x, y + r);
     ctx.lineTo(x - r, y);
     ctx.closePath();
-    ctx.fillStyle = '#0d1117';
+    ctx.fillStyle = '#141311';
     ctx.fill();
     ctx.strokeStyle = color;
     ctx.lineWidth = 1.8;

@@ -98,8 +98,8 @@ export function renderEdgePreviewSvg(container, metrics, hand = 'right') {
             width="${pillW.toFixed(2)}"
             height="${pillH.toFixed(2)}"
             rx="1.2"
-            fill="#0f1318"
-            fill-opacity="0.92"
+            fill="#181715"
+            fill-opacity="0.94"
           />
           <text
             x="${cx.toFixed(2)}"
@@ -114,7 +114,7 @@ export function renderEdgePreviewSvg(container, metrics, hand = 'right') {
             x="${cx.toFixed(2)}"
             y="${(blockBotY - 5.5).toFixed(2)}"
             text-anchor="middle"
-            fill="#f4f2ee"
+            fill="#f4efe6"
             font-size="${labelFont.toFixed(2)}"
             font-weight="700"
             font-family="system-ui, -apple-system, sans-serif"
@@ -123,7 +123,7 @@ export function renderEdgePreviewSvg(container, metrics, hand = 'right') {
             x="${cx.toFixed(2)}"
             y="${(blockBotY + 6.5).toFixed(2)}"
             text-anchor="middle"
-            fill="#94a3b8"
+            fill="#aea69a"
             font-size="${widFont.toFixed(2)}"
             font-family="ui-monospace, SFMono-Regular, monospace"
           >${widStr}</text>
@@ -147,8 +147,8 @@ export function renderEdgePreviewSvg(container, metrics, hand = 'right') {
     >
       <defs>
         <linearGradient id="edgeWoodGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#28313d" />
-          <stop offset="100%" stop-color="#171d25" />
+          <stop offset="0%" stop-color="#312d28" />
+          <stop offset="100%" stop-color="#1e1c19" />
         </linearGradient>
       </defs>
 
@@ -172,7 +172,7 @@ export function renderEdgePreviewSvg(container, metrics, hand = 'right') {
       >0.0 BASELINE</text>
 
       <!-- Ergonomic block body -->
-      <path d="${blockPath}" fill="url(#edgeWoodGrad)" stroke="#475569" stroke-width="0.7" />
+      <path d="${blockPath}" fill="url(#edgeWoodGrad)" stroke="#534c44" stroke-width="0.7" />
 
       ${fingerElements}
 
@@ -182,16 +182,16 @@ export function renderEdgePreviewSvg(container, metrics, hand = 'right') {
         y1="${(blockBotY + 14).toFixed(1)}"
         x2="${(padX + totalW).toFixed(1)}"
         y2="${(blockBotY + 14).toFixed(1)}"
-        stroke="#94a3b8"
+        stroke="#aea69a"
         stroke-width="0.6"
       />
-      <line x1="${padX.toFixed(1)}" y1="${(blockBotY + 11.5).toFixed(1)}" x2="${padX.toFixed(1)}" y2="${(blockBotY + 16.5).toFixed(1)}" stroke="#94a3b8" stroke-width="0.6" />
-      <line x1="${(padX + totalW).toFixed(1)}" y1="${(blockBotY + 11.5).toFixed(1)}" x2="${(padX + totalW).toFixed(1)}" y2="${(blockBotY + 16.5).toFixed(1)}" stroke="#94a3b8" stroke-width="0.6" />
+      <line x1="${padX.toFixed(1)}" y1="${(blockBotY + 11.5).toFixed(1)}" x2="${padX.toFixed(1)}" y2="${(blockBotY + 16.5).toFixed(1)}" stroke="#aea69a" stroke-width="0.6" />
+      <line x1="${(padX + totalW).toFixed(1)}" y1="${(blockBotY + 11.5).toFixed(1)}" x2="${(padX + totalW).toFixed(1)}" y2="${(blockBotY + 16.5).toFixed(1)}" stroke="#aea69a" stroke-width="0.6" />
       <text
         x="${(padX + totalW * 0.5).toFixed(1)}"
         y="${(blockBotY + 21).toFixed(1)}"
         text-anchor="middle"
-        fill="#e2e8f0"
+        fill="#f4efe6"
         font-size="${Math.min(4.2, (svgW - 8) / (spanCaption.length * 0.62)).toFixed(2)}"
         font-weight="600"
         font-family="ui-monospace, SFMono-Regular, monospace"

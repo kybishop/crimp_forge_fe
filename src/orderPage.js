@@ -2,7 +2,7 @@ import { extractOrderTokenFromHash, fetchOrderStatus } from './ui/orderClient.js
 
 const STATUS_LABELS = {
   draft: 'Confirming Payment',
-  paid: 'Queued for Custom CAD',
+  paid: 'Queued for Custom Design',
   in_production: 'In Production',
   ready_to_ship: 'Ready to Ship',
   shipped: 'Shipped',
@@ -12,9 +12,9 @@ const STATUS_LABELS = {
 
 const MFG_LABELS = {
   awaiting_payment: 'Awaiting payment confirmation',
-  pending_cad: 'Generating custom CAD profile',
-  cad_ready: 'Custom CAD ready for production',
-  cad_failed: 'Under engineer review',
+  pending_cad: 'Building your custom block design',
+  cad_ready: 'Custom design ready for production',
+  cad_failed: 'Under workshop review',
   batched: 'Scheduled in production batch',
   printing: 'Molding your custom block',
   qc_passed: 'Passed quality check',

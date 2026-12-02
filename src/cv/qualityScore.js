@@ -73,7 +73,7 @@ export function evaluatePhotoQuality({
   // 2. Camera Tilt & Perspective Foreshortening
   let tiltStatus = 'ok';
   let tiltValue = 'Nearly flat ✓';
-  let tiltTip = 'Minimal perspective distortion.';
+  let tiltTip = 'Camera held nice and flat.';
 
   const skew = calibration.skewRatio || 1;
   const skewPct = (skew - 1) * 100;
@@ -81,19 +81,18 @@ export function evaluatePhotoQuality({
   const tiltErrMm = (skew - 1) * 5.5;
   if (skew >= 1.24 && !calibEdited) {
     tiltStatus = 'bad';
-    tiltValue = `${skewPct.toFixed(0)}% perspective`;
-    tiltTip = 'Extreme perspective tilt: hold the camera flat overhead, or verify the blue corners are on a real card.';
+    tiltValue = `${skewPct.toFixed(0)}% tilted`;
+    tiltTip = 'Camera tilted too far: hold your phone flat overhead, or check that the blue corners are on your card.';
     unreliableReasons.push(
-      `Extreme perspective distortion (${skewPct.toFixed(0)}%): camera was not overhead or wrong rectangle detected.`,
+      `Camera tilted too far (${skewPct.toFixed(0)}%): phone wasn't held flat overhead or card corners missed.`,
     );
   } else if (skew >= 1.18) {
     tiltStatus = 'warn';
-    tiltValue = `${skewPct.toFixed(0)}% perspective`;
-    tiltTip =
-      'Steep camera angle: homography un-warps the table, but holding the phone flatter reduces knuckle parallax.';
+    tiltValue = `${skewPct.toFixed(0)}% tilted`;
+    tiltTip = 'Steep camera angle: we correct for tilt, but holding your phone flatter makes accuracy even tighter.';
   } else if (skew >= 1.07) {
-    tiltValue = `${skewPct.toFixed(0)}% un-warped`;
-    tiltTip = 'Mild perspective tilt cleanly un-warped via card homography.';
+    tiltValue = `${skewPct.toFixed(0)}% corrected`;
+    tiltTip = 'Slight tilt cleanly corrected using the card.';
   }
 
   checks.push({
@@ -111,15 +110,12 @@ export function evaluatePhotoQuality({
   const camCm = Math.round(camMm / 10);
   let parStatus = 'ok';
   let parValue = `~${camCm} cm height`;
-  let parTip = hasExifFocal
-    ? 'Good overhead height with EXIF lens calibration.'
-    : 'Good overhead height for low parallax sensitivity.';
+  let parTip = 'Good distance overhead.';
 
   if (camMm < 240 && dz > 0) {
     parStatus = 'warn';
     parValue = `Close (~${camCm} cm)`;
-    parTip =
-      'Phone was fairly close to your hand. Stepping back to ~1.5 ft with your normal 1× camera cuts parallax error in half.';
+    parTip = 'Phone was fairly close to your hand. Backing up to ~1.5 ft with your normal 1× lens improves accuracy.';
   } else if (camMm > 950) {
     parStatus = 'warn';
     parValue = `Far (~${camCm} cm)`;
@@ -128,7 +124,7 @@ export function evaluatePhotoQuality({
 
   checks.push({
     id: 'parallax',
-    label: 'Distance / Parallax',
+    label: 'Camera Distance',
     status: parStatus,
     value: parValue,
     tip: parTip,
@@ -213,26 +209,26 @@ export function evaluatePhotoQuality({
     sanityErrMm = 3.5;
     sanityStatus = 'bad';
     sanityValue = `Span ${spanMm.toFixed(0)} mm?`;
-    sanityTip = 'Total 4-finger span looks unusual: verify the blue corners match a standard ID-1 card.';
+    sanityTip = 'Total 4-finger span looks unusual: check that the blue corners match a standard credit/ID card.';
     unreliableReasons.push(`Measured 4-finger span (${spanMm.toFixed(0)} mm) is outside normal human range.`);
   } else if (degenerateShape && !fingersEdited) {
     sanityErrMm = 3.2;
     sanityStatus = 'bad';
     sanityValue = 'Unusual proportions';
-    sanityTip = 'Detected finger offsets do not look like a normal 4-finger hand. Verify markers or retake.';
+    sanityTip = 'Detected finger positions look off. Drag the colored dots onto your fingertips or retake.';
     unreliableReasons.push('Detected finger proportions do not match a normal 4-finger hand.');
   } else if (handOutOfZone && !fingersEdited) {
     sanityErrMm = 3.2;
     sanityStatus = 'bad';
     sanityValue = 'Not below card';
     sanityTip =
-      'Detected fingers are far away from the card edge. Verify markers or retake with fingers ~1 cm below the card.';
+      'Detected fingers are far from the card edge. Drag the colored dots into place or retake with fingers ~1 cm below the card.';
     unreliableReasons.push('Detected fingers are not positioned beneath the card.');
   } else if (residualHandTilt >= 4.5 && Math.abs(creaseDeg) <= 15) {
     sanityErrMm = Math.min(1.4, Math.sin((residualHandTilt * Math.PI) / 180) * 24);
     sanityStatus = 'warn';
     sanityValue = `Hand angled ~${Math.round(residualHandTilt)}°`;
-    sanityTip = `Your fingers look tilted ~${creaseDeg > 0 ? '+' : ''}${creaseDeg.toFixed(0)}° relative to the green baseline. Try the Hand Baseline Angle Trim slider if needed.`;
+    sanityTip = `Your fingers look tilted ~${creaseDeg > 0 ? '+' : ''}${creaseDeg.toFixed(0)}° relative to the green line. Try the Hand Angle slider if needed.`;
   }
 
   checks.push({
