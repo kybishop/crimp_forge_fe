@@ -1,3 +1,4 @@
+import { claimOrderConfirmedTracking, summarizeConfirmedOrder } from '../src/analytics.js';
 import { resolveApiBaseUrl } from '../src/config.js';
 import { isLocalDevHost } from '../src/devShotStore.js';
 import { formatBatchCountdown, getNextBatchCutoffMs } from '../src/ui/batchCountdown.js';
@@ -768,6 +769,66 @@ const mockFetch = async (url, init) => {
     formatBatchCountdown(subSecBefore) === 'Next batch ships in 0m 1s',
     'formats sub-second remaining time cleanly as 0m 1s',
   );
+
+  // Order confirmation analytics helpers (privacy + deduplication)
+  assert(summarizeConfirmedOrder(null) === null, 'ignores null order data');
+  assert(summarizeConfirmedOrder({ status: 'draft', items: [] }) === null, 'ignores draft status');
+  assert(summarizeConfirmedOrder({ status: 'shipped', items: [] }) === null, 'ignores shipped status');
+  assert(summarizeConfirmedOrder({ status: 'cancelled', items: [] }) === null, 'ignores cancelled status');
+
+  const paidSummary = summarizeConfirmedOrder({
+    order_number: 1042,
+    status: 'paid',
+    tracking_number: '9400111899223',
+    items: [
+      { sku: 'unlevel_alpha_v1', material: 'petg_cf', color: 'charcoal_black' },
+      { sku: 'unlevel_alpha_v1', material: 'petg_cf', color: 'charcoal_black', quantity: 2 },
+      { item_kind: 'accessory', sku: 'insert_kit_v1', quantity: 2 },
+    ],
+  });
+  assert(paidSummary && paidSummary.blockQty === 3, 'counts paid block quantity accurately');
+  assert(paidSummary && paidSummary.insertKitQty === 2, 'counts paid insert kit quantity accurately');
+  assert(
+    Object.keys(paidSummary).sort().join(',') === 'blockQty,insertKitQty',
+    'order_confirmed payload includes only anonymous counts (no PII or order_number)',
+  );
+
+  const memSet = new Set();
+  const fakeStoreMap = new Map();
+  const fakeStorage = {
+    getItem: (k) => (fakeStoreMap.has(k) ? fakeStoreMap.get(k) : null),
+    setItem: (k, v) => fakeStoreMap.set(k, String(v)),
+  };
+  assert(claimOrderConfirmedTracking(1042, memSet, fakeStorage) === true, 'claims new paid order once');
+  assert(claimOrderConfirmedTracking(1042, memSet, fakeStorage) === false, 'dedupes same order in memory');
+  assert(
+    claimOrderConfirmedTracking(1042, new Set(), fakeStorage) === false,
+    'dedupes same order across reloads via storage',
+  );
+  assert(claimOrderConfirmedTracking(1043, memSet, fakeStorage) === true, 'allows distinct order number');
+
+  const throwingStorage = {
+    getItem: () => {
+      throw new Error('blocked');
+    },
+    setItem: () => {
+      throw new Error('quota');
+    },
+  };
+  const errMem = new Set();
+  assert(
+    claimOrderConfirmedTracking(1044, errMem, throwingStorage) === true,
+    'succeeds gracefully when localStorage throws',
+  );
+  assert(
+    claimOrderConfirmedTracking(1044, errMem, throwingStorage) === false,
+    'still dedupes in memory when localStorage throws',
+  );
+
+  const noNumMem = new Set();
+  assert(claimOrderConfirmedTracking(null, noNumMem, fakeStorage) === true, 'handles missing order_number once');
+  assert(claimOrderConfirmedTracking(null, noNumMem, fakeStorage) === false, 'dedupes missing order_number in memory');
+  assert(!fakeStoreMap.has('cf_order_confirmed___current__'), 'does not persist missing order_number to localStorage');
 
   log(`Order client tests: ${passed} passed, ${failed} failed.`);
   if (failed > 0) {

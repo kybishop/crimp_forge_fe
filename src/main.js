@@ -41,6 +41,7 @@ const state = {
   combinedMetrics: null,
   savedSpecSession: null, // { specToken, handSpec, qualitySummary } when resumed from #spec=<token>
   trackedResultsReady: false,
+  trackedGuaranteeUnlocked: false,
   handTipDismissed: false,
 };
 
@@ -50,6 +51,9 @@ const dom = {
   handBtns: document.querySelectorAll('[data-hand]'),
 
   productHero: document.getElementById('product-hero'),
+  whySteppedSection: document.getElementById('why-stepped-section'),
+  proofSection: document.getElementById('proof-section'),
+  faqSection: document.getElementById('faq-section'),
   heroScanBtn: document.getElementById('hero-scan-btn'),
   heroDemoBtn: document.getElementById('hero-demo-btn'),
   finalCtaSection: document.getElementById('final-cta-section'),
@@ -142,6 +146,7 @@ const dom = {
     modal: document.getElementById('save-spec-modal'),
     form: document.getElementById('save-spec-form'),
     emailInput: document.getElementById('save-spec-email'),
+    pollChips: document.querySelectorAll('#save-spec-poll-chips [data-poll-reason]'),
     turnstileSlot: document.getElementById('save-spec-turnstile'),
     status: document.getElementById('save-spec-status'),
     submitBtn: document.getElementById('save-spec-submit-btn'),
@@ -768,6 +773,7 @@ async function hydrateSavedSpecFromToken(token, { replaceExisting = false } = {}
     };
     state.combinedMetrics = combinedMetrics;
     state.trackedResultsReady = false;
+    state.trackedGuaranteeUnlocked = false;
 
     dom.workspaceSection.hidden = true;
     dom.resultsSection.hidden = false;
@@ -850,12 +856,14 @@ function bindControls() {
     dom.fileInput.click();
   };
 
-  const openCameraIfAllowed = () => {
+  const openCameraIfAllowed = (source = 'capture') => {
     if (state.shots.length >= MAX_SHOTS && !(state.shots.length === 1 && state.shots[0].isDemo)) {
       showToast(`Maximum of ${MAX_SHOTS} photos reached. Remove a shot to snap another.`);
       return;
     }
     specLoadGen += 1;
+    const existingShots = state.shots.filter((s) => !s.isDemo).length;
+    trackEvent('camera_opened', { source, existingShots });
     cameraModal.open();
   };
 
@@ -870,7 +878,7 @@ function bindControls() {
 
   dom.uploadBtn?.addEventListener('click', triggerFilePicker);
   dom.addPhotoBtn?.addEventListener('click', triggerFilePicker);
-  dom.addCameraBtn?.addEventListener('click', openCameraIfAllowed);
+  dom.addCameraBtn?.addEventListener('click', () => openCameraIfAllowed('workspace'));
   dom.guaranteeAddPhotoBtn?.addEventListener('click', scrollToPhotoControls);
   dom.clearShotsBtn?.addEventListener('click', clearAllShots);
   dom.savedSpecClearBtn?.addEventListener('click', clearAllShots);
@@ -921,7 +929,7 @@ function bindControls() {
   });
 
   // Guided camera
-  dom.cameraBtn.addEventListener('click', openCameraIfAllowed);
+  dom.cameraBtn.addEventListener('click', () => openCameraIfAllowed('capture'));
 
   const loadSampleDemo = (source = 'scanner') => {
     devRestoreGen += 1;
@@ -1045,6 +1053,53 @@ function bindControls() {
       },
     );
     window.addEventListener('scroll', syncMobileStickyVisibility, { passive: true });
+  }
+
+  // Funnel section-reach milestones (each fires at most once per page load)
+  const trackedSections = new Set();
+  const trackSectionViewedOnce = (section) => {
+    if (!section || trackedSections.has(section)) return;
+    trackedSections.add(section);
+    trackEvent('section_viewed', { section });
+  };
+
+  if (dom.whySteppedSection) {
+    dom.whySteppedSection.addEventListener('toggle', () => {
+      if (dom.whySteppedSection.open) {
+        trackSectionViewedOnce('why_stepped');
+      }
+    });
+  }
+
+  if (typeof IntersectionObserver !== 'undefined') {
+    const sectionTargets = new Map(
+      [
+        [dom.proofSection, 'proof'],
+        [dom.captureSection, 'capture'],
+        [dom.faqSection, 'faq'],
+        [dom.finalCtaSection, 'final_cta'],
+      ].filter(([el]) => Boolean(el)),
+    );
+
+    if (sectionTargets.size > 0) {
+      const sectionObserver = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting || entry.target.hidden) continue;
+            const section = sectionTargets.get(entry.target);
+            if (section) {
+              trackSectionViewedOnce(section);
+              sectionObserver.unobserve(entry.target);
+            }
+          }
+        },
+        { threshold: 0.15 },
+      );
+
+      for (const el of sectionTargets.keys()) {
+        sectionObserver.observe(el);
+      }
+    }
   }
 
   // Hero Product Gallery placeholder tabs (click + WAI-ARIA Arrow/Home/End keyboard navigation)
@@ -1227,6 +1282,38 @@ function bindControls() {
     }
   });
 
+  const getSelectedSaveSpecPollReason = () => {
+    const activeChip = Array.from(dom.saveSpecModal?.pollChips || []).find(
+      (btn) => btn.getAttribute('aria-pressed') === 'true',
+    );
+    return activeChip?.dataset?.pollReason || null;
+  };
+
+  const resetSaveSpecPoll = () => {
+    dom.saveSpecModal?.pollChips?.forEach((btn) => {
+      btn.setAttribute('aria-pressed', 'false');
+      btn.classList.remove('save-spec-poll__chip--active');
+    });
+  };
+
+  let trackedPollReasonsInOpen = new Set();
+
+  dom.saveSpecModal?.pollChips?.forEach((chip) => {
+    chip.addEventListener('click', () => {
+      const wasActive = chip.getAttribute('aria-pressed') === 'true';
+      resetSaveSpecPoll();
+      if (!wasActive) {
+        chip.setAttribute('aria-pressed', 'true');
+        chip.classList.add('save-spec-poll__chip--active');
+        const reason = chip.dataset.pollReason;
+        if (reason && !trackedPollReasonsInOpen.has(reason)) {
+          trackedPollReasonsInOpen.add(reason);
+          trackEvent('save_spec_poll_selected', { reason });
+        }
+      }
+    });
+  });
+
   // Email Me My Spec Sheet modal (saves numeric spec + scan quality for instant-checkout resume)
   const openSaveSpecModal = (triggerEl = null) => {
     if (!state.combinedMetrics) return;
@@ -1244,6 +1331,7 @@ function bindControls() {
     const m = dom.saveSpecModal;
     if (!m?.modal) return;
     saveSpecLastTriggerEl = triggerEl || document.activeElement;
+    trackedPollReasonsInOpen = new Set();
     if (!saveSpecInFlight) {
       setSaveSpecStatus('');
       if (m.submitBtn) {
@@ -1331,10 +1419,12 @@ function bindControls() {
         'success',
       );
       m.submitBtn.textContent = 'Sent ✓';
+      const holdbackReason = getSelectedSaveSpecPollReason();
       trackEvent('spec_emailed', {
         shots: qualitySummary.shot_count,
         isBilateral,
         grade: qualitySummary.grade,
+        holdbackReason: holdbackReason || 'none',
       });
       showToast('Spec sheet emailed! Check your inbox.');
     } catch (err) {
@@ -1856,6 +1946,10 @@ function clearAllShots() {
   if (dom.saveSpecModal?.emailInput) {
     dom.saveSpecModal.emailInput.value = '';
   }
+  dom.saveSpecModal?.pollChips?.forEach((btn) => {
+    btn.setAttribute('aria-pressed', 'false');
+    btn.classList.remove('save-spec-poll__chip--active');
+  });
   setSaveSpecStatus('');
   state.sessionGen += 1;
   state.shots.forEach(releaseShotResources);
@@ -1864,6 +1958,7 @@ function clearAllShots() {
   state.combinedMetrics = null;
   state.savedSpecSession = null;
   state.trackedResultsReady = false;
+  state.trackedGuaranteeUnlocked = false;
   state.handTipDismissed = false;
   editor.clear();
   dom.workspaceSection.hidden = true;
@@ -2712,6 +2807,14 @@ function renderGuaranteeStatus(ms) {
   }
 
   if (unlocked) {
+    if (!isSavedSession && !state.trackedGuaranteeUnlocked) {
+      state.trackedGuaranteeUnlocked = true;
+      trackEvent('guarantee_unlocked', {
+        highQualityShots: highQualityCount,
+        totalShots: realShotCount,
+        isBilateral: hasBothHands,
+      });
+    }
     dom.orderGuaranteePill.textContent = `✓ Unlocked (${highQualityCount} High-Quality Photos)`;
     dom.orderGuaranteeText.textContent =
       "If your custom Unlevel Alpha doesn't feel quite right, send us a quick photo of your hand on the block and we'll adjust your profile and reprint it free. If it ever breaks under normal climbing load, we'll replace it.";
