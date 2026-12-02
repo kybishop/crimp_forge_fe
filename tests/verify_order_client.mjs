@@ -1,4 +1,20 @@
-import { claimOrderConfirmedTracking, summarizeConfirmedOrder } from '../src/analytics.js';
+import {
+  __configureAnalyticsForTests,
+  __resetAnalyticsForTests,
+  claimOrderConfirmedTracking,
+  classifyDeviceType,
+  extractExternalReferrerHost,
+  extractUtmParams,
+  flushAnalyticsQueue,
+  generateUuidV4,
+  getSessionId,
+  getVisitorId,
+  isValidUuid,
+  normalizeAnalyticsPath,
+  sanitizeEventProps,
+  summarizeConfirmedOrder,
+  trackEvent,
+} from '../src/analytics.js';
 import { resolveApiBaseUrl } from '../src/config.js';
 import { isLocalDevHost } from '../src/devShotStore.js';
 import { formatBatchCountdown, getNextBatchCutoffMs } from '../src/ui/batchCountdown.js';
@@ -829,6 +845,174 @@ const mockFetch = async (url, init) => {
   assert(claimOrderConfirmedTracking(null, noNumMem, fakeStorage) === true, 'handles missing order_number once');
   assert(claimOrderConfirmedTracking(null, noNumMem, fakeStorage) === false, 'dedupes missing order_number in memory');
   assert(!fakeStoreMap.has('cf_order_confirmed___current__'), 'does not persist missing order_number to localStorage');
+
+  // First-party beacon helpers: UUIDv4, storage healing, device/path/referrer/UTM/props sanitization, batching & sendBeacon
+  __resetAnalyticsForTests();
+  const u1 = generateUuidV4();
+  const u2 = generateUuidV4();
+  assert(isValidUuid(u1) && isValidUuid(u2) && u1 !== u2, 'generates distinct RFC 4122 UUIDv4 strings');
+
+  const vidMap = new Map([['cf_vid', 'corrupted-not-a-uuid']]);
+  const vidStorage = {
+    getItem: (k) => (vidMap.has(k) ? vidMap.get(k) : null),
+    setItem: (k, v) => vidMap.set(k, String(v)),
+  };
+  const healedVid = getVisitorId(vidStorage);
+  assert(isValidUuid(healedVid), 'regenerates valid UUID when stored cf_vid is corrupted');
+  assert(vidMap.get('cf_vid') === healedVid, 'overwrites corrupted cf_vid in storage');
+  assert(getVisitorId(vidStorage) === healedVid, 'reuses persisted valid cf_vid');
+
+  const sidMap = new Map();
+  const sidStorage = {
+    getItem: (k) => (sidMap.has(k) ? sidMap.get(k) : null),
+    setItem: (k, v) => sidMap.set(k, String(v)),
+  };
+  const sid = getSessionId(sidStorage);
+  assert(isValidUuid(sid) && getSessionId(sidStorage) === sid, 'persists per-tab session UUID');
+
+  assert(classifyDeviceType(390) === 'mobile', 'classifies 390px as mobile');
+  assert(classifyDeviceType(820) === 'tablet', 'classifies 820px as tablet');
+  assert(classifyDeviceType(1440) === 'desktop', 'classifies 1440px as desktop');
+
+  assert(normalizeAnalyticsPath('/') === '/', 'normalizes root path');
+  assert(normalizeAnalyticsPath('/index.html') === '/', 'normalizes index.html to /');
+  assert(normalizeAnalyticsPath('/order') === '/order', 'normalizes /order');
+  assert(normalizeAnalyticsPath('/order/') === '/order', 'normalizes /order/');
+  assert(normalizeAnalyticsPath('/order.html') === '/order', 'normalizes /order.html to /order');
+
+  assert(
+    extractExternalReferrerHost('https://www.reddit.com/r/climbharder/comments/abc', 'crimpforge.com') === 'reddit.com',
+    'extracts external referrer host without www',
+  );
+  assert(
+    extractExternalReferrerHost('android-app://com.reddit.frontpage/', 'crimpforge.com') === 'com.reddit.frontpage',
+    'extracts android-app referrer host',
+  );
+  assert(
+    extractExternalReferrerHost('https://checkout.stripe.com/c/pay/cs_123', 'crimpforge.com') === null,
+    'ignores checkout.stripe.com referrer',
+  );
+  assert(
+    extractExternalReferrerHost('https://www.crimpforge.com/', 'crimpforge.com') === null,
+    'ignores crimpforge.com self-referrer',
+  );
+  assert(
+    extractExternalReferrerHost('javascript:alert(1)', 'crimpforge.com') === null,
+    'rejects non-http/https/android-app referrer protocols',
+  );
+
+  const longUtm = 'c'.repeat(90);
+  const utms = extractUtmParams(`?utm_source=reddit&utm_medium=social&utm_campaign=${longUtm}`, '/');
+  assert(utms.utm_source === 'reddit' && utms.utm_medium === 'social', 'extracts UTM params on /');
+  assert(utms.utm_campaign.length === 64, 'truncates over-length utm_campaign to 64 chars');
+  const orderUtms = extractUtmParams('?utm_source=reddit', '/order');
+  assert(orderUtms.utm_source === null, 'omits UTM extraction on /order');
+
+  const cleanProps = sanitizeEventProps({
+    shots: 3,
+    isBilateral: true,
+    note: `hello\u0000${'x'.repeat(80)}`,
+    nested: { bad: 1 },
+    arr: [1, 2],
+    'bad-key!': 'skip',
+  });
+  assert(cleanProps.shots === 3 && cleanProps.isBilateral === true, 'preserves scalar number and boolean props');
+  assert(
+    !('nested' in cleanProps) && !('arr' in cleanProps) && !('bad-key!' in cleanProps),
+    'drops non-scalar/bad keys',
+  );
+  assert(!cleanProps.note.includes('\u0000') && cleanProps.note.length === 64, 'strips NUL and truncates prop strings');
+
+  // Beacon batching, immediate sendBeacon on checkout_started, fallback when sendBeacon returns false, & chunking >25
+  const beaconCalls = [];
+  const fetchCalls = [];
+  let beaconReturnValue = true;
+
+  __configureAnalyticsForTests({
+    provider: 'beacon',
+    apiBaseUrl: 'https://api.crimpforge.com/',
+    sendBeaconImpl: (url, body) => {
+      beaconCalls.push({ url, body, isString: typeof body === 'string' });
+      return beaconReturnValue;
+    },
+    fetchImpl: async (url, init) => {
+      fetchCalls.push({ url, init });
+      return { ok: true, status: 204 };
+    },
+  });
+
+  // 1. checkout_started immediately flushes via plain-string sendBeacon (zero preflight)
+  trackEvent('section_viewed', { section: 'capture' });
+  assert(beaconCalls.length === 0 && fetchCalls.length === 0, 'buffers normal events before debounce/threshold');
+  trackEvent('checkout_started', { shots: 3, blockQty: 1, insertKitQty: 1 });
+  assert(beaconCalls.length === 1, 'flushes checkout_started immediately via sendBeacon');
+  assert(beaconCalls[0].url === 'https://api.crimpforge.com/api/v1/events', 'targets /api/v1/events');
+  assert(beaconCalls[0].isString === true, 'passes plain UTF-8 string (never Blob) to sendBeacon');
+  const parsedCheckoutBatch = JSON.parse(beaconCalls[0].body);
+  assert(isValidUuid(parsedCheckoutBatch.visitor_id) && isValidUuid(parsedCheckoutBatch.session_id), 'includes UUIDs');
+  assert(parsedCheckoutBatch.events.length === 2, 'batches buffered section_viewed with checkout_started');
+  assert(fetchCalls.length === 0, 'skips fetch fallback when sendBeacon returns true');
+
+  // Atomic drain: calling flush again sends nothing
+  flushAnalyticsQueue({ preferBeacon: true });
+  assert(beaconCalls.length === 1 && fetchCalls.length === 0, 'atomic drain prevents duplicate flush');
+
+  // 2. When sendBeacon returns false, falls back to fetch(text/plain, keepalive, credentials: omit)
+  beaconReturnValue = false;
+  trackEvent('checkout_started', { shots: 1, blockQty: 1, insertKitQty: 0 });
+  assert(beaconCalls.length === 2, 'attempts sendBeacon first');
+  assert(fetchCalls.length === 1, 'falls back to fetch when sendBeacon returns false');
+  assert(fetchCalls[0].init.headers['Content-Type'] === 'text/plain;charset=UTF-8', 'uses text/plain Content-Type');
+  assert(fetchCalls[0].init.keepalive === true && fetchCalls[0].init.credentials === 'omit', 'uses keepalive + omit');
+
+  // 3. Auto-flush at 10 buffered events via fetch
+  for (let i = 0; i < 10; i += 1) {
+    trackEvent('section_viewed', { section: `s${i}` });
+  }
+  assert(fetchCalls.length === 2, 'auto-flushes at 10 buffered events');
+  assert(JSON.parse(fetchCalls[1].init.body).events.length === 10, 'sends all 10 buffered events in one batch');
+
+  // 4. Optional attribution params forwarded on checkout & saveSpecLead (omitted when absent)
+  let attrCheckoutBody = null;
+  await createCustomOrderCheckout({
+    specPayload: validSpec,
+    analyticsVisitorId: healedVid,
+    apiBaseUrl: 'https://api.crimpforge.com',
+    fetchImpl: async (_url, init) => {
+      attrCheckoutBody = JSON.parse(init.body);
+      return {
+        ok: true,
+        status: 201,
+        json: async () => ({
+          checkout_url: 'https://checkout.stripe.com/pay/cs_attr',
+          status_token: 'tok_attr_12345678901234',
+        }),
+      };
+    },
+  });
+  assert(attrCheckoutBody.analytics_visitor_id === healedVid, 'forwards analytics_visitor_id on checkout');
+
+  let attrLeadBody = null;
+  await saveSpecLead({
+    email: 'attr@example.com',
+    specPayload: validSpec,
+    qualitySummary: sampleQuality,
+    analyticsVisitorId: healedVid,
+    holdbackReason: 'checking_price',
+    apiBaseUrl: 'https://api.crimpforge.com',
+    fetchImpl: async (_url, init) => {
+      attrLeadBody = JSON.parse(init.body);
+      return {
+        ok: true,
+        status: 201,
+        json: async () => ({ ok: true, spec_token: 'cf_spec_attr_token_123456' }),
+      };
+    },
+  });
+  assert(attrLeadBody.analytics_visitor_id === healedVid, 'forwards analytics_visitor_id on saveSpecLead');
+  assert(attrLeadBody.holdback_reason === 'checking_price', 'forwards holdback_reason on saveSpecLead');
+
+  __resetAnalyticsForTests();
 
   log(`Order client tests: ${passed} passed, ${failed} failed.`);
   if (failed > 0) {

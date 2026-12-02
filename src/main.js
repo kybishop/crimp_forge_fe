@@ -1,5 +1,5 @@
 import { CARD, DEFAULT_FINGER_HEIGHT_MM, FINGER_META, SITE_CONFIG } from './config.js';
-import { trackEvent } from './analytics.js';
+import { getVisitorId, initAnalytics, trackEvent } from './analytics.js';
 import { parseJpegExif } from './cv/exif.js';
 import { buildCardCalibration } from './cv/homography.js';
 import { detectCardQuad } from './cv/cardDetector.js';
@@ -793,6 +793,7 @@ async function hydrateSavedSpecFromToken(token, { replaceExisting = false } = {}
 }
 
 function init() {
+  initAnalytics();
   bindControls();
   syncToggleUI();
   syncFinalCtaMode();
@@ -1405,6 +1406,7 @@ function bindControls() {
     m.submitBtn.disabled = true;
     m.submitBtn.textContent = 'Sending...';
     const qualitySummary = buildCurrentQualitySummary(specPayload);
+    const holdbackReason = getSelectedSaveSpecPollReason();
 
     try {
       await saveSpecLead({
@@ -1412,6 +1414,8 @@ function bindControls() {
         specPayload,
         qualitySummary,
         turnstileToken: tokenToSend,
+        analyticsVisitorId: getVisitorId(),
+        holdbackReason,
       });
       if (mySubmitGen !== saveSpecSubmitGen) return;
       setSaveSpecStatus(
@@ -1419,7 +1423,6 @@ function bindControls() {
         'success',
       );
       m.submitBtn.textContent = 'Sent ✓';
-      const holdbackReason = getSelectedSaveSpecPollReason();
       trackEvent('spec_emailed', {
         shots: qualitySummary.shot_count,
         isBilateral,
@@ -1600,6 +1603,7 @@ function bindControls() {
       const { checkoutUrl } = await createCustomOrderCheckout({
         specPayload,
         turnstileToken: tokenToSend,
+        analyticsVisitorId: getVisitorId(),
         options: {
           quantity: blockQty,
           insertKitQuantity: insertKitQty,

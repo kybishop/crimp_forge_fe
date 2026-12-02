@@ -180,6 +180,7 @@ export async function createCustomOrderCheckout({
   specPayload,
   options = {},
   turnstileToken = null,
+  analyticsVisitorId = null,
   apiBaseUrl = SITE_CONFIG.API_BASE_URL,
   fetchImpl = globalThis.fetch,
 }) {
@@ -227,6 +228,9 @@ export async function createCustomOrderCheckout({
 
   if (typeof turnstileToken === 'string' && turnstileToken.trim()) {
     checkoutBody.turnstile_token = turnstileToken.trim();
+  }
+  if (typeof analyticsVisitorId === 'string' && analyticsVisitorId.trim()) {
+    checkoutBody.analytics_visitor_id = analyticsVisitorId.trim();
   }
 
   const idempotencyKey = generateIdempotencyKey();
@@ -281,6 +285,8 @@ export async function saveSpecLead({
   specPayload,
   qualitySummary,
   turnstileToken = null,
+  analyticsVisitorId = null,
+  holdbackReason = null,
   apiBaseUrl = SITE_CONFIG.API_BASE_URL,
   fetchImpl = globalThis.fetch,
 }) {
@@ -306,6 +312,12 @@ export async function saveSpecLead({
   };
   if (typeof turnstileToken === 'string' && turnstileToken.trim()) {
     body.turnstile_token = turnstileToken.trim();
+  }
+  if (typeof analyticsVisitorId === 'string' && analyticsVisitorId.trim()) {
+    body.analytics_visitor_id = analyticsVisitorId.trim();
+  }
+  if (typeof holdbackReason === 'string' && holdbackReason.trim()) {
+    body.holdback_reason = holdbackReason.trim();
   }
 
   const res = await fetchImpl(`${base}/api/v1/leads`, {
