@@ -9,6 +9,7 @@ import { FINGER_META, SITE_CONFIG } from '../config.js';
  */
 
 export function formatVal(mm, signed = false) {
+  if (!Number.isFinite(mm)) return '—';
   if (Math.abs(mm) < 0.05) return '0.0 mm';
   return `${signed && mm > 0 ? '+' : ''}${mm.toFixed(1)} mm`;
 }

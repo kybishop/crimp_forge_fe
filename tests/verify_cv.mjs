@@ -645,9 +645,9 @@ function assertClose(actual, expected, tol, label) {
   );
   assertClose(
     cBi.offsetsFromMiddleMm.pinky,
-    (-21.0 - 20.8 - 19.7) / 3,
+    0.5 * (-20.9 + -19.7),
     1e-4,
-    'Bilateral consensus averages Left & Right pinky',
+    'Bilateral consensus averages Left & Right per-hand pinky 50/50',
   );
   const biText = formatSpecText(cBi, 'right');
   const biJson = JSON.parse(formatSpecJson(cBi, 'right'));
@@ -672,12 +672,7 @@ function assertClose(actual, expected, tol, label) {
   );
   assertClose(biJson.byHand.left.offsetsFromMiddleMm.pinky, -19.7, 1e-2, 'Bilateral JSON byHand.left pinky');
   assertClose(biJson.byHand.right.offsetsFromMiddleMm.pinky, -20.9, 1e-2, 'Bilateral JSON byHand.right pinky');
-  assertClose(
-    biJson.offsetsFromMiddleMm.pinky,
-    (-21.0 - 20.8 - 19.7) / 3,
-    1e-2,
-    'Bilateral JSON top-level combined pinky',
-  );
+  assertClose(biJson.offsetsFromMiddleMm.pinky, 0.5 * (-20.9 + -19.7), 1e-2, 'Bilateral JSON top-level combined pinky');
   assert(
     biScad.includes('Left & Right combined average (1L + 2R)') &&
       biScad.includes('bilateral spread') &&
@@ -779,8 +774,74 @@ function assertClose(actual, expected, tol, label) {
   assert(
     cAsym.multiShot.isBilateral &&
       !cAsym.multiShot.hasOutliers &&
-      cAsym.multiShot.shotStatuses.every((st) => !st.isOutlier),
-    'Bilateral 2R+2L with >5 mm L/R asymmetry does not falsely flag shots as outliers',
+      cAsym.multiShot.shotStatuses.every((st) => !st.isOutlier) &&
+      cAsym.multiShot.repeatabilityMm < 0.2 &&
+      cAsym.multiShot.grade === 'great',
+    'Bilateral 2R+2L with >5 mm L/R asymmetry does not falsely flag outliers or degrade within-hand repeatability/grade',
+  );
+
+  // 6k2. Unbalanced bilateral 2R + 1L uses 50/50 L+R preview average (matching saved-spec hydration)
+  const asymUnbalanced = [asymBilateral[0], asymBilateral[1], asymBilateral[2]];
+  const cUnbal = combineShotMetrics(asymUnbalanced, 'right');
+  assertClose(
+    cUnbal.offsetsFromMiddleMm.pinky,
+    0.5 * (-21.95 + -16.4),
+    0.05,
+    'Unbalanced bilateral 2R+1L averages Left & Right 50/50 for preview parity',
+  );
+
+  // 6k3. NaN / non-finite metrics in qualityScore & multiShot are flagged unreliable instead of Great
+  const nanReport = evaluatePhotoQuality({
+    calibration: { pxPerMmApprox: 6, cameraHeightMm: 400, skewRatio: 1.02, refWidthMm: 85.6 },
+    metrics: {
+      totalSpanMm: NaN,
+      fingerHeightMm: 16,
+      offsetsFromMiddleMm: { index: NaN, middle: 0, ring: -5, pinky: -20 },
+      widthsMm: { index: 19, middle: 20, ring: 19, pinky: 16 },
+    },
+    cardInfo: { detected: true, confidence: 0.9, aspectErrorPct: 1, edgeSharpness: 40 },
+    fingerInfo: { detected: true, labContrast: 35, handCreaseAngleDeg: 0 },
+  });
+  assert(
+    nanReport.unreliable === true && nanReport.grade === 'poor' && Number.isFinite(nanReport.estimatedErrorMm),
+    'evaluatePhotoQuality flags NaN metrics as unreliable/poor with finite error',
+  );
+
+  // 6k4. Unprintable negative index/ring offset (< -45 mm) fails quality check
+  const deepIndexReport = evaluatePhotoQuality({
+    calibration: { pxPerMmApprox: 6, cameraHeightMm: 400, skewRatio: 1.02, refWidthMm: 85.6 },
+    metrics: {
+      totalSpanMm: 78,
+      fingerHeightMm: 16,
+      offsetsFromMiddleMm: { index: -48, middle: 0, ring: -5, pinky: -20 },
+      widthsMm: { index: 19, middle: 20, ring: 19, pinky: 16 },
+    },
+    cardInfo: { detected: true, confidence: 0.9, aspectErrorPct: 1, edgeSharpness: 40 },
+    fingerInfo: { detected: true, labContrast: 35, handCreaseAngleDeg: 0 },
+  });
+  assert(
+    deepIndexReport.unreliable === true && deepIndexReport.grade === 'poor',
+    'evaluatePhotoQuality rejects index/ring offset < -45 mm',
+  );
+
+  // 6k5. Manually verified petite/splayed hand within [38, 120] width sum is warn (not permanently blocked unreliable)
+  const verifiedWideSpanReport = evaluatePhotoQuality({
+    calibration: { pxPerMmApprox: 6, cameraHeightMm: 400, skewRatio: 1.02, refWidthMm: 85.6 },
+    metrics: {
+      totalSpanMm: 118,
+      fingerHeightMm: 16,
+      offsetsFromMiddleMm: { index: -8, middle: 0, ring: -5, pinky: -20 },
+      widthsMm: { index: 24, middle: 25, ring: 24, pinky: 21 },
+    },
+    cardInfo: { detected: true, confidence: 0.9, aspectErrorPct: 1, edgeSharpness: 40 },
+    fingerInfo: { detected: true, labContrast: 35, handCreaseAngleDeg: 0 },
+    calibrationManuallyEdited: true,
+    fingersManuallyEdited: true,
+  });
+  assert(
+    verifiedWideSpanReport.unreliable === false &&
+      verifiedWideSpanReport.checks.find((c) => c.id === 'sanity')?.status === 'warn',
+    'Manually verified 118 mm outer span with 94 mm width sum downgrades to warn instead of blocking checkout',
   );
 
   // 6l. Bilateral 3R + 1L with 1 bumped Right shot flags ONLY the bumped Right shot, not the lone Left shot

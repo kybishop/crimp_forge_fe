@@ -125,7 +125,7 @@ export function invert3x3(m) {
   const I = a * e - b * d;
 
   const det = a * A + b * B + c * C;
-  if (Math.abs(det) < 1e-12) return null;
+  if (!Number.isFinite(det) || Math.abs(det) < 1e-18) return null;
 
   const invDet = 1 / det;
   return new Float64Array([
@@ -218,17 +218,32 @@ export function computeHomography(srcPts, dstPts) {
   const Hnorm = new Float64Array([h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], 1]);
   const H = multiply3x3(TdInv, multiply3x3(Hnorm, Ts));
 
-  if (Math.abs(H[8]) > 1e-12) {
-    const scale = 1 / H[8];
-    for (let i = 0; i < 9; i++) H[i] *= scale;
+  // Normalize by Frobenius norm (not H[8], which can approach 0 when the vanishing line passes near pixel (0, 0))
+  let normSq = 0;
+  for (let i = 0; i < 9; i++) normSq += H[i] * H[i];
+  const frob = Math.sqrt(normSq);
+  if (!Number.isFinite(frob) || frob < 1e-12) return null;
+
+  // Fix sign so projective denominator w > 0 at the source quad centroid
+  let cx = 0;
+  let cy = 0;
+  for (const p of srcPts) {
+    cx += p.x;
+    cy += p.y;
   }
+  cx /= 4;
+  cy /= 4;
+  const wCenter = H[6] * cx + H[7] * cy + H[8];
+  const sign = wCenter < 0 ? -1 : 1;
+  const scale = sign / frob;
+  for (let i = 0; i < 9; i++) H[i] *= scale;
 
   return H;
 }
 
 export function projectPoint(H, x, y) {
   const w = H[6] * x + H[7] * y + H[8];
-  if (Math.abs(w) < 1e-12) return { x: 0, y: 0 };
+  if (!Number.isFinite(w) || Math.abs(w) < 1e-12) return { x: 0, y: 0 };
   return {
     x: (H[0] * x + H[1] * y + H[2]) / w,
     y: (H[3] * x + H[4] * y + H[5]) / w,
@@ -236,11 +251,27 @@ export function projectPoint(H, x, y) {
 }
 
 /**
+ * Horizon-aware projective mapping that rejects points crossing or approaching the vanishing line.
+ */
+export function projectPointSafe(H, x, y, refSign = 1) {
+  if (!H || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+  const w = H[6] * x + H[7] * y + H[8];
+  if (!Number.isFinite(w) || w * refSign <= 1e-6) return null;
+  const px = (H[0] * x + H[1] * y + H[2]) / w;
+  const py = (H[3] * x + H[4] * y + H[5]) / w;
+  if (!Number.isFinite(px) || !Number.isFinite(py)) return null;
+  return { x: px, y: py };
+}
+
+/**
  * Builds metric calibration transform from 4 ordered card corners [TL, TR, BR, BL].
  * Card occupies x in [0, 85.60] mm, y in [0, 53.98] mm.
  */
-export function buildCardCalibration(cornersPx, imageW, imageH, focalLength35mm = null) {
-  const ordered = orderQuadCorners(cornersPx);
+export function buildCardCalibration(cornersPx, imageW, imageH, focalLength35mm = null, options = {}) {
+  const ordered =
+    options?.preserveCornerOrder && Array.isArray(cornersPx) && cornersPx.length === 4
+      ? cornersPx.map((p) => ({ x: p.x, y: p.y }))
+      : orderQuadCorners(cornersPx);
   // Reject non-convex / bowtie quads (all 4 consecutive edge cross-products must be strictly positive CW)
   for (let i = 0; i < 4; i++) {
     const a = ordered[i];
@@ -262,8 +293,17 @@ export function buildCardCalibration(cornersPx, imageW, imageH, focalLength35mm 
   const Hinv = invert3x3(H);
   if (!Hinv) return null;
 
+  const cxPx = 0.25 * (ordered[0].x + ordered[1].x + ordered[2].x + ordered[3].x);
+  const cyPx = 0.25 * (ordered[0].y + ordered[1].y + ordered[2].y + ordered[3].y);
+  const centerW = H[6] * cxPx + H[7] * cyPx + H[8];
+  const refSign = centerW >= 0 ? 1 : -1;
+
   const cameraHeightMm = estimateCameraDistanceMm(imageW, imageH, ordered, focalLength35mm);
-  const principalMm = projectPoint(H, imageW * 0.5, imageH * 0.5);
+  const rawPrincipal = projectPointSafe(H, imageW * 0.5, imageH * 0.5, refSign);
+  const principalMm =
+    rawPrincipal && Math.abs(rawPrincipal.x) <= 2000 && Math.abs(rawPrincipal.y) <= 2000
+      ? rawPrincipal
+      : { x: CARD.WIDTH_MM * 0.5, y: CARD.HEIGHT_MM * 0.5 };
 
   // Measure perspective skew severity (ratio of opposing edge lengths)
   const topLen = dist(ordered[0], ordered[1]);
@@ -279,6 +319,7 @@ export function buildCardCalibration(cornersPx, imageW, imageH, focalLength35mm 
     cornersPx: ordered,
     H,
     Hinv,
+    refSign,
     refLineYmm: CARD.HEIGHT_MM,
     refWidthMm: CARD.WIDTH_MM,
     cameraHeightMm,
@@ -301,14 +342,30 @@ export function estimateCameraDistanceMm(imageW, imageH, orderedCornersPx, focal
 }
 
 /**
+ * Shared pinhole parallax scale factor in [0.75, 1.0].
+ * Returns 1.0 when parallax compensation is disabled or cameraHeightMm <= fingerHeightMm * 2.
+ */
+export function computeParallaxFactor(cameraHeightMm, fingerHeightMm) {
+  if (
+    !Number.isFinite(fingerHeightMm) ||
+    fingerHeightMm <= 0 ||
+    !Number.isFinite(cameraHeightMm) ||
+    cameraHeightMm <= fingerHeightMm * 2
+  ) {
+    return 1;
+  }
+  return Math.max(0.75, 1 - fingerHeightMm / cameraHeightMm);
+}
+
+/**
  * Applies pinhole radial parallax correction for a point raised `fingerHeightMm`
  * above the calibration (table) plane.
  */
 export function applyParallaxCorrection(mmPt, principalMm, cameraHeightMm, fingerHeightMm) {
-  if (!fingerHeightMm || fingerHeightMm <= 0 || !cameraHeightMm || cameraHeightMm <= fingerHeightMm * 2) {
+  const factor = computeParallaxFactor(cameraHeightMm, fingerHeightMm);
+  if (factor === 1) {
     return { x: mmPt.x, y: mmPt.y };
   }
-  const factor = Math.max(0.75, 1 - fingerHeightMm / cameraHeightMm);
   return {
     x: principalMm.x + (mmPt.x - principalMm.x) * factor,
     y: principalMm.y + (mmPt.y - principalMm.y) * factor,

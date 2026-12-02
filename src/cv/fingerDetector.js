@@ -1,4 +1,10 @@
-import { applyParallaxCorrection, projectPoint, warpRegionToMetric } from './homography.js';
+import {
+  applyParallaxCorrection,
+  computeParallaxFactor,
+  projectPoint,
+  projectPointSafe,
+  warpRegionToMetric,
+} from './homography.js';
 
 /**
  * Pure-JS metric hand silhouette & 4-finger peak/valley detector.
@@ -262,8 +268,11 @@ export function computeFingerMetrics(fingers, calibration, fingerHeightMm = 16, 
   const ids = ['index', 'middle', 'ring', 'pinky'];
   const projected = {};
 
+  const refSign = calibration.refSign ?? 1;
+  const projectMetric = (pt) => projectPointSafe(calibration.H, pt.x, pt.y, refSign) || { x: NaN, y: NaN };
+
   // Rotation into hand-aligned frame around the middle finger peak
-  const midRaw = projectPoint(calibration.H, fingers.middle.imgPeak.x, fingers.middle.imgPeak.y);
+  const midRaw = projectMetric(fingers.middle.imgPeak);
   const midCorr = applyParallaxCorrection(midRaw, calibration.principalMm, calibration.cameraHeightMm, fingerHeightMm);
   const rad = (-baselineAngleDeg * Math.PI) / 180;
   const cosR = Math.cos(rad);
@@ -279,9 +288,9 @@ export function computeFingerMetrics(fingers, calibration, fingerHeightMm = 16, 
 
   for (const id of ids) {
     const f = fingers[id];
-    const rawPeak = projectPoint(calibration.H, f.imgPeak.x, f.imgPeak.y);
-    const rawLeft = projectPoint(calibration.H, f.imgLeft.x, f.imgLeft.y);
-    const rawRight = projectPoint(calibration.H, f.imgRight.x, f.imgRight.y);
+    const rawPeak = projectMetric(f.imgPeak);
+    const rawLeft = projectMetric(f.imgLeft);
+    const rawRight = projectMetric(f.imgRight);
 
     const corrPeak = rotateToHand(
       applyParallaxCorrection(rawPeak, calibration.principalMm, calibration.cameraHeightMm, fingerHeightMm),
@@ -339,10 +348,8 @@ export function computeFingerMetrics(fingers, calibration, fingerHeightMm = 16, 
   const allXs = ids.flatMap((id) => [projected[id].left.x, projected[id].right.x]);
   const totalSpanMm = Math.max(...allXs) - Math.min(...allXs);
 
-  const parallaxPct =
-    fingerHeightMm > 0 && calibration.cameraHeightMm > fingerHeightMm
-      ? -(fingerHeightMm / calibration.cameraHeightMm) * 100
-      : 0;
+  const parallaxFactor = computeParallaxFactor(calibration.cameraHeightMm, fingerHeightMm);
+  const parallaxPct = (parallaxFactor - 1) * 100;
 
   return {
     projected,

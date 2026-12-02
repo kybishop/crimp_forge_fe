@@ -1,4 +1,5 @@
 import { DEFAULT_FINGER_HEIGHT_MM, SITE_CONFIG } from '../config.js';
+import { computeParallaxFactor } from '../cv/homography.js';
 
 const FINGER_IDS = ['index', 'middle', 'ring', 'pinky'];
 const MAX_PER_HAND_DROP_MM = 40.0;
@@ -11,8 +12,18 @@ const MAX_WIDTH_MM = 34.0;
 const MIN_SPAN_MM = 38.0;
 const MAX_SPAN_MM = 120.0;
 const TOKEN_REGEX = /^[A-Za-z0-9._~-]+$/;
+// Matches backend Lead.@email_regex (dot-separated local segments, max 64-char local part, max 254 total)
 const EMAIL_REGEX =
-  /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
+  /^[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
+
+export function isValidEmail(email) {
+  if (typeof email !== 'string') return false;
+  const trimmed = email.trim();
+  if (!trimmed || trimmed.length > 254) return false;
+  const atIdx = trimmed.indexOf('@');
+  if (atIdx <= 0 || atIdx > 64) return false;
+  return EMAIL_REGEX.test(trimmed);
+}
 const GRADE_LABELS = {
   great: 'Great',
   good: 'Good',
@@ -291,7 +302,7 @@ export async function saveSpecLead({
   fetchImpl = globalThis.fetch,
 }) {
   const trimmedEmail = typeof email === 'string' ? email.trim() : '';
-  if (!trimmedEmail || trimmedEmail.length > 254 || !EMAIL_REGEX.test(trimmedEmail)) {
+  if (!isValidEmail(trimmedEmail)) {
     throw new Error('Please enter a valid email address.');
   }
 
@@ -527,7 +538,7 @@ export function buildCombinedMetricsFromSavedSpec(handSpec, qualitySummary = {})
     handSpec.parallaxCalibration.fingerHeightMm >= 0
       ? handSpec.parallaxCalibration.fingerHeightMm
       : DEFAULT_FINGER_HEIGHT_MM;
-  const parallaxPct = cameraHeightMm > 0 ? (fingerHeightMm / cameraHeightMm) * 100 : 4.0;
+  const parallaxPct = (computeParallaxFactor(cameraHeightMm, fingerHeightMm) - 1) * 100;
 
   return {
     ...primaryMetrics,
@@ -559,7 +570,7 @@ export function buildCombinedMetricsFromSavedSpec(handSpec, qualitySummary = {})
 }
 
 export async function fetchOrderStatus({ token, apiBaseUrl = SITE_CONFIG.API_BASE_URL, fetchImpl = globalThis.fetch }) {
-  if (!token || token.length < 16) {
+  if (!token || typeof token !== 'string' || token.length < 16 || !TOKEN_REGEX.test(token)) {
     throw new Error('Missing or invalid order status token.');
   }
 
@@ -571,7 +582,11 @@ export async function fetchOrderStatus({ token, apiBaseUrl = SITE_CONFIG.API_BAS
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const err = new Error(data.message || data.error || 'Could not look up your order status.');
+    const fallback =
+      res.status === 401
+        ? 'Your order status link is missing or invalid. Please open the link from your receipt email.'
+        : 'Could not look up your order status.';
+    const err = new Error(res.status === 401 ? fallback : formatApiError(data, fallback));
     err.status = res.status;
     throw err;
   }

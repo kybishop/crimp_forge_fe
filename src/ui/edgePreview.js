@@ -12,6 +12,12 @@ export function renderEdgePreviewSvg(container, metrics, hand = 'right') {
   const offsets = metrics.offsetsFromMiddleMm;
   const widths = metrics.widthsMm;
 
+  if (!offsets || !widths || order.some((id) => !Number.isFinite(offsets[id]) || !Number.isFinite(widths[id]))) {
+    container.innerHTML =
+      '<p class="edge-preview-empty">Adjust the blue card corners and colored finger markers above to preview your 1:1 edge profile.</p>';
+    return;
+  }
+
   const totalW = order.reduce((s, id) => s + Math.max(10, widths[id]), 0);
   const maxStepDown = Math.max(12, ...order.map((id) => Math.max(0, -offsets[id])));
   const maxStepUp = Math.max(0, ...order.map((id) => Math.max(0, offsets[id])));

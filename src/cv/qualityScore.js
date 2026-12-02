@@ -24,9 +24,12 @@ export function evaluatePhotoQuality({
 
   const checks = [];
   const unreliableReasons = [];
-  const pxPerMm = calibration.pxPerMmApprox || 4;
-  const camMm = calibration.cameraHeightMm || 350;
-  const dz = metrics.fingerHeightMm || 0;
+  const rawPxPerMm = calibration.pxPerMmApprox;
+  const pxPerMm = Number.isFinite(rawPxPerMm) && rawPxPerMm > 0 ? rawPxPerMm : 4;
+  const rawCamMm = calibration.cameraHeightMm;
+  const camMm = Number.isFinite(rawCamMm) && rawCamMm > 0 ? rawCamMm : 350;
+  const rawDz = metrics.fingerHeightMm ?? 0;
+  const dz = Number.isFinite(rawDz) ? rawDz : 0;
 
   // 1. Resolution & Calibration Lock
   const resErrMm = Math.min(2.0, 1.4 / Math.max(1.0, pxPerMm));
@@ -75,11 +78,17 @@ export function evaluatePhotoQuality({
   let tiltValue = 'Nearly flat ✓';
   let tiltTip = 'Camera held nice and flat.';
 
-  const skew = calibration.skewRatio || 1;
+  const rawSkew = calibration.skewRatio;
+  const skew = Number.isFinite(rawSkew) && rawSkew >= 1 ? rawSkew : 1;
   const skewPct = (skew - 1) * 100;
   // Card homography fixes table-plane tilt completely; only secondary knuckle parallax remains
   const tiltErrMm = (skew - 1) * 5.5;
-  if (skew >= 1.24 && !calibEdited) {
+  if (!Number.isFinite(rawSkew) || rawSkew < 1) {
+    tiltStatus = 'bad';
+    tiltValue = 'Invalid angle';
+    tiltTip = 'Card perspective could not be resolved cleanly. Verify all 4 blue card corners.';
+    unreliableReasons.push('Card perspective geometry is invalid.');
+  } else if (skew >= 1.24 && !calibEdited) {
     tiltStatus = 'bad';
     tiltValue = `${skewPct.toFixed(0)}% tilted`;
     tiltTip = 'Camera tilted too far: hold your phone flat overhead, or check that the blue corners are on your card.';
@@ -167,25 +176,40 @@ export function evaluatePhotoQuality({
   });
 
   // 5. Anatomy & Hand Alignment Sanity
-  const spanMm = metrics.totalSpanMm || 0;
+  const spanMm = metrics.totalSpanMm;
   const off = metrics.offsetsFromMiddleMm || { index: 0, middle: 0, ring: 0, pinky: 0 };
   const wid = metrics.widthsMm || { index: 18, middle: 20, ring: 18, pinky: 15 };
-  const creaseDeg = fingerInfo?.handCreaseAngleDeg || 0;
-  const residualHandTilt = Math.abs(creaseDeg - baselineAngleDeg);
+  const creaseDeg = Number.isFinite(fingerInfo?.handCreaseAngleDeg) ? fingerInfo.handCreaseAngleDeg : 0;
+  const safeBaselineDeg = Number.isFinite(baselineAngleDeg) ? baselineAngleDeg : 0;
+  const residualHandTilt = Math.abs(creaseDeg - safeBaselineDeg);
   let sanityErrMm = 0;
   let sanityStatus = 'ok';
   let sanityValue = 'Looks natural ✓';
   let sanityTip = 'Span and finger proportions match typical adult hands.';
 
+  const numericMetricsValid =
+    Number.isFinite(spanMm) &&
+    Number.isFinite(off.index) &&
+    Number.isFinite(off.ring) &&
+    Number.isFinite(off.pinky) &&
+    Number.isFinite(wid.index) &&
+    Number.isFinite(wid.middle) &&
+    Number.isFinite(wid.ring) &&
+    Number.isFinite(wid.pinky);
+
   // Allow slightly higher positive Index/Ring offset when the hand is clearly rotated (so baseline trim can fix it)
   const posLimit = residualHandTilt >= 5 && Math.abs(creaseDeg) <= 15 ? 6.5 : 4.5;
-  const maxAbsOff = Math.max(Math.abs(off.index), Math.abs(off.ring), Math.abs(off.pinky));
-  const minW = Math.min(wid.index, wid.middle, wid.ring, wid.pinky);
-  const maxW = Math.max(wid.index, wid.middle, wid.ring, wid.pinky);
+  const maxAbsOff = numericMetricsValid ? Math.max(Math.abs(off.index), Math.abs(off.ring), Math.abs(off.pinky)) : 0;
+  const minW = numericMetricsValid ? Math.min(wid.index, wid.middle, wid.ring, wid.pinky) : 0;
+  const maxW = numericMetricsValid ? Math.max(wid.index, wid.middle, wid.ring, wid.pinky) : Infinity;
+  const widthSumMm = numericMetricsValid ? wid.index + wid.middle + wid.ring + wid.pinky : NaN;
   const degenerateShape =
+    !numericMetricsValid ||
     maxAbsOff < 1.5 ||
     off.pinky > 2.0 ||
     off.pinky < -45.0 ||
+    off.index < -45.0 ||
+    off.ring < -45.0 ||
     off.index > posLimit ||
     off.ring > posLimit ||
     minW < 7.0 ||
@@ -193,24 +217,46 @@ export function evaluatePhotoQuality({
 
   // Check that detected fingers actually sit underneath the reference card (not far off to the side or bottom)
   const midProj = metrics.projected?.middle;
-  const refW = calibration.refWidthMm || 85.6;
+  const refW = Number.isFinite(calibration.refWidthMm) ? calibration.refWidthMm : 85.6;
   const handOutOfZone =
     Boolean(midProj?.peak) &&
-    (midProj.peak.x < -15 ||
+    (!Number.isFinite(midProj.peak.x) ||
+      !Number.isFinite(midProj.peak.y) ||
+      midProj.peak.x < -15 ||
       midProj.peak.x > refW + 18 ||
       (Number.isFinite(midProj.distFromRefMm) && (midProj.distFromRefMm < -3 || midProj.distFromRefMm > 60)));
 
-  if (!fingerInfo?.detected && !fingersEdited) {
+  if (!numericMetricsValid) {
+    sanityErrMm = 4.5;
+    sanityStatus = 'bad';
+    sanityValue = 'Invalid geometry';
+    sanityTip = 'Perspective math became unstable. Drag the 4 blue corners cleanly onto your card edges or retake.';
+    unreliableReasons.push('Perspective geometry produced non-finite finger measurements.');
+  } else if (!fingerInfo?.detected && !fingersEdited) {
     sanityErrMm = 3.5;
     sanityStatus = 'bad';
     sanityValue = 'Not verified';
     sanityTip = 'Showing placeholder handles because 4 fingers were not detected.';
-  } else if (spanMm < 46 || spanMm > 116) {
+  } else if (widthSumMm < 38 || widthSumMm > 120) {
+    sanityErrMm = 3.5;
+    sanityStatus = 'bad';
+    sanityValue = `Widths ${widthSumMm.toFixed(0)} mm?`;
+    sanityTip =
+      'Combined 4-finger width looks outside printable range (38–120 mm): verify card corners and finger edges.';
+    unreliableReasons.push(
+      `Combined 4-finger width (${widthSumMm.toFixed(0)} mm) is outside printable range (38–120 mm).`,
+    );
+  } else if ((spanMm < 46 || spanMm > 116) && !(calibEdited && fingersEdited)) {
     sanityErrMm = 3.5;
     sanityStatus = 'bad';
     sanityValue = `Span ${spanMm.toFixed(0)} mm?`;
     sanityTip = 'Total 4-finger span looks unusual: check that the blue corners match a standard credit/ID card.';
     unreliableReasons.push(`Measured 4-finger span (${spanMm.toFixed(0)} mm) is outside normal human range.`);
+  } else if (spanMm < 46 || spanMm > 116) {
+    sanityErrMm = 0.8;
+    sanityStatus = 'warn';
+    sanityValue = `Span ${spanMm.toFixed(0)} mm (verified)`;
+    sanityTip = 'Total 4-finger span is near the outer edge of typical hands; double-check card corners if unexpected.';
   } else if (degenerateShape && !fingersEdited) {
     sanityErrMm = 3.2;
     sanityStatus = 'bad';
@@ -241,8 +287,10 @@ export function evaluatePhotoQuality({
 
   // Combine physical error terms in quadrature
   const combinedMm = Math.hypot(resErrMm, lockErrMm, tiltErrMm, parallaxErrMm, contrastErrMm, sanityErrMm);
-  const unreliable = unreliableReasons.length > 0;
-  const estimatedErrorMm = Math.max(unreliable ? 4.5 : 0.4, Math.min(8.0, Math.round(combinedMm * 10) / 10));
+  const unreliable = unreliableReasons.length > 0 || !Number.isFinite(combinedMm);
+  const estimatedErrorMm = Number.isFinite(combinedMm)
+    ? Math.max(unreliable ? 4.5 : 0.4, Math.min(8.0, Math.round(combinedMm * 10) / 10))
+    : 8.0;
 
   const badCount = checks.filter((c) => c.status === 'bad').length;
   const warnCount = checks.filter((c) => c.status === 'warn').length;

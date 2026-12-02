@@ -43,11 +43,11 @@ export function detectCardQuad(srcRgba, srcW, srcH) {
   }
 
   if (!best || bestScore < 0.28) {
-    // Low-confidence fallback: place a sensible default card quad in upper-center
-    const cw = srcW * 0.48;
-    const ch = cw / CARD.ASPECT_RATIO;
+    // Low-confidence fallback: place a sensible default card quad in upper-center (clamped for ultrawide photos)
+    const ch = Math.min((srcW * 0.48) / CARD.ASPECT_RATIO, srcH * 0.46);
+    const cw = ch * CARD.ASPECT_RATIO;
     const cx = srcW * 0.5;
-    const cy = srcH * 0.3;
+    const cy = Math.max(ch * 0.5 + 8, srcH * 0.3);
     const fallback = [
       { x: cx - cw / 2, y: cy - ch / 2 },
       { x: cx + cw / 2, y: cy - ch / 2 },

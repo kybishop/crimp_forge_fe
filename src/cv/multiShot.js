@@ -25,6 +25,76 @@ function stdDev(values) {
   return Math.sqrt(variance);
 }
 
+function finiteOr(val, fallback) {
+  return typeof val === 'number' && Number.isFinite(val) ? val : fallback;
+}
+
+function hasFiniteShotMetrics(m) {
+  if (!m || !m.offsetsFromMiddleMm || !m.widthsMm || !m.centerSpacingMm) return false;
+  return (
+    Number.isFinite(m.offsetsFromMiddleMm.index) &&
+    Number.isFinite(m.offsetsFromMiddleMm.ring) &&
+    Number.isFinite(m.offsetsFromMiddleMm.pinky) &&
+    Number.isFinite(m.widthsMm.index) &&
+    Number.isFinite(m.widthsMm.middle) &&
+    Number.isFinite(m.widthsMm.ring) &&
+    Number.isFinite(m.widthsMm.pinky) &&
+    Number.isFinite(m.centerSpacingMm.indexToMiddle) &&
+    Number.isFinite(m.centerSpacingMm.middleToRing) &&
+    Number.isFinite(m.centerSpacingMm.ringToPinky) &&
+    Number.isFinite(m.totalSpanMm)
+  );
+}
+
+function averageTwoHandGroups(left, right) {
+  const offsetsFromMiddleMm = {
+    index: (left.offsetsFromMiddleMm.index + right.offsetsFromMiddleMm.index) * 0.5,
+    middle: 0,
+    ring: (left.offsetsFromMiddleMm.ring + right.offsetsFromMiddleMm.ring) * 0.5,
+    pinky: (left.offsetsFromMiddleMm.pinky + right.offsetsFromMiddleMm.pinky) * 0.5,
+  };
+  const maxOffset = Math.max(
+    offsetsFromMiddleMm.index,
+    offsetsFromMiddleMm.middle,
+    offsetsFromMiddleMm.ring,
+    offsetsFromMiddleMm.pinky,
+  );
+  const offsetsFromLongestMm = {};
+  for (const id of FINGER_IDS) {
+    offsetsFromLongestMm[id] = offsetsFromMiddleMm[id] - maxOffset;
+  }
+  const widthsMm = {};
+  for (const id of FINGER_IDS) {
+    widthsMm[id] = (left.widthsMm[id] + right.widthsMm[id]) * 0.5;
+  }
+  const centerSpacingMm = {
+    indexToMiddle: (left.centerSpacingMm.indexToMiddle + right.centerSpacingMm.indexToMiddle) * 0.5,
+    middleToRing: (left.centerSpacingMm.middleToRing + right.centerSpacingMm.middleToRing) * 0.5,
+    ringToPinky: (left.centerSpacingMm.ringToPinky + right.centerSpacingMm.ringToPinky) * 0.5,
+  };
+  const totalSpanMm = (left.totalSpanMm + right.totalSpanMm) * 0.5;
+  return {
+    offsetsFromMiddleMm,
+    offsetsFromLongestMm,
+    widthsMm,
+    centerSpacingMm,
+    totalSpanMm,
+  };
+}
+
+function pooledWithinHandStdDev(groups, getter) {
+  let sumSq = 0;
+  let totalCount = 0;
+  for (const group of groups) {
+    if (group.length < 2) continue;
+    const vals = group.map(getter);
+    const mean = vals.reduce((s, v) => s + v, 0) / vals.length;
+    for (const v of vals) sumSq += (v - mean) * (v - mean);
+    totalCount += vals.length;
+  }
+  return totalCount >= 2 ? Math.sqrt(sumSq / totalCount) : 0;
+}
+
 function gradeFromError(errMm) {
   if (errMm <= 1.1) return { grade: 'great', gradeLabel: 'Great' };
   if (errMm <= 1.8) return { grade: 'good', gradeLabel: 'Good' };
@@ -103,9 +173,12 @@ export function combineShotMetrics(shots, preferredHand = null) {
   // Single-shot fast path
   if (validShots.length === 1) {
     const s = validShots[0];
-    const singleErr = s.qualityReport?.estimatedErrorMm ?? 1.2;
-    const isUnreliable = Boolean(s.qualityReport?.unreliable);
-    const { grade, gradeLabel } = s.qualityReport || gradeFromError(singleErr);
+    const metricsFinite = hasFiniteShotMetrics(s.metrics);
+    const isUnreliable = Boolean(s.qualityReport?.unreliable) || !metricsFinite;
+    const singleErr = finiteOr(s.qualityReport?.estimatedErrorMm, isUnreliable ? 8.0 : 1.2);
+    const { grade, gradeLabel } = isUnreliable
+      ? { grade: 'poor', gradeLabel: 'Low Confidence' }
+      : s.qualityReport || gradeFromError(singleErr);
     return {
       ...s.metrics,
       multiShot: {
@@ -150,7 +223,7 @@ export function combineShotMetrics(shots, preferredHand = null) {
 
   // Multi-shot (>= 2): average all reliable shots across Left and/or Right hands
   // (every shot maps fingers to anatomical index/middle/ring/pinky IDs)
-  const reliablePool = validShots.filter((s) => !s.qualityReport?.unreliable);
+  const reliablePool = validShots.filter((s) => !s.qualityReport?.unreliable && hasFiniteShotMetrics(s.metrics));
   let rCnt = 0;
   let lCnt = 0;
   for (const s of reliablePool) {
@@ -167,8 +240,8 @@ export function combineShotMetrics(shots, preferredHand = null) {
   }
 
   const statuses = validShots.map((s, idx) => {
-    const isUnreliable = Boolean(s.qualityReport?.unreliable);
-    const estErr = s.qualityReport?.estimatedErrorMm ?? 1.2;
+    const isUnreliable = Boolean(s.qualityReport?.unreliable) || !hasFiniteShotMetrics(s.metrics);
+    const estErr = finiteOr(s.qualityReport?.estimatedErrorMm, isUnreliable ? 8.0 : 1.2);
     const baseWeight = isUnreliable ? 0 : 1 / Math.max(0.5, estErr) ** 2;
     return {
       shot: s,
@@ -203,7 +276,7 @@ export function combineShotMetrics(shots, preferredHand = null) {
         repeatabilityMm: null,
         perFingerSpreadMm: null,
         spanSpreadMm: null,
-        combinedErrorMm: Number((s0.qualityReport?.estimatedErrorMm ?? 5.0).toFixed(1)),
+        combinedErrorMm: Number(finiteOr(s0.qualityReport?.estimatedErrorMm, 5.0).toFixed(1)),
         grade: 'poor',
         gradeLabel: 'Low Confidence',
         unreliable: true,
@@ -313,40 +386,67 @@ export function combineShotMetrics(shots, preferredHand = null) {
   }
   const nEff = Math.max(1, 1 / Math.max(1e-6, wSqSum));
 
-  const combined = aggregateWeightedGroup(matched);
-  const { offsetsFromMiddleMm, offsetsFromLongestMm, widthsMm, centerSpacingMm, totalSpanMm } = combined;
   const perHand = isBilateral
     ? {
         left: aggregateWeightedGroup(leftMatched),
         right: aggregateWeightedGroup(rightMatched),
       }
     : null;
+  // For bilateral sets, match buildCombinedMetricsFromSavedSpec by averaging Left & Right 50/50
+  const combined = isBilateral ? averageTwoHandGroups(perHand.left, perHand.right) : aggregateWeightedGroup(matched);
+  const { offsetsFromMiddleMm, offsetsFromLongestMm, widthsMm, centerSpacingMm, totalSpanMm } = combined;
 
-  const wMean = (getter) => matched.reduce((acc, st) => acc + st.weight * getter(st.shot.metrics), 0);
+  const wMean = (getter) => matched.reduce((acc, st) => acc + st.weight * finiteOr(getter(st.shot.metrics), 0), 0);
   const cameraHeightMm = wMean((m) => m.cameraHeightMm);
   const fingerHeightMm = Math.round(wMean((m) => m.fingerHeightMm));
   const parallaxPct = wMean((m) => m.parallaxPct);
 
-  // Measure real cross-shot repeatability (use non-outlier shots when >= 2 remain)
-  const inliers = matched.filter((st) => !st.isOutlier);
-  const spreadPool = inliers.length >= 2 ? inliers : matched;
-
-  const perFingerSpreadMm = {
-    index: stdDev(spreadPool.map((st) => st.shot.metrics.offsetsFromMiddleMm.index)),
-    middle: 0,
-    ring: stdDev(spreadPool.map((st) => st.shot.metrics.offsetsFromMiddleMm.ring)),
-    pinky: stdDev(spreadPool.map((st) => st.shot.metrics.offsetsFromMiddleMm.pinky)),
-  };
-  const spanSpreadMm = stdDev(spreadPool.map((st) => st.shot.metrics.totalSpanMm));
+  // Measure real cross-shot repeatability:
+  // When bilateral, compute pooled within-hand spread so genuine L/R anatomical asymmetry never inflates error.
+  let perFingerSpreadMm;
+  let spanSpreadMm;
+  let hasWithinHandRepeatability = true;
+  if (isBilateral) {
+    const leftInliers = leftMatched.filter((st) => !st.isOutlier);
+    const rightInliers = rightMatched.filter((st) => !st.isOutlier);
+    const spreadGroups = [
+      leftInliers.length >= 2 ? leftInliers : leftMatched,
+      rightInliers.length >= 2 ? rightInliers : rightMatched,
+    ];
+    hasWithinHandRepeatability = spreadGroups.some((g) => g.length >= 2);
+    perFingerSpreadMm = {
+      index: pooledWithinHandStdDev(spreadGroups, (st) => st.shot.metrics.offsetsFromMiddleMm.index),
+      middle: 0,
+      ring: pooledWithinHandStdDev(spreadGroups, (st) => st.shot.metrics.offsetsFromMiddleMm.ring),
+      pinky: pooledWithinHandStdDev(spreadGroups, (st) => st.shot.metrics.offsetsFromMiddleMm.pinky),
+    };
+    spanSpreadMm = pooledWithinHandStdDev(spreadGroups, (st) => st.shot.metrics.totalSpanMm);
+  } else {
+    const inliers = matched.filter((st) => !st.isOutlier);
+    const spreadPool = inliers.length >= 2 ? inliers : matched;
+    perFingerSpreadMm = {
+      index: stdDev(spreadPool.map((st) => st.shot.metrics.offsetsFromMiddleMm.index)),
+      middle: 0,
+      ring: stdDev(spreadPool.map((st) => st.shot.metrics.offsetsFromMiddleMm.ring)),
+      pinky: stdDev(spreadPool.map((st) => st.shot.metrics.offsetsFromMiddleMm.pinky)),
+    };
+    spanSpreadMm = stdDev(spreadPool.map((st) => st.shot.metrics.totalSpanMm));
+  }
 
   // RMS spread across index, ring, pinky offsets
   const repeatabilityMm = Math.sqrt(
     (perFingerSpreadMm.index ** 2 + perFingerSpreadMm.ring ** 2 + perFingerSpreadMm.pinky ** 2) / 3,
   );
 
-  // Combined error estimate: reduced per-shot uncertainty + observed cross-shot spread
+  // Combined error estimate: reduced per-shot uncertainty + observed within-hand cross-shot spread
   const avgSingleErr = matched.reduce((acc, st) => acc + st.weight * st.estimatedErrorMm, 0);
-  const combinedErrorRaw = Math.hypot(avgSingleErr / Math.sqrt(nEff), repeatabilityMm * 0.55);
+  const effectiveDenom = isBilateral
+    ? Math.sqrt(Math.max(1, Math.min(leftMatched.length, rightMatched.length)))
+    : Math.sqrt(nEff);
+  const combinedErrorRaw = Math.hypot(
+    avgSingleErr / effectiveDenom,
+    hasWithinHandRepeatability ? repeatabilityMm * 0.55 : 0,
+  );
   const combinedErrorMm = Number(Math.max(0.3, Math.min(4.0, combinedErrorRaw)).toFixed(1));
   const { grade, gradeLabel } = gradeFromError(combinedErrorMm);
 
@@ -365,7 +465,8 @@ export function combineShotMetrics(shots, preferredHand = null) {
     const o = outlierList[0];
     topTip = `Shot ${o.index + 1} differs by ${o.outlierDiffMm.toFixed(1)} mm from the others (downweighted automatically). Click it to inspect or remove.`;
   } else if (matched.length < RECOMMENDED_SHOTS) {
-    topTip = `${matched.length}-photo${bilateralTag} average active (±${repeatabilityMm.toFixed(1)} mm spread). Add 1 more photo (${RECOMMENDED_SHOTS} total) to verify repeatability and catch any outlier.`;
+    const spreadNote = hasWithinHandRepeatability ? ` (±${repeatabilityMm.toFixed(1)} mm spread)` : '';
+    topTip = `${matched.length}-photo${bilateralTag} average active${spreadNote}. Add 1 more photo (${RECOMMENDED_SHOTS} total) to verify repeatability and catch any outlier.`;
   } else if (repeatabilityMm <= 1.0) {
     topTip = `${matched.length}-photo${bilateralTag} consensus locked in (±${repeatabilityMm.toFixed(1)} mm ${isBilateral ? 'bilateral spread' : 'repeatability'}). Measurements are well within your target tolerance.`;
   } else if (isBilateral) {
@@ -394,14 +495,16 @@ export function combineShotMetrics(shots, preferredHand = null) {
       leftCount: lCnt,
       rightCount: rCnt,
       perHand,
-      repeatabilityMm: Number(repeatabilityMm.toFixed(2)),
-      perFingerSpreadMm: {
-        index: Number(perFingerSpreadMm.index.toFixed(2)),
-        middle: 0,
-        ring: Number(perFingerSpreadMm.ring.toFixed(2)),
-        pinky: Number(perFingerSpreadMm.pinky.toFixed(2)),
-      },
-      spanSpreadMm: Number(spanSpreadMm.toFixed(2)),
+      repeatabilityMm: hasWithinHandRepeatability ? Number(repeatabilityMm.toFixed(2)) : null,
+      perFingerSpreadMm: hasWithinHandRepeatability
+        ? {
+            index: Number(perFingerSpreadMm.index.toFixed(2)),
+            middle: 0,
+            ring: Number(perFingerSpreadMm.ring.toFixed(2)),
+            pinky: Number(perFingerSpreadMm.pinky.toFixed(2)),
+          }
+        : null,
+      spanSpreadMm: hasWithinHandRepeatability ? Number(spanSpreadMm.toFixed(2)) : null,
       combinedErrorMm,
       grade,
       gradeLabel,

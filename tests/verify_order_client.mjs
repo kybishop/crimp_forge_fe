@@ -591,6 +591,10 @@ const mockFetch = async (url, init) => {
     Math.abs(hydratedBilateral.offsetsFromMiddleMm.pinky - -20.25) < 0.01,
     'averages bilateral offsets for preview',
   );
+  assert(
+    hydratedBilateral.parallaxPct <= 0 && hydratedBilateral.parallaxPct > -25,
+    'hydrated bilateral parallaxPct uses negative sign convention matching fingerDetector',
+  );
   const roundTrippedBilateral = JSON.parse(formatSpecJson(hydratedBilateral, hydratedBilateral.multiShot.hand));
   assert(
     validateSpecForOrdering(roundTrippedBilateral).ok,
@@ -637,6 +641,53 @@ const mockFetch = async (url, init) => {
   assert(
     hydratedBilateralEmptyQs.multiShot.rightCount === 2,
     'bilateral empty qs falls back to byHand.right.shotCount',
+  );
+
+  // fetchOrderStatus rejects non-token chars and maps HTTP 401 cleanly instead of leaking raw error codes
+  let badOrderTokenErr = null;
+  try {
+    await fetchOrderStatus({ token: 'bad token with spaces!!', fetchImpl: mockFetch });
+  } catch (err) {
+    badOrderTokenErr = err.message;
+  }
+  assert(
+    badOrderTokenErr && /invalid order status token/i.test(badOrderTokenErr),
+    'fetchOrderStatus rejects bad chars',
+  );
+
+  let order401Err = null;
+  try {
+    await fetchOrderStatus({
+      token: 'valid_order_token_123456',
+      fetchImpl: async () => ({
+        ok: false,
+        status: 401,
+        json: async () => ({ error: 'missing_order_token' }),
+      }),
+    });
+  } catch (err) {
+    order401Err = err;
+  }
+  assert(
+    order401Err && order401Err.status === 401 && !order401Err.message.includes('missing_order_token'),
+    'fetchOrderStatus formats HTTP 401 into friendly copy without leaking snake_case error code',
+  );
+
+  // saveSpecLead rejects consecutive/leading dots in email local part (matching backend Lead.@email_regex)
+  let dottedEmailErr = null;
+  try {
+    await saveSpecLead({
+      email: 'bad..email@example.com',
+      specPayload: validSpec,
+      qualitySummary: { shot_count: 1, high_quality_count: 1, grade: 'good', unreliable: false },
+      fetchImpl: mockFetch,
+    });
+  } catch (err) {
+    dottedEmailErr = err.message;
+  }
+  assert(
+    dottedEmailErr && /valid email/i.test(dottedEmailErr),
+    'saveSpecLead rejects consecutive dots in email local part',
   );
   assert(hydratedBilateralEmptyQs.multiShot.shotCount === 4, 'bilateral empty qs sums left + right shotCount');
 
