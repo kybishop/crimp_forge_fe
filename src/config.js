@@ -51,7 +51,7 @@ export const FINGER_META = {
 
 /**
  * Storefront & analytics configuration.
- * Set ANALYTICS_PROVIDER via .env / Cloudflare Pages ('plausible' | 'ga4') to capture funnel metrics.
+ * Set ANALYTICS_PROVIDER via .env / Cloudflare Pages ('beacon' | 'plausible' | 'ga4') to capture funnel metrics.
  */
 export const SITE_CONFIG = {
   APP_NAME: 'CrimpForge',
@@ -63,7 +63,7 @@ export const SITE_CONFIG = {
   ORDERING_ENABLED: typeof ENV.ORDERING_ENABLED === 'boolean' ? ENV.ORDERING_ENABLED : true,
   /** Cloudflare Turnstile public site key (empty in local dev unless set in .env) */
   TURNSTILE_SITE_KEY: typeof ENV.TURNSTILE_SITE_KEY === 'string' ? ENV.TURNSTILE_SITE_KEY : '',
-  /** 'none' | 'plausible' | 'ga4' | 'custom' */
+  /** 'none' | 'beacon' | 'plausible' | 'ga4' */
   ANALYTICS_PROVIDER:
     typeof ENV.ANALYTICS_PROVIDER === 'string' && ENV.ANALYTICS_PROVIDER.trim()
       ? ENV.ANALYTICS_PROVIDER.trim().toLowerCase()

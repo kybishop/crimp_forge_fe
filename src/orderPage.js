@@ -1,3 +1,4 @@
+import { claimOrderConfirmedTracking, initAnalytics, summarizeConfirmedOrder, trackEvent } from './analytics.js';
 import { extractOrderTokenFromHash, fetchOrderStatus } from './ui/orderClient.js';
 
 const STATUS_LABELS = {
@@ -66,6 +67,7 @@ const trackingTextEl = document.getElementById('order-tracking-text');
 let pollTimer = null;
 let activeToken = null;
 let activeSeq = 0;
+const trackedConfirmedOrders = new Set();
 
 function clearOrderDetails() {
   itemsListEl.innerHTML = '';
@@ -93,6 +95,11 @@ async function loadStatus(token, attempt = 0) {
     if (seq !== activeSeq) return;
     setRefreshing(false);
     renderOrder(data);
+
+    const confirmedSummary = summarizeConfirmedOrder(data);
+    if (confirmedSummary && claimOrderConfirmedTracking(data.order_number, trackedConfirmedOrders)) {
+      trackEvent('order_confirmed', confirmedSummary);
+    }
 
     if (data.status === 'draft') {
       if (attempt < 10) {
@@ -261,5 +268,6 @@ refreshBtnEl?.addEventListener('click', () => {
 });
 window.addEventListener('hashchange', initFromHash);
 
+initAnalytics();
 bindOriginTooltip();
 initFromHash();

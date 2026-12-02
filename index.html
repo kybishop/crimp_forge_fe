@@ -21,7 +21,7 @@
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
 
-    <link rel="stylesheet" href="./styles.css?v=74" />
+    <link rel="stylesheet" href="./styles.css?v=76" />
 
     <!-- Structured Data for Search Engines -->
     <script type="application/ld+json">
@@ -1278,6 +1278,33 @@
               required
             />
           </label>
+          <fieldset class="save-spec-poll">
+            <legend class="save-spec-poll__label">What's holding you back today? <span>(optional)</span></legend>
+            <div id="save-spec-poll-chips" class="save-spec-poll__chips">
+              <button type="button" class="save-spec-poll__chip" data-poll-reason="just_browsing" aria-pressed="false">
+                Just browsing
+              </button>
+              <button
+                type="button"
+                class="save-spec-poll__chip"
+                data-poll-reason="measure_both_hands"
+                aria-pressed="false"
+              >
+                Need to measure both hands
+              </button>
+              <button type="button" class="save-spec-poll__chip" data-poll-reason="checking_price" aria-pressed="false">
+                Checking price
+              </button>
+              <button
+                type="button"
+                class="save-spec-poll__chip"
+                data-poll-reason="strength_fit_question"
+                aria-pressed="false"
+              >
+                Strength / fit question
+              </button>
+            </div>
+          </fieldset>
           <div id="save-spec-turnstile" class="turnstile-slot" hidden></div>
           <p class="save-spec-dialog__privacy">
             Only your finger measurements are saved — your photos never leave your device.
@@ -1293,6 +1320,6 @@
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <script type="module" src="./src/main.js?v=71"></script>
+    <script type="module" src="./src/main.js?v=74"></script>
   </body>
 </html>
