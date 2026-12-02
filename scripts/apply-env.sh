@@ -31,6 +31,10 @@ if [ -f "$ENV_FILE" ]; then
     case "$line" in
       export\ *) line="${line#export }" ;;
     esac
+    case "$line" in
+      *=*) ;;
+      *) continue ;;
+    esac
     key="${line%%=*}"
     val="${line#*=}"
     case "$val" in

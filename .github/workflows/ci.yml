@@ -32,6 +32,9 @@ jobs:
       - name: Check formatting (Prettier)
         run: npm run format:check
 
+      - name: Syntax check ES modules
+        run: npm run syntax:check
+
       - name: Run order client test suite
         run: node tests/verify_order_client.mjs
 

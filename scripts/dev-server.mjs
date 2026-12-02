@@ -16,7 +16,20 @@ const ROOT_DIR = fs.realpathSync(path.resolve(__dirname, '..'));
 const PORT = Number(process.env.PORT || 8000);
 const HOST = process.env.HOST || '127.0.0.1';
 
-const BLOCKED_TOP_LEVEL = new Set(['scripts', 'tests', 'mise.toml', 'readme.md', '_headers', '_redirects']);
+const BLOCKED_TOP_LEVEL = new Set([
+  'scripts',
+  'tests',
+  'docs',
+  'node_modules',
+  'mise.toml',
+  'readme.md',
+  'agents.md',
+  'ledger.md',
+  'package.json',
+  'package-lock.json',
+  '_headers',
+  '_redirects',
+]);
 
 function isBlockedRelativeSegments(segments) {
   if (!segments.length) return true;
@@ -134,7 +147,7 @@ function resolveFilePath(urlPath) {
   if (decoded.includes('\0')) return null;
 
   if (decoded === '/' || decoded === '') decoded = '/index.html';
-  if (decoded === '/order') decoded = '/order.html';
+  if (decoded === '/order' || decoded === '/order/') decoded = '/order.html';
 
   const normalized = path.posix.normalize(decoded);
   const segments = normalized.split('/').filter(Boolean);
@@ -164,6 +177,14 @@ const server = http.createServer((req, res) => {
   }
 
   if (parsed.pathname === '/__dev_events') {
+    if (req.method === 'HEAD') {
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache, no-store',
+      });
+      res.end();
+      return;
+    }
     res.writeHead(200, {
       'Content-Type': 'text/event-stream; charset=utf-8',
       'Cache-Control': 'no-cache, no-store',
