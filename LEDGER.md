@@ -1,0 +1,48 @@
+# CrimpForge Frontend — Launch & Remaining Work Ledger
+
+Tracks remaining photography, copy placeholders, environment configuration, deployment, and CRO polish items for the CrimpForge static storefront (`crimp_forge_fe`). Check items off as they are completed.
+
+---
+
+## 1. Product Photography & Visual Assets (Launch Blockers)
+
+- [ ] **Hero gallery — Slide 0 (`In-Hand Fit`):** Replace placeholder in `index.html` (`#hero-gallery-panel-0`) with a real photo of a chalked hand in half-crimp on the Unlevel Alpha showing level knuckles and full pinky engagement.
+- [ ] **Hero gallery — Slide 1 (`10 mm Insert`):** Replace placeholder in `index.html` (`#hero-gallery-panel-1`) with a close-up of the drop-in 10 mm depth insert seated in the 30 mm edge showing the matte carbon-reinforced texture.
+- [ ] **Hero gallery — Slide 2 (`5 mm Cord Rig`):** Replace placeholder in `index.html` (`#hero-gallery-panel-2`) with the Unlevel Alpha rigged on a loading pin or kettlebell using the included 5 mm accessory cord.
+- [ ] **Step 1 example pose photo:** Replace `Placeholder: photo coming soon` in `index.html` (`#pose-hint-popover`) with a real overhead photo of a standard card + half-crimped hand (and consider showing a compact thumbnail inline in Tip #2).
+- [ ] **Order card product gallery:** Replace `.order-carousel-placeholder` in `index.html` (`#order-card`) with real kit flat-lay / detail photos (double-sided block + 10 mm insert + 5 mm cord).
+- [ ] **Social / Open Graph preview image:** Add a 1200×630 `og:image` asset and wire `og:image`, `og:url`, `twitter:card`, and JSON-LD `Product.image` in `index.html`.
+- [ ] **Image optimization & CSP check:** Export responsive WebP/AVIF (with JPEG fallback) and `width`/`height` attributes, lazy-load below-the-fold images, and verify `_headers` CSP (`img-src 'self' data: blob:`) serves them cleanly.
+
+---
+
+## 2. Proof, Load-Test Numbers & Copy Placeholders (Launch Blockers)
+
+- [ ] **Calibrated load-test figure:** Complete load-cell testing and replace `[Placeholder: Tested to ___ lbs]` in `index.html` (`#proof-section`).
+- [ ] **FAQ strength & guarantee numbers:** Replace temporary `500 lbs` / `200 lbs` placeholder values in `index.html` (`#faq-fit-guarantee`, marked with `<!-- TODO: Replace 500 lbs / 200 lbs placeholder numbers ... -->`) and align hero trust bullets with final tested specs.
+- [ ] **Real climber testimonials (#1 & #2):** Replace both `[Placeholder: Real climber quote ...]` blocks and `— [Climber Name] · [V-Grade / 5.x] · [City]` attributions in `index.html` (`#proof-section`) with real beta-tester quotes.
+- [ ] **Footer support & policy links:** Add support contact email (e.g. `support@crimpforge.com`), warranty/reprint summary, and privacy note to the footer in `index.html` and `order.html`.
+
+---
+
+## 3. Environment, Security & Cloudflare Pages Deployment
+
+- [ ] **Cloudflare Pages project setup:** Connect repo with build command `sh scripts/apply-env.sh`, publish directory `.`, and custom domains `crimpforge.com` + `www.crimpforge.com`.
+- [ ] **Production environment variables:** Set in Cloudflare Pages (matching `.env.production.example`):
+  - `API_BASE_URL=https://api.crimpforge.com`
+  - `TURNSTILE_SITE_KEY=<live Cloudflare Turnstile site key>`
+  - `ORDERING_ENABLED=true`
+  - `ANALYTICS_PROVIDER=beacon`
+- [ ] **Headers & redirects check:** Verify `_headers` (CSP for `api.crimpforge.com` and `challenges.cloudflare.com`, `no-referrer` on `/order`) and `_redirects` (`/order` clean URL) in a live Cloudflare Pages preview deploy.
+- [ ] **Real-device end-to-end QA:** Test on iOS Safari, Android Chrome, and in-app WebViews (Instagram/Reddit) — guided camera modal, photo upload, 3× loupe, Turnstile widget, Stripe Checkout redirect, emailed `#spec=` resume link, and `/order#token=` status tracker.
+
+---
+
+## 4. Post-Launch CRO & UX Polish
+
+_(Tracked from `docs/research/landing-page/crimpforge-recommendations.md`)_
+
+- [ ] **Gallery click-to-zoom lightbox:** Allow tapping hero and order-card product photos to inspect full-resolution detail.
+- [ ] **"Not near a table right now?" capture flow:** Add a quick email-myself-a-link handoff in Step 1 (`#capture-section`) alongside the desktop QR code for mobile visitors at the gym or on the couch.
+- [ ] **Quick-Start Protocol bonus card:** Create a 1-page "Half-Crimp No-Hang Quick-Start Protocol Card" (printed insert or post-purchase email bonus) to reinforce the Value Stack.
+- [ ] **Funnel & VoC review:** After initial traffic, review `/admin/analytics` conversion rates (mobile vs. desktop, WebView drop-off, Save-Spec holdback reasons) and iterate on bottlenecks.
