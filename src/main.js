@@ -12,6 +12,7 @@ import { CameraModal } from './ui/cameraModal.js';
 import { renderEdgePreviewSvg } from './ui/edgePreview.js';
 import { downloadSpecCardPng, formatSpecJson, formatVal } from './ui/exporter.js';
 import { formatBatchCountdown } from './ui/batchCountdown.js';
+import { renderQrCodeSvg } from './ui/qrCode.js';
 import {
   buildCombinedMetricsFromSavedSpec,
   createCustomOrderCheckout,
@@ -48,8 +49,20 @@ const dom = {
   viewBtns: document.querySelectorAll('[data-view]'),
   handBtns: document.querySelectorAll('[data-hand]'),
 
+  productHero: document.getElementById('product-hero'),
   heroScanBtn: document.getElementById('hero-scan-btn'),
   heroDemoBtn: document.getElementById('hero-demo-btn'),
+  finalCtaSection: document.getElementById('final-cta-section'),
+  finalCtaHeading: document.getElementById('final-cta-heading'),
+  finalCtaBody: document.getElementById('final-cta-body'),
+  finalCtaScanBtn: document.getElementById('final-cta-scan-btn'),
+  finalCtaDemoBtn: document.getElementById('final-cta-demo-btn'),
+  mobileStickyCta: document.getElementById('mobile-sticky-cta'),
+  mobileStickyCtaBtn: document.getElementById('mobile-sticky-cta-btn'),
+  phoneHandoffToggle: document.getElementById('phone-handoff-toggle'),
+  phoneHandoffPanel: document.getElementById('phone-handoff-panel'),
+  phoneHandoffQr: document.getElementById('phone-handoff-qr'),
+  phoneHandoffCopyBtn: document.getElementById('phone-handoff-copy-btn'),
   galleryTabs: document.querySelectorAll('[data-gallery-tab]'),
   gallerySlides: document.querySelectorAll('[data-gallery-slide]'),
   proofGrid: document.getElementById('proof-grid'),
@@ -105,10 +118,14 @@ const dom = {
   specSheetToggleBtn: document.getElementById('spec-sheet-toggle-btn'),
   specSheetBody: document.getElementById('spec-sheet-body'),
   edgePreviewNote: document.getElementById('edge-preview-note'),
+  edgeDiagnosis: document.getElementById('edge-diagnosis'),
 
   orderCard: document.getElementById('order-card'),
   turnstileWidget: document.getElementById('turnstile-widget'),
   orderQty: document.getElementById('order-qty'),
+  orderInsertBump: document.getElementById('order-insert-bump'),
+  orderInsertKitCheck: document.getElementById('order-insert-kit-check'),
+  orderInsertKitQtyWrap: document.getElementById('order-insert-kit-qty-wrap'),
   orderInsertKitQty: document.getElementById('order-insert-kit-qty'),
   orderCheckoutBtn: document.getElementById('order-checkout-btn'),
   orderCardNote: document.getElementById('order-card-note'),
@@ -769,6 +786,7 @@ async function hydrateSavedSpecFromToken(token, { replaceExisting = false } = {}
 
     dom.workspaceSection.hidden = true;
     dom.resultsSection.hidden = false;
+    syncFinalCtaMode();
     renderResults();
     dom.resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
     showToast('Loaded your saved hand profile. Ready to order!');
@@ -786,6 +804,7 @@ async function hydrateSavedSpecFromToken(token, { replaceExisting = false } = {}
 function init() {
   bindControls();
   syncToggleUI();
+  syncFinalCtaMode();
   resetCheckoutButton();
   const initialSpecToken = extractSpecTokenFromHash(window.location.hash);
   if (initialSpecToken) {
@@ -941,6 +960,107 @@ function bindControls() {
     trackEvent('hero_demo_clicked');
     loadSampleDemo('hero');
   });
+
+  // Post-FAQ Final CTA & Sticky Mobile CTA
+  dom.finalCtaScanBtn?.addEventListener('click', () => {
+    const hasRealProfile = state.shots.some((s) => !s.isDemo) || Boolean(state.savedSpecSession);
+    if (hasRealProfile && dom.orderCard && !dom.resultsSection?.hidden) {
+      trackEvent('final_cta_order_clicked');
+      dom.orderCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      dom.orderCard.classList.remove('hero-panel--pulse');
+      void dom.orderCard.offsetWidth;
+      dom.orderCard.classList.add('hero-panel--pulse');
+      return;
+    }
+    trackEvent('final_cta_clicked');
+    scrollToPhotoControls();
+  });
+
+  dom.finalCtaDemoBtn?.addEventListener('click', () => {
+    trackEvent('final_cta_demo_clicked');
+    loadSampleDemo('final_cta');
+  });
+
+  dom.mobileStickyCtaBtn?.addEventListener('click', () => {
+    trackEvent('mobile_sticky_cta_clicked');
+    scrollToPhotoControls();
+  });
+
+  // Desktop-to-Phone QR handoff toggle & copy link
+  const getPhoneScanUrl = () => {
+    const { origin, pathname } = window.location;
+    if (origin && origin !== 'null') {
+      return `${origin}${pathname}#capture-section`;
+    }
+    return 'https://crimpforge.com/#capture-section';
+  };
+
+  if (dom.phoneHandoffToggle && dom.phoneHandoffPanel) {
+    let qrRendered = false;
+    dom.phoneHandoffToggle.addEventListener('click', () => {
+      const willOpen = dom.phoneHandoffPanel.hidden;
+      if (willOpen && !qrRendered && dom.phoneHandoffQr) {
+        dom.phoneHandoffQr.innerHTML = renderQrCodeSvg(getPhoneScanUrl(), {
+          label: 'Scan to open CrimpForge hand scanner on your phone',
+        });
+        qrRendered = true;
+      }
+      dom.phoneHandoffPanel.hidden = !willOpen;
+      dom.phoneHandoffToggle.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      if (willOpen) trackEvent('phone_qr_opened');
+    });
+  }
+
+  dom.phoneHandoffCopyBtn?.addEventListener('click', async () => {
+    const url = getPhoneScanUrl();
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast('Scan link copied! Send it to your phone to measure.');
+      trackEvent('phone_scan_link_copied');
+    } catch {
+      showToast(`Open on your phone: ${url}`);
+    }
+  });
+
+  // Sticky Mobile CTA visibility via IntersectionObserver (hidden on Hero, Capture, Active Workspace/Results, & Final CTA)
+  if (dom.mobileStickyCta && typeof IntersectionObserver !== 'undefined') {
+    const visibleMap = new Map();
+    let heroScrolledPast = false;
+
+    const syncMobileStickyVisibility = () => {
+      const hasActiveSession = state.shots.length > 0 || Boolean(state.savedSpecSession);
+      const anyBlockingSectionVisible =
+        Boolean(visibleMap.get(dom.productHero)) ||
+        Boolean(visibleMap.get(dom.captureSection)) ||
+        Boolean(visibleMap.get(dom.finalCtaSection)) ||
+        (!dom.workspaceSection?.hidden && Boolean(visibleMap.get(dom.workspaceSection))) ||
+        (!dom.resultsSection?.hidden && Boolean(visibleMap.get(dom.resultsSection)));
+
+      const shouldShow = heroScrolledPast && !hasActiveSession && !anyBlockingSectionVisible;
+      dom.mobileStickyCta.hidden = !shouldShow;
+      document.body.classList.toggle('has-sticky-cta', shouldShow);
+    };
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          visibleMap.set(entry.target, entry.isIntersecting);
+          if (entry.target === dom.productHero) {
+            heroScrolledPast = !entry.isIntersecting && entry.boundingClientRect.bottom < 0;
+          }
+        }
+        syncMobileStickyVisibility();
+      },
+      { threshold: 0.05 },
+    );
+
+    [dom.productHero, dom.captureSection, dom.workspaceSection, dom.resultsSection, dom.finalCtaSection].forEach(
+      (el) => {
+        if (el) observer.observe(el);
+      },
+    );
+    window.addEventListener('scroll', syncMobileStickyVisibility, { passive: true });
+  }
 
   // Hero Product Gallery placeholder tabs (click + WAI-ARIA Arrow/Home/End keyboard navigation)
   const galleryTabsArr = Array.from(dom.galleryTabs);
@@ -1259,14 +1379,33 @@ function bindControls() {
     });
   }
 
-  // Keep checkout button price synchronized with selected quantities
+  // Keep checkout button price & checkbox Order Bump synchronized with selected quantities
   const syncCheckoutBtnText = () => {
     if (dom.orderCheckoutBtn && !dom.orderCheckoutBtn.disabled) {
       dom.orderCheckoutBtn.textContent = formatCheckoutBtnText();
     }
   };
+
+  const syncOrderBumpUI = () => {
+    const qty = Math.max(0, Number(dom.orderInsertKitQty?.value || 0));
+    const checked = qty > 0;
+    if (dom.orderInsertKitCheck) dom.orderInsertKitCheck.checked = checked;
+    if (dom.orderInsertBump) dom.orderInsertBump.classList.toggle('order-bump--checked', checked);
+    if (dom.orderInsertKitQtyWrap) dom.orderInsertKitQtyWrap.hidden = !checked;
+    syncCheckoutBtnText();
+  };
+
   dom.orderQty?.addEventListener('change', syncCheckoutBtnText);
-  dom.orderInsertKitQty?.addEventListener('change', syncCheckoutBtnText);
+  dom.orderInsertKitCheck?.addEventListener('change', () => {
+    const checked = Boolean(dom.orderInsertKitCheck.checked);
+    if (dom.orderInsertKitQty) {
+      dom.orderInsertKitQty.value = checked ? String(Math.max(1, Number(dom.orderInsertKitQty.value || 1))) : '0';
+    }
+    syncOrderBumpUI();
+    trackEvent('order_bump_toggled', { checked, qty: Number(dom.orderInsertKitQty?.value || 0) });
+  });
+  dom.orderInsertKitQty?.addEventListener('change', syncOrderBumpUI);
+  syncOrderBumpUI();
 
   // Reset markers back to original auto-detected positions
   dom.resetMarkersBtn?.addEventListener('click', () => {
@@ -1761,6 +1900,11 @@ function clearAllShots() {
   if (dom.specSheetToggleBtn) {
     dom.specSheetToggleBtn.setAttribute('aria-expanded', 'false');
   }
+  if (dom.edgeDiagnosis) {
+    dom.edgeDiagnosis.hidden = true;
+    dom.edgeDiagnosis.innerHTML = '';
+  }
+  syncEdgePreviewNote();
   if (dom.baselineDetails) {
     dom.baselineDetails.open = false;
   }
@@ -1964,6 +2108,50 @@ function syncCaptureSectionMode() {
   if (dom.cameraBtn) dom.cameraBtn.disabled = atMaxShots;
   if (dom.uploadBtn) dom.uploadBtn.disabled = atMaxShots;
   if (dom.guaranteeAddPhotoBtn) dom.guaranteeAddPhotoBtn.disabled = atMaxShots;
+
+  syncFinalCtaMode();
+}
+
+function syncFinalCtaMode() {
+  if (!dom.finalCtaSection) return;
+  const hasRealProfile = state.shots.some((s) => !s.isDemo) || Boolean(state.savedSpecSession);
+
+  if (hasRealProfile) {
+    if (!SITE_CONFIG.ORDERING_ENABLED) {
+      dom.finalCtaSection.hidden = true;
+      return;
+    }
+    dom.finalCtaSection.hidden = false;
+    if (dom.finalCtaHeading) {
+      dom.finalCtaHeading.textContent = 'Ready to build your custom Unlevel Alpha?';
+    }
+    if (dom.finalCtaBody) {
+      dom.finalCtaBody.innerHTML =
+        'Your millimeter profile is measured and ready. Jump back up to review your kit and check out for <strong>$110 all-in</strong> with Free US Shipping.';
+    }
+    if (dom.finalCtaScanBtn) {
+      dom.finalCtaScanBtn.textContent = 'Back to My Custom Order ↑';
+    }
+    if (dom.finalCtaDemoBtn) {
+      dom.finalCtaDemoBtn.hidden = true;
+    }
+    return;
+  }
+
+  dom.finalCtaSection.hidden = false;
+  if (dom.finalCtaHeading) {
+    dom.finalCtaHeading.textContent = 'See your exact millimeter offsets in 30 seconds';
+  }
+  if (dom.finalCtaBody) {
+    dom.finalCtaBody.innerHTML =
+      "Scanning is 100% free and browser-local. Download and keep your 1:1 spec sheet even if you don't order. Ready to build? Custom double-sided Unlevel Alpha kits are <strong>$110 all-in</strong> with Free US Shipping.";
+  }
+  if (dom.finalCtaScanBtn) {
+    dom.finalCtaScanBtn.textContent = 'Scan My Hand Free (30s)';
+  }
+  if (dom.finalCtaDemoBtn) {
+    dom.finalCtaDemoBtn.hidden = false;
+  }
 }
 
 function closeAllPopovers({ except = null } = {}) {
@@ -2300,18 +2488,54 @@ function renderShotTray({ restoreFocus = false } = {}) {
 }
 
 function syncEdgePreviewNote() {
-  if (!dom.edgePreviewNote) return;
-  const isSavedSession = Boolean(state.savedSpecSession && state.shots.length === 0);
-  const isExpanded = Boolean(dom.specSheetBody && !dom.specSheetBody.hidden);
-  if (isSavedSession) {
-    dom.edgePreviewNote.textContent = isExpanded
+  if (dom.edgePreviewNote) {
+    const isSavedSession = Boolean(state.savedSpecSession && state.shots.length === 0);
+    dom.edgePreviewNote.textContent = isSavedSession
       ? '1:1 relative scale · loaded from your saved hand profile'
-      : 'Loaded from your saved profile: click to inspect 1:1 profile & specs';
-  } else {
-    dom.edgePreviewNote.textContent = isExpanded
-      ? '1:1 relative scale · updates live as you drag markers'
-      : 'Click to inspect 1:1 stepped profile & full millimeter breakdown';
+      : '1:1 relative scale · updates live as you drag markers';
   }
+  const sublabel = dom.specSheetToggleBtn?.querySelector('.spec-sheet-toggle__sublabel');
+  if (sublabel && dom.specSheetBody) {
+    sublabel.textContent = dom.specSheetBody.hidden
+      ? 'Inspect Full Millimeter Spec Breakdown'
+      : 'Hide Full Millimeter Spec Breakdown';
+  }
+}
+
+function renderEdgeDiagnosis(metrics, isUnreliable) {
+  if (!dom.edgeDiagnosis) return;
+  if (isUnreliable || !metrics?.offsetsFromMiddleMm) {
+    dom.edgeDiagnosis.hidden = true;
+    dom.edgeDiagnosis.innerHTML = '';
+    return;
+  }
+
+  const offs = metrics.offsetsFromMiddleMm;
+  const candidates = ['pinky', 'index', 'ring']
+    .map((id) => ({
+      id,
+      label: FINGER_META[id]?.label?.toLowerCase() || id,
+      dropMm: Number.isFinite(offs[id]) ? -offs[id] : 0,
+    }))
+    .filter((f) => f.dropMm >= 1.0)
+    .sort((a, b) => b.dropMm - a.dropMm);
+
+  if (candidates.length === 0) {
+    dom.edgeDiagnosis.innerHTML =
+      'Your fingers sit unusually level across your half-crimp. Your custom <strong>Unlevel Alpha</strong> still matches your exact millimeter pad widths and micro-offsets.';
+    dom.edgeDiagnosis.hidden = false;
+    return;
+  }
+
+  const primary = candidates[0];
+  const secondary = candidates[1] && candidates[1].dropMm >= 3.0 ? candidates[1] : null;
+  const primaryText = `Your <strong>${primary.label} sits ${primary.dropMm.toFixed(1)} mm below</strong> your middle finger`;
+  const secondaryText = secondary
+    ? ` (and your ${secondary.label} sits <strong>${secondary.dropMm.toFixed(1)} mm below</strong>)`
+    : '';
+
+  dom.edgeDiagnosis.innerHTML = `${primaryText}${secondaryText}. On a flat edge, your ring and middle pulleys absorb that gap on every pull. Your custom Unlevel Alpha steps each pad to match.`;
+  dom.edgeDiagnosis.hidden = false;
 }
 
 function renderResults() {
@@ -2397,8 +2621,15 @@ function renderResults() {
     </div>
   `;
 
-  // Live scaled SVG ergonomic edge profile
+  // Live scaled SVG ergonomic edge profile & personalized biomechanical diagnosis
   renderEdgePreviewSvg(dom.edgePreviewContainer, m, hand);
+  renderEdgeDiagnosis(m, Boolean(ms ? ms.unreliable : shot?.qualityReport?.unreliable));
+
+  // Hide mobile sticky bar once results are active
+  if (dom.mobileStickyCta) {
+    dom.mobileStickyCta.hidden = true;
+    document.body.classList.remove('has-sticky-cta');
+  }
 
   // Photo Quality & Repeatability diagnostics
   renderQualityReport(shot, ms);

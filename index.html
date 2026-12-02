@@ -21,7 +21,7 @@
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
 
-    <link rel="stylesheet" href="./styles.css?v=64" />
+    <link rel="stylesheet" href="./styles.css?v=66" />
 
     <!-- Structured Data for Search Engines -->
     <script type="application/ld+json">
@@ -119,9 +119,16 @@
           <div class="product-hero__copy">
             <h1>Train harder without wrecking your fingers</h1>
             <p class="hero-lead">
-              <strong>The Unlevel Alpha</strong> is a custom ergonomic edge shaped to your exact measurements from a
-              single phone photo in just 30 seconds.
+              <strong>The Unlevel Alpha</strong> is a custom-molded <strong>climbing training edge</strong> stepped to
+              your exact millimeter finger offsets from a single phone photo in just 30 seconds.
             </p>
+
+            <div class="hero-price-bar" aria-label="Pricing and included items">
+              <span class="hero-price-bar__price">$110</span>
+              <span class="hero-price-bar__meta">
+                Double-sided L + R · 10 mm insert, 5 mm cord &amp; Free US Shipping
+              </span>
+            </div>
 
             <div class="hero-cta-row">
               <button id="hero-scan-btn" type="button" class="btn btn--primary btn--lg">
@@ -137,17 +144,21 @@
                   <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
                   <circle cx="12" cy="13" r="4" />
                 </svg>
-                Scan Your Hand in 30s (Free)
+                Scan My Hand Free (30s)
               </button>
-              <button id="hero-demo-btn" type="button" class="btn btn--secondary btn--lg">
-                Preview Interactive Demo
+              <button id="hero-demo-btn" type="button" class="btn btn--ghost btn--lg hero-demo-btn">
+                See Interactive Demo
               </button>
             </div>
+
+            <p class="hero-click-trigger">
+              Free 1:1 spec sheet straight from your browser · No signup, uploads, or email required
+            </p>
 
             <ul class="hero-trust-row" aria-label="Key guarantees and specs">
               <li>
                 <span class="trust-check" aria-hidden="true">✓</span>
-                <span><strong>Carbon-Reinforced and Ultra Strong</strong></span>
+                <span><strong>Carbon-reinforced composite</strong> with chalk-friendly matte grip</span>
               </li>
               <li>
                 <span class="trust-check" aria-hidden="true">✓</span>
@@ -156,7 +167,7 @@
               <li>
                 <span class="trust-check" aria-hidden="true">✓</span>
                 <span>
-                  <strong>Perfect-Fit Reprint and Breakage Guarantee</strong
+                  <strong>Perfect-Fit Reprint &amp; Breakage Guarantee</strong
                   ><span class="guarantee-tip"
                     ><button
                       type="button"
@@ -328,6 +339,108 @@
             </div>
           </div>
         </div>
+
+        <!-- Collapsible Biomechanics & Competitive Comparison inside Hero -->
+        <details id="why-stepped-section" class="hero-compare">
+          <summary class="hero-compare__summary">
+            <span class="hero-compare__title">
+              <svg
+                class="hero-compare__chevron"
+                viewBox="0 0 20 20"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <polyline points="7 5 12 10 7 15" />
+              </svg>
+              <span>Why Custom Stepped Pads Beat Flat Blocks</span>
+            </span>
+            <span class="hero-compare__hint">Compare vs. $50 wood</span>
+          </summary>
+
+          <div class="hero-compare__body">
+            <p class="compare-section__lead">
+              Curl your hand into a half-crimp right now and look at your fingertips. Your pinky sits
+              <strong>10–25 mm behind your middle finger</strong>. On a flat edge, you either leave your pinky stuck in
+              an open angle instead of training a true half-crimp, or push your other fingers into a steeper crimp angle
+              just to get your pinky into a 90° bend.
+            </p>
+
+            <div class="compare-grid">
+              <article class="compare-card">
+                <div class="compare-card__head">
+                  <h3>Flat Wood Block</h3>
+                  <span class="compare-card__price">~$45–$65</span>
+                </div>
+                <ul class="compare-list">
+                  <li class="compare-list__item compare-list__item--no">
+                    <span class="compare-icon" aria-hidden="true">✕</span>
+                    <span>Leaves your pinky in an open angle instead of training a true half-crimp</span>
+                  </li>
+                  <li class="compare-list__item compare-list__item--no">
+                    <span class="compare-icon" aria-hidden="true">✕</span>
+                    <span>Or forces a steeper angle on your other fingers so your pinky can reach a 90° bend</span>
+                  </li>
+                  <li class="compare-list__item compare-list__item--no">
+                    <span class="compare-icon" aria-hidden="true">✕</span>
+                    <span>Wood absorbs sweat, gets slick over time, and can splinter</span>
+                  </li>
+                </ul>
+              </article>
+
+              <article class="compare-card">
+                <div class="compare-card__head">
+                  <h3>Fixed-Step Block</h3>
+                  <span class="compare-card__price">~$65–$90</span>
+                </div>
+                <ul class="compare-list">
+                  <li class="compare-list__item compare-list__item--mid">
+                    <span class="compare-icon" aria-hidden="true">~</span>
+                    <span>Generic S/M/L steps guessed for "average" hands</span>
+                  </li>
+                  <li class="compare-list__item compare-list__item--no">
+                    <span class="compare-icon" aria-hidden="true">✕</span>
+                    <span>Same profile for both hands, ignoring left/right differences</span>
+                  </li>
+                  <li class="compare-list__item compare-list__item--no">
+                    <span class="compare-icon" aria-hidden="true">✕</span>
+                    <span>Fixed widths can still leave pinky or index misaligned</span>
+                  </li>
+                </ul>
+              </article>
+
+              <article class="compare-card compare-card--featured">
+                <div class="compare-card__head">
+                  <h3>The Unlevel Alpha</h3>
+                  <span class="compare-card__price compare-card__price--accent">$110 all-in</span>
+                </div>
+                <ul class="compare-list">
+                  <li class="compare-list__item compare-list__item--yes">
+                    <span class="compare-icon" aria-hidden="true">✓</span>
+                    <span><strong>Molded to your exact mm offsets</strong> (separate L + R sides)</span>
+                  </li>
+                  <li class="compare-list__item compare-list__item--yes">
+                    <span class="compare-icon" aria-hidden="true">✓</span>
+                    <span><strong>Carbon-reinforced &amp; waterproof</strong> matte chalk-friendly grip</span>
+                  </li>
+                  <li class="compare-list__item compare-list__item--yes">
+                    <span class="compare-icon" aria-hidden="true">✓</span>
+                    <span><strong>10 mm insert, 5 mm cord &amp; Free US Shipping</strong> included</span>
+                  </li>
+                  <li class="compare-list__item compare-list__item--yes">
+                    <span class="compare-icon" aria-hidden="true">✓</span>
+                    <span><strong>Perfect-Fit Reprint &amp; Breakage Guarantee</strong></span>
+                  </li>
+                </ul>
+              </article>
+            </div>
+          </div>
+        </details>
       </section>
 
       <!-- Proof & Material Authority Strip (Swap placeholders with real load test & climber quotes in Chunk 2) -->
@@ -535,6 +648,55 @@
             Drag &amp; drop or select 1–12 photos · 100% local in your browser, zero uploads.
             <button id="demo-btn" type="button" class="link-btn">Try sample demo</button>
           </p>
+
+          <!-- Desktop-to-Phone QR Handoff -->
+          <div id="phone-handoff" class="phone-handoff">
+            <button
+              id="phone-handoff-toggle"
+              type="button"
+              class="phone-handoff__toggle"
+              aria-expanded="false"
+              aria-controls="phone-handoff-panel"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="15"
+                height="15"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <rect x="5" y="2" width="14" height="20" rx="2" ry="2" />
+                <line x1="12" y1="18" x2="12.01" y2="18" />
+              </svg>
+              <span>On desktop? Scan QR to measure on your phone</span>
+              <svg
+                class="phone-handoff__chevron"
+                viewBox="0 0 20 20"
+                width="14"
+                height="14"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <polyline points="5 8 10 13 15 8" />
+              </svg>
+            </button>
+            <div id="phone-handoff-panel" class="phone-handoff__panel" hidden>
+              <div id="phone-handoff-qr" class="phone-handoff__qr"></div>
+              <div class="phone-handoff__copy">
+                <strong>Measure faster with your phone camera</strong>
+                <p>Point your phone's camera at this code to jump straight to Step 1 at any table.</p>
+                <button id="phone-handoff-copy-btn" type="button" class="btn btn--ghost btn--sm">Copy Scan Link</button>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -696,9 +858,38 @@
           </div>
         </div>
 
-        <!-- Collapsible 1:1 Edge Profile & Full Millimeter Spec Breakdown (collapsed by default) -->
+        <!-- Auto-Visible 1:1 Edge Profile & Personalized Diagnosis + Collapsible Full Millimeter Spec -->
         <div id="spec-sheet-card" class="edge-preview-card">
           <div class="edge-preview-card__head">
+            <div class="edge-preview-card__title-wrap">
+              <span class="spec-sheet-toggle__title">Your Custom 1:1 Ergonomic Edge Profile</span>
+              <span id="edge-preview-note" class="edge-preview-card__note"
+                >1:1 relative scale · updates live as you drag markers</span
+              >
+            </div>
+            <button id="download-spec-png-btn" type="button" class="btn btn--ghost btn--sm">
+              <svg
+                viewBox="0 0 24 24"
+                width="15"
+                height="15"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                aria-hidden="true"
+              >
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              Download PNG
+            </button>
+          </div>
+
+          <p id="edge-diagnosis" class="edge-diagnosis" hidden></p>
+
+          <div id="edge-preview-container" class="edge-preview-container"></div>
+
+          <div class="spec-sheet-footer">
             <button
               id="spec-sheet-toggle-btn"
               type="button"
@@ -721,33 +912,12 @@
                 <polyline points="9 18 15 12 9 6" />
               </svg>
               <span class="spec-sheet-toggle__copy">
-                <span class="spec-sheet-toggle__title">Your Custom Ergonomic Edge Profile &amp; Millimeter Spec</span>
-                <span id="edge-preview-note" class="edge-preview-card__note"
-                  >Click to inspect 1:1 stepped profile &amp; full millimeter breakdown</span
-                >
+                <span class="spec-sheet-toggle__sublabel">Inspect Full Millimeter Spec Breakdown</span>
               </span>
-            </button>
-            <button id="download-spec-png-btn" type="button" class="btn btn--ghost btn--sm">
-              <svg
-                viewBox="0 0 24 24"
-                width="15"
-                height="15"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                aria-hidden="true"
-              >
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="7 10 12 15 17 10" />
-                <line x1="12" y1="15" x2="12" y2="3" />
-              </svg>
-              Download PNG
             </button>
           </div>
 
           <div id="spec-sheet-body" class="spec-sheet-body" hidden>
-            <div id="edge-preview-container" class="edge-preview-container"></div>
-
             <!-- Detailed Millimeter Spec Breakdown -->
             <div class="spec-breakdown">
               <div class="spec-breakdown__head">
@@ -888,8 +1058,8 @@
               </div>
 
               <div>
-                <div class="order-card__options order-card__options--dual">
-                  <label>
+                <div class="order-card__options order-card__options--stack">
+                  <label class="order-qty-row">
                     <span class="order-option__head">
                       <span>Custom Blocks</span>
                     </span>
@@ -900,22 +1070,32 @@
                       <option value="4">4 Blocks ($440)</option>
                     </select>
                   </label>
-                  <label>
-                    <span class="order-option__head">
-                      <span>Extra Insert Kit</span>
-                      <span class="order-addon-deal"><s>$20</s> <strong>$10</strong> w/ block</span>
-                    </span>
-                    <select id="order-insert-kit-qty">
-                      <option value="0" selected>None ($0)</option>
-                      <option value="1">1 Kit (+$10 — Save $10)</option>
-                      <option value="2">2 Kits (+$20 — Save $20)</option>
-                      <option value="3">3 Kits (+$30 — Save $30)</option>
-                      <option value="4">4 Kits (+$40 — Save $40)</option>
-                    </select>
-                    <span class="order-option__hint">
-                      Custom-fit extra 10 mm + 5 mm insert for your block (half off when ordered together).
-                    </span>
-                  </label>
+
+                  <!-- Highlighted Checkbox Order Bump -->
+                  <div id="order-insert-bump" class="order-bump">
+                    <label class="order-bump__label" for="order-insert-kit-check">
+                      <input id="order-insert-kit-check" type="checkbox" class="order-bump__checkbox" />
+                      <span class="order-bump__content">
+                        <span class="order-bump__top">
+                          <span class="order-bump__title">Add Extra Custom Insert Kit (10 mm + 5 mm)</span>
+                          <span class="order-addon-deal"><s>$20</s> <strong>+$10</strong> · Save 50%</span>
+                        </span>
+                        <span class="order-bump__desc">
+                          Printed custom-fit to this scan for smaller micro-edge pulls. Ships free in the same box.
+                        </span>
+                      </span>
+                    </label>
+                    <div id="order-insert-kit-qty-wrap" class="order-bump__qty" hidden>
+                      <label for="order-insert-kit-qty">Kit qty:</label>
+                      <select id="order-insert-kit-qty">
+                        <option value="0" selected>0</option>
+                        <option value="1">1 Kit (+$10)</option>
+                        <option value="2">2 Kits (+$20)</option>
+                        <option value="3">3 Kits (+$30)</option>
+                        <option value="4">4 Kits (+$40)</option>
+                      </select>
+                    </div>
+                  </div>
                 </div>
 
                 <div id="turnstile-widget" class="turnstile-slot" hidden></div>
@@ -997,7 +1177,34 @@
           </details>
         </div>
       </section>
+
+      <!-- Post-FAQ Final CTA Closer -->
+      <section id="final-cta-section" class="panel final-cta-section" aria-labelledby="final-cta-heading">
+        <div class="final-cta__copy">
+          <h2 id="final-cta-heading">See your exact millimeter offsets in 30 seconds</h2>
+          <p id="final-cta-body">
+            Scanning is 100% free and browser-local. Download and keep your 1:1 spec sheet even if you don't order.
+            Ready to build? Custom double-sided Unlevel Alpha kits are <strong>$110 all-in</strong> with Free US
+            Shipping.
+          </p>
+        </div>
+        <div class="final-cta__actions">
+          <button id="final-cta-scan-btn" type="button" class="btn btn--primary btn--lg">
+            Scan My Hand Free (30s)
+          </button>
+          <button id="final-cta-demo-btn" type="button" class="btn btn--ghost btn--sm">See Interactive Demo</button>
+        </div>
+      </section>
     </main>
+
+    <!-- Sticky Mobile CTA Bar (appears once Hero scrolls out of view; hides during editor/checkout) -->
+    <div id="mobile-sticky-cta" class="mobile-sticky-cta" hidden>
+      <div class="mobile-sticky-cta__info">
+        <strong>The Unlevel Alpha</strong>
+        <span>$110 · Free US Shipping</span>
+      </div>
+      <button id="mobile-sticky-cta-btn" type="button" class="btn btn--primary btn--sm">Scan Free (30s)</button>
+    </div>
 
     <footer class="site-footer">
       <div class="container footer-inner">
@@ -1091,6 +1298,6 @@
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <script type="module" src="./src/main.js?v=65"></script>
+    <script type="module" src="./src/main.js?v=67"></script>
   </body>
 </html>
