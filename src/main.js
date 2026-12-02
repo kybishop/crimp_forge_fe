@@ -731,6 +731,19 @@ function closeSaveSpecModal({ restoreFocus = true } = {}) {
   saveSpecLastTriggerEl = null;
 }
 
+function resetSaveSpecPoll() {
+  dom.saveSpecModal?.pollChips?.forEach((btn) => {
+    btn.setAttribute('aria-pressed', 'false');
+    btn.classList.remove('save-spec-poll__chip--active');
+  });
+}
+
+function setSaveSpecPollDisabled(disabled) {
+  dom.saveSpecModal?.pollChips?.forEach((btn) => {
+    btn.disabled = disabled;
+  });
+}
+
 async function hydrateSavedSpecFromToken(token, { replaceExisting = false } = {}) {
   devRestoreGen += 1;
   const mySpecGen = ++specLoadGen;
@@ -752,7 +765,13 @@ async function hydrateSavedSpecFromToken(token, { replaceExisting = false } = {}
       state.sessionGen += 1;
       saveSpecSubmitGen += 1;
       saveSpecInFlight = false;
+      setSaveSpecPollDisabled(false);
       closeSaveSpecModal({ restoreFocus: false });
+      if (dom.saveSpecModal?.emailInput) {
+        dom.saveSpecModal.emailInput.value = '';
+      }
+      resetSaveSpecPoll();
+      setSaveSpecStatus('');
       resetSaveSpecTurnstileWidget();
       if (state.shots.length > 0) {
         state.shots.forEach(releaseShotResources);
@@ -1290,17 +1309,11 @@ function bindControls() {
     return activeChip?.dataset?.pollReason || null;
   };
 
-  const resetSaveSpecPoll = () => {
-    dom.saveSpecModal?.pollChips?.forEach((btn) => {
-      btn.setAttribute('aria-pressed', 'false');
-      btn.classList.remove('save-spec-poll__chip--active');
-    });
-  };
-
   let trackedPollReasonsInOpen = new Set();
 
   dom.saveSpecModal?.pollChips?.forEach((chip) => {
     chip.addEventListener('click', () => {
+      if (saveSpecInFlight) return;
       const wasActive = chip.getAttribute('aria-pressed') === 'true';
       resetSaveSpecPoll();
       if (!wasActive) {
@@ -1332,14 +1345,19 @@ function bindControls() {
     const m = dom.saveSpecModal;
     if (!m?.modal) return;
     saveSpecLastTriggerEl = triggerEl || document.activeElement;
-    trackedPollReasonsInOpen = new Set();
     if (!saveSpecInFlight) {
+      trackedPollReasonsInOpen = new Set();
+      setSaveSpecPollDisabled(false);
+      if (m.submitBtn?.textContent === 'Sent ✓') {
+        resetSaveSpecPoll();
+      }
       setSaveSpecStatus('');
       if (m.submitBtn) {
         m.submitBtn.disabled = false;
         m.submitBtn.textContent = 'Send My Spec Sheet';
       }
     } else if (m.submitBtn) {
+      setSaveSpecPollDisabled(true);
       m.submitBtn.disabled = true;
       m.submitBtn.textContent = 'Sending...';
     }
@@ -1402,6 +1420,7 @@ function bindControls() {
     saveSpecTurnstileToken = null;
     const mySubmitGen = ++saveSpecSubmitGen;
     saveSpecInFlight = true;
+    setSaveSpecPollDisabled(true);
     setSaveSpecStatus('');
     m.submitBtn.disabled = true;
     m.submitBtn.textContent = 'Sending...';
@@ -1438,6 +1457,7 @@ function bindControls() {
     } finally {
       if (mySubmitGen === saveSpecSubmitGen) {
         saveSpecInFlight = false;
+        setSaveSpecPollDisabled(false);
         resetSaveSpecTurnstileWidget();
       }
     }
@@ -1946,14 +1966,12 @@ function clearAllShots() {
   specLoadGen += 1;
   saveSpecSubmitGen += 1;
   saveSpecInFlight = false;
+  setSaveSpecPollDisabled(false);
   closeSaveSpecModal({ restoreFocus: false });
   if (dom.saveSpecModal?.emailInput) {
     dom.saveSpecModal.emailInput.value = '';
   }
-  dom.saveSpecModal?.pollChips?.forEach((btn) => {
-    btn.setAttribute('aria-pressed', 'false');
-    btn.classList.remove('save-spec-poll__chip--active');
-  });
+  resetSaveSpecPoll();
   setSaveSpecStatus('');
   state.sessionGen += 1;
   state.shots.forEach(releaseShotResources);
@@ -2716,9 +2734,10 @@ function renderResults() {
   renderGuaranteeStatus(ms);
 
   setOrderCardNote('');
+  const isSavedSession = Boolean(state.savedSpecSession && state.shots.length === 0);
   if (!isCheckoutBlocked()) {
     ensureTurnstileWidget();
-    if (!state.trackedResultsReady) {
+    if (!isSavedSession && !state.trackedResultsReady) {
       state.trackedResultsReady = true;
       trackEvent('results_ready', {
         shots: state.shots.length || ms?.shotCount || 1,

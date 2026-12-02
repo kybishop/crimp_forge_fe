@@ -9,6 +9,7 @@ import {
   generateUuidV4,
   getSessionId,
   getVisitorId,
+  initAnalytics,
   isValidUuid,
   normalizeAnalyticsPath,
   sanitizeEventProps,
@@ -902,8 +903,8 @@ const mockFetch = async (url, init) => {
   );
 
   const longUtm = 'c'.repeat(90);
-  const utms = extractUtmParams(`?utm_source=reddit&utm_medium=social&utm_campaign=${longUtm}`, '/');
-  assert(utms.utm_source === 'reddit' && utms.utm_medium === 'social', 'extracts UTM params on /');
+  const utms = extractUtmParams(`?utm_source=red%00dit&utm_medium=social&utm_campaign=${longUtm}`, '/');
+  assert(utms.utm_source === 'reddit' && utms.utm_medium === 'social', 'extracts UTM params and strips NUL on /');
   assert(utms.utm_campaign.length === 64, 'truncates over-length utm_campaign to 64 chars');
   const orderUtms = extractUtmParams('?utm_source=reddit', '/order');
   assert(orderUtms.utm_source === null, 'omits UTM extraction on /order');
@@ -923,7 +924,7 @@ const mockFetch = async (url, init) => {
   );
   assert(!cleanProps.note.includes('\u0000') && cleanProps.note.length === 64, 'strips NUL and truncates prop strings');
 
-  // Beacon batching, immediate sendBeacon on checkout_started, fallback when sendBeacon returns false, & chunking >25
+  // Beacon batching, immediate sendBeacon on checkout_started, fallback when sendBeacon returns false, & auto-flush at 10
   const beaconCalls = [];
   const fetchCalls = [];
   let beaconReturnValue = true;
@@ -1012,7 +1013,75 @@ const mockFetch = async (url, init) => {
   assert(attrLeadBody.analytics_visitor_id === healedVid, 'forwards analytics_visitor_id on saveSpecLead');
   assert(attrLeadBody.holdback_reason === 'checking_price', 'forwards holdback_reason on saveSpecLead');
 
+  // Verify analytics_visitor_id and holdback_reason are omitted when unset
+  assert(!('analytics_visitor_id' in capturedBlankBody), 'omits analytics_visitor_id on checkout when absent');
+  assert(!('analytics_visitor_id' in capturedLeadBlankTok), 'omits analytics_visitor_id on saveSpecLead when absent');
+  assert(!('holdback_reason' in capturedLeadBlankTok), 'omits holdback_reason on saveSpecLead when absent');
+
+  // 5. SecurityError on window.localStorage / window.sessionStorage getters never crashes init, checkout, or /order
   __resetAnalyticsForTests();
+  const prevWindow = globalThis.window;
+  const prevDocument = globalThis.document;
+  try {
+    const winListeners = new Map();
+    const docListeners = new Map();
+    const restrictedWindow = {
+      innerWidth: 390,
+      location: { pathname: '/', hostname: 'crimpforge.com', search: '?utm_source=reddit&utm_campaign=launch' },
+      addEventListener: (ev, fn) => winListeners.set(ev, fn),
+      removeEventListener: (ev) => winListeners.delete(ev),
+    };
+    Object.defineProperty(restrictedWindow, 'localStorage', {
+      get() {
+        throw new Error('SecurityError: localStorage disabled');
+      },
+    });
+    Object.defineProperty(restrictedWindow, 'sessionStorage', {
+      get() {
+        throw new Error('SecurityError: sessionStorage disabled');
+      },
+    });
+    globalThis.window = restrictedWindow;
+    globalThis.document = {
+      referrer: 'https://www.reddit.com/r/climbharder/',
+      visibilityState: 'hidden',
+      addEventListener: (ev, fn) => docListeners.set(ev, fn),
+      removeEventListener: (ev) => docListeners.delete(ev),
+    };
+
+    const initBeacons = [];
+    __configureAnalyticsForTests({
+      provider: 'beacon',
+      apiBaseUrl: 'https://api.crimpforge.com',
+      sendBeaconImpl: (url, body) => {
+        initBeacons.push({ url, body });
+        return true;
+      },
+    });
+
+    assert(isValidUuid(getVisitorId()), 'getVisitorId falls back safely when window.localStorage getter throws');
+    assert(isValidUuid(getSessionId()), 'getSessionId falls back safely when window.sessionStorage getter throws');
+    assert(
+      claimOrderConfirmedTracking(1099, new Set()) === true,
+      'claimOrderConfirmedTracking falls back safely when window.localStorage getter throws',
+    );
+
+    initAnalytics();
+    initAnalytics(); // idempotent: should not queue a second page_view
+    winListeners.get('pagehide')?.();
+    docListeners.get('visibilitychange')?.(); // atomic drain: should not double-send
+    assert(initBeacons.length === 1, 'initAnalytics sends exactly one page_view across pagehide + visibilitychange');
+    const pvBatch = JSON.parse(initBeacons[0].body);
+    assert(pvBatch.events.length === 1 && pvBatch.events[0].event_name === 'page_view', 'queues single page_view');
+    assert(pvBatch.events[0].referrer_host === 'reddit.com', 'attaches external referrer_host to page_view');
+    assert(pvBatch.events[0].utm_source === 'reddit', 'attaches utm_source to page_view');
+  } finally {
+    __resetAnalyticsForTests();
+    if (prevWindow === undefined) delete globalThis.window;
+    else globalThis.window = prevWindow;
+    if (prevDocument === undefined) delete globalThis.document;
+    else globalThis.document = prevDocument;
+  }
 
   log(`Order client tests: ${passed} passed, ${failed} failed.`);
   if (failed > 0) {

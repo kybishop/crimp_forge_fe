@@ -10,7 +10,7 @@ const REFERRER_HOST_REGEX = /^[a-z0-9.-]+$/;
 const MAX_BATCH_SIZE = 25;
 const AUTO_FLUSH_THRESHOLD = 10;
 const MAX_QUEUE_SIZE = 100;
-const FLUSH_DEBOUNCE_MS = 1500;
+const FLUSH_DEBOUNCE_MS = 4000;
 const MAX_PROPS_KEYS = 12;
 const MAX_PROP_STRING_LEN = 64;
 
@@ -90,9 +90,18 @@ function readOrCreateStoredUuid(storage, storageKey, getFallback, setFallback) {
   return fresh;
 }
 
-export function getVisitorId(storage = typeof window !== 'undefined' ? window.localStorage : null) {
+function safeBrowserStorage(kind) {
+  try {
+    return typeof window !== 'undefined' ? window[kind] : null;
+  } catch {
+    return null;
+  }
+}
+
+export function getVisitorId(storage) {
+  const targetStorage = storage === undefined ? safeBrowserStorage('localStorage') : storage;
   return readOrCreateStoredUuid(
-    storage,
+    targetStorage,
     VISITOR_STORAGE_KEY,
     () => memoryVisitorId,
     (v) => {
@@ -101,9 +110,10 @@ export function getVisitorId(storage = typeof window !== 'undefined' ? window.lo
   );
 }
 
-export function getSessionId(storage = typeof window !== 'undefined' ? window.sessionStorage : null) {
+export function getSessionId(storage) {
+  const targetStorage = storage === undefined ? safeBrowserStorage('sessionStorage') : storage;
   return readOrCreateStoredUuid(
-    storage,
+    targetStorage,
     SESSION_STORAGE_KEY,
     () => memorySessionId,
     (v) => {
@@ -172,7 +182,7 @@ export function extractUtmParams(
     const read = (key) => {
       const raw = params.get(key);
       if (typeof raw !== 'string') return null;
-      const trimmed = raw.trim();
+      const trimmed = raw.replace(/\u0000/g, '').trim();
       return trimmed ? truncateCodepoints(trimmed, 64) : null;
     };
     return {
@@ -388,20 +398,17 @@ export function summarizeConfirmedOrder(data) {
  * and repeat visits in the same browser. Stores only a boolean flag keyed by
  * the non-secret order number (never the private status token).
  */
-export function claimOrderConfirmedTracking(
-  orderNumber,
-  memorySet,
-  storage = typeof window !== 'undefined' ? window.localStorage : null,
-) {
+export function claimOrderConfirmedTracking(orderNumber, memorySet, storage) {
+  const targetStorage = storage === undefined ? safeBrowserStorage('localStorage') : storage;
   const hasOrderNum = orderNumber !== null && orderNumber !== undefined && String(orderNumber).trim() !== '';
   const memKey = hasOrderNum ? String(orderNumber).trim() : '__current__';
 
   if (memorySet?.has(memKey)) return false;
 
   const storageKey = hasOrderNum ? `${ORDER_CONFIRMED_STORAGE_PREFIX}${memKey}` : null;
-  if (storageKey && storage) {
+  if (storageKey && targetStorage) {
     try {
-      if (storage.getItem(storageKey) === '1') {
+      if (targetStorage.getItem(storageKey) === '1') {
         memorySet?.add(memKey);
         return false;
       }
@@ -411,9 +418,9 @@ export function claimOrderConfirmedTracking(
   }
 
   memorySet?.add(memKey);
-  if (storageKey && storage) {
+  if (storageKey && targetStorage) {
     try {
-      storage.setItem(storageKey, '1');
+      targetStorage.setItem(storageKey, '1');
     } catch {
       // Ignore storage quota/access errors.
     }

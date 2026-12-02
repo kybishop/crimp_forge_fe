@@ -3849,13 +3849,11 @@ h3 {
   margin: 0;
   padding: 0;
   border: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 
 .save-spec-poll__label {
   padding: 0;
+  margin-bottom: 8px;
   font-size: 0.8rem;
   font-weight: 600;
   color: var(--text);
@@ -3869,11 +3867,12 @@ h3 {
 .save-spec-poll__chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 
 .save-spec-poll__chip {
-  padding: 6px 11px;
+  padding: 8px 12px;
+  min-height: 36px;
   border-radius: 999px;
   border: 1px solid var(--border-strong);
   background: var(--bg);
@@ -3902,8 +3901,13 @@ h3 {
 .save-spec-poll__chip--active {
   border-color: var(--accent);
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-hover);
   font-weight: 600;
+}
+
+.save-spec-poll__chip:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .save-spec-dialog__privacy {
