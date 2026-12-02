@@ -21,7 +21,7 @@
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
 
-    <link rel="stylesheet" href="./styles.css?v=76" />
+    <link rel="stylesheet" href="./styles.css?v=77" />
 
     <!-- Structured Data for Search Engines -->
     <script type="application/ld+json">
@@ -124,7 +124,7 @@
                 your exact finger widths and lengths from a single phone photo in just 30 seconds.
               </p>
 
-              <div class="hero-price-bar" aria-label="Pricing and included items">
+              <div class="hero-price-bar" role="group" aria-label="Pricing and included items">
                 <span class="hero-price-bar__price">$110</span>
                 <span class="hero-price-bar__meta">+ Free US Shipping &amp; 10 mm Insert</span>
               </div>
@@ -760,7 +760,11 @@
 
           <!-- Interactive Canvas Stage -->
           <div class="canvas-stage">
-            <canvas id="editor-canvas"></canvas>
+            <canvas
+              id="editor-canvas"
+              role="img"
+              aria-label="Interactive hand and reference card calibration canvas"
+            ></canvas>
           </div>
 
           <!-- Collapsible Hand Baseline Angle Trim -->
@@ -1236,7 +1240,7 @@
               <span>Half-crimp below edge · keep back of hand level</span>
             </div>
           </div>
-          <div id="camera-hud-badges" class="camera-hud-badges" aria-live="polite"></div>
+          <div id="camera-hud-badges" class="camera-hud-badges"></div>
         </div>
 
         <div class="camera-dialog__foot">
@@ -1320,6 +1324,6 @@
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <script type="module" src="./src/main.js?v=74"></script>
+    <script type="module" src="./src/main.js?v=75"></script>
   </body>
 </html>

@@ -18,6 +18,8 @@ export class CameraModal {
     this.currentTiltDeg = null;
     this._sessionId = 0;
     this._keyHandler = null;
+    this._pagehideHandler = null;
+    this._visibilityHandler = null;
     this._lastFocused = null;
     this._lastHudHtml = '';
 
@@ -41,6 +43,8 @@ export class CameraModal {
     const sessionId = ++this._sessionId;
     this.currentTiltDeg = null;
     this.el.modal.hidden = false;
+    document.body.style.overflow = 'hidden';
+    this._setBackgroundInert(true);
     this.el.levelPill.hidden = true;
     this.el.statusText.textContent = 'Starting camera…';
     this.el.snapBtn.disabled = true;
@@ -56,7 +60,9 @@ export class CameraModal {
       }
       if (e.key === 'Tab') {
         const focusables = Array.from(
-          this.el.modal.querySelectorAll('button:not([disabled]), [tabindex]:not([tabindex="-1"])'),
+          this.el.modal.querySelectorAll(
+            'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), iframe, [tabindex]:not([tabindex="-1"])',
+          ),
         ).filter((el) => !el.hidden && el.offsetParent !== null);
         if (!focusables.length) return;
         const first = focusables[0];
@@ -73,7 +79,13 @@ export class CameraModal {
         }
       }
     };
+    this._pagehideHandler = () => this.close();
+    this._visibilityHandler = () => {
+      if (document.hidden) this.close();
+    };
     window.addEventListener('keydown', this._keyHandler);
+    window.addEventListener('pagehide', this._pagehideHandler);
+    document.addEventListener('visibilitychange', this._visibilityHandler);
     this.el.closeBtn?.focus();
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -121,6 +133,11 @@ export class CameraModal {
         }
       }
       if (sessionId !== this._sessionId) return;
+      if (this.orientationHandler) {
+        window.removeEventListener('deviceorientation', this.orientationHandler);
+        this.orientationHandler = null;
+      }
+      this.el.levelPill.hidden = true;
       this.el.snapBtn.disabled = true;
       this.el.statusText.textContent = `Camera permission denied or unavailable (${err.name}). Use Select Photos instead.`;
     }
@@ -132,6 +149,14 @@ export class CameraModal {
     if (this._keyHandler) {
       window.removeEventListener('keydown', this._keyHandler);
       this._keyHandler = null;
+    }
+    if (this._pagehideHandler) {
+      window.removeEventListener('pagehide', this._pagehideHandler);
+      this._pagehideHandler = null;
+    }
+    if (this._visibilityHandler) {
+      document.removeEventListener('visibilitychange', this._visibilityHandler);
+      this._visibilityHandler = null;
     }
     if (this.stream) {
       this.stream.getTracks().forEach((t) => t.stop());
@@ -147,10 +172,20 @@ export class CameraModal {
     this.el.snapBtn.classList.remove('btn--ready');
     this._lastHudHtml = '';
     this.el.modal.hidden = true;
+    document.body.style.overflow = '';
+    this._setBackgroundInert(false);
     if (this._lastFocused && this._lastFocused.isConnected) {
       this._lastFocused.focus();
     }
     this._lastFocused = null;
+  }
+
+  _setBackgroundInert(inert) {
+    document
+      .querySelectorAll('header.site-header, main.main-content, footer.site-footer, #mobile-sticky-cta')
+      .forEach((el) => {
+        if ('inert' in el) el.inert = inert;
+      });
   }
 
   captureFrame() {

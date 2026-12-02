@@ -130,12 +130,14 @@ async function loadStatus(token, attempt = 0) {
     showError(
       err.status === 404
         ? 'Your order is still confirming or the status link is invalid. Click Refresh Status to check again.'
-        : err.message || 'Could not load order status.',
+        : err.status === 401
+          ? 'This order status link is invalid. Open the private status link from your checkout confirmation or receipt email.'
+          : err.message || 'Could not load order status.',
       isTokenIssue
         ? 'A valid private status link is required to view order progress.'
         : 'Temporary error checking order status. Click Refresh Status to try again.',
     );
-    if (refreshWrapEl) refreshWrapEl.hidden = false;
+    if (refreshWrapEl) refreshWrapEl.hidden = err.status === 401;
   }
 }
 

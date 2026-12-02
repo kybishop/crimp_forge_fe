@@ -372,6 +372,11 @@ export function renderQrCodeSvg(text, { label = 'QR code to open this page on yo
     }
   }
 
-  const safeLabel = String(label).replace(/"/g, '&quot;');
+  const safeLabel = String(label)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
   return `<svg viewBox="0 0 ${total} ${total}" class="phone-handoff__qr-svg" role="img" aria-label="${safeLabel}" shape-rendering="crispEdges"><rect width="${total}" height="${total}" fill="#ffffff" rx="1.5"/><path d="${parts.join('')}" fill="#0f1318"/></svg>`;
 }

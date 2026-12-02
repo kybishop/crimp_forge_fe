@@ -18,6 +18,7 @@ import {
   createCustomOrderCheckout,
   extractSpecTokenFromHash,
   fetchSavedSpec,
+  isValidEmail,
   saveSpecLead,
   validateSpecForOrdering,
 } from './ui/orderClient.js';
@@ -189,7 +190,10 @@ function formatCheckoutBtnText() {
 let turnstileToken = null;
 let turnstileWidgetId = null;
 let turnstileErrored = false;
+let turnstileNeedsReset = false;
 let turnstileScriptLoading = false;
+let checkoutInFlight = false;
+let checkoutGen = 0;
 
 let saveSpecTurnstileToken = null;
 let saveSpecTurnstileWidgetId = null;
@@ -199,6 +203,23 @@ let saveSpecLastTriggerEl = null;
 let saveSpecInFlight = false;
 let saveSpecSubmitGen = 0;
 let specLoadGen = 0;
+
+function invalidatePendingCheckout() {
+  checkoutGen += 1;
+  if (checkoutInFlight) {
+    checkoutInFlight = false;
+    resetCheckoutButton();
+    resetTurnstileWidget();
+  }
+}
+
+function setBackgroundInert(inert) {
+  document
+    .querySelectorAll('header.site-header, main.main-content, footer.site-footer, #mobile-sticky-cta')
+    .forEach((el) => {
+      if ('inert' in el) el.inert = inert;
+    });
+}
 
 function loadTurnstileScript(onReady, onError) {
   if (window.turnstile) {
@@ -258,6 +279,12 @@ function ensureTurnstileWidget() {
   if (dom.resultsSection?.hidden || isCheckoutBlocked()) return;
 
   dom.turnstileWidget.hidden = false;
+  if (turnstileWidgetId !== null) {
+    if (turnstileNeedsReset || turnstileErrored) {
+      resetTurnstileWidget();
+    }
+    return;
+  }
 
   const renderWidget = () => {
     if (!window.turnstile || turnstileWidgetId !== null || dom.resultsSection?.hidden || isCheckoutBlocked()) return;
@@ -270,6 +297,7 @@ function ensureTurnstileWidget() {
       callback: (token) => {
         turnstileToken = token;
         turnstileErrored = false;
+        turnstileNeedsReset = false;
       },
       'expired-callback': () => {
         turnstileToken = null;
@@ -375,12 +403,19 @@ function resetSaveSpecTurnstileWidget() {
 function resetTurnstileWidget() {
   turnstileToken = null;
   turnstileErrored = false;
-  if (window.turnstile && turnstileWidgetId !== null) {
-    try {
-      window.turnstile.reset(turnstileWidgetId);
-    } catch {
-      // Ignore reset errors if widget was unmounted
-    }
+  if (turnstileWidgetId === null) {
+    turnstileNeedsReset = false;
+    return;
+  }
+  if (dom.resultsSection?.hidden || dom.turnstileWidget?.hidden || isCheckoutBlocked() || !window.turnstile) {
+    turnstileNeedsReset = true;
+    return;
+  }
+  turnstileNeedsReset = false;
+  try {
+    window.turnstile.reset(turnstileWidgetId);
+  } catch {
+    // Ignore reset errors if widget was unmounted
   }
 }
 
@@ -504,8 +539,11 @@ const editor = new CanvasEditor(dom.editorCanvas, {
   onCardCornersChange: (cornersPx, committed) => {
     const shot = getActiveShot();
     if (!shot) return;
-    const calib = buildCardCalibration(cornersPx, shot.sourceW, shot.sourceH, shot.focalLength35mm);
+    const calib = buildCardCalibration(cornersPx, shot.sourceW, shot.sourceH, shot.focalLength35mm, {
+      preserveCornerOrder: true,
+    });
     if (!calib) return;
+    invalidatePendingCheckout();
     shot.calibration = calib;
     shot.calibrationManuallyEdited = true;
 
@@ -520,6 +558,7 @@ const editor = new CanvasEditor(dom.editorCanvas, {
   onFingerChange: (id, updatedFinger) => {
     const shot = getActiveShot();
     if (!shot) return;
+    invalidatePendingCheckout();
     shot.fingersManuallyEdited = true;
     shot.fingers = { ...shot.fingers, [id]: updatedFinger };
     recomputeShotMetrics(shot);
@@ -621,7 +660,9 @@ async function restoreDevSessionIfPresent() {
 
       const manualCalib =
         item.calibrationManuallyEdited && Array.isArray(item.cardCornersPx) && item.cardCornersPx.length === 4
-          ? buildCardCalibration(item.cardCornersPx, shot.sourceW, shot.sourceH, shot.focalLength35mm)
+          ? buildCardCalibration(item.cardCornersPx, shot.sourceW, shot.sourceH, shot.focalLength35mm, {
+              preserveCornerOrder: true,
+            })
           : null;
 
       if (manualCalib) {
@@ -699,7 +740,9 @@ function handleSaveSpecModalKeydown(e) {
 
   if (e.key !== 'Tab') return;
   const focusable = Array.from(
-    modal.querySelectorAll('button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'),
+    modal.querySelectorAll(
+      'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), iframe, [tabindex]:not([tabindex="-1"])',
+    ),
   ).filter((el) => el.offsetParent !== null);
   if (focusable.length === 0) return;
 
@@ -724,11 +767,36 @@ function closeSaveSpecModal({ restoreFocus = true } = {}) {
   if (!m?.modal || m.modal.hidden) return;
   m.modal.hidden = true;
   document.body.style.overflow = '';
+  setBackgroundInert(false);
   document.removeEventListener('keydown', handleSaveSpecModalKeydown);
   if (restoreFocus && saveSpecLastTriggerEl instanceof HTMLElement && saveSpecLastTriggerEl.isConnected) {
     saveSpecLastTriggerEl.focus({ preventScroll: true });
   }
   saveSpecLastTriggerEl = null;
+}
+
+function resetSessionTransientUI() {
+  invalidatePendingCheckout();
+  saveSpecSubmitGen += 1;
+  saveSpecInFlight = false;
+  setSaveSpecPollDisabled(false);
+  closeSaveSpecModal({ restoreFocus: false });
+  if (dom.saveSpecModal?.emailInput) {
+    dom.saveSpecModal.emailInput.value = '';
+  }
+  resetSaveSpecPoll();
+  setSaveSpecStatus('');
+  resetSaveSpecTurnstileWidget();
+  state.handTipDismissed = false;
+  if (dom.baselineDetails) {
+    dom.baselineDetails.open = false;
+  }
+  if (dom.shotTrayHandTip) {
+    dom.shotTrayHandTip.hidden = true;
+    dom.shotTrayHandTip.innerHTML = '';
+    dom.shotTrayHandTip.dataset.tipKey = '';
+  }
+  closeAllPopovers();
 }
 
 function resetSaveSpecPoll() {
@@ -763,16 +831,7 @@ async function hydrateSavedSpecFromToken(token, { replaceExisting = false } = {}
 
     if (replaceExisting) {
       state.sessionGen += 1;
-      saveSpecSubmitGen += 1;
-      saveSpecInFlight = false;
-      setSaveSpecPollDisabled(false);
-      closeSaveSpecModal({ restoreFocus: false });
-      if (dom.saveSpecModal?.emailInput) {
-        dom.saveSpecModal.emailInput.value = '';
-      }
-      resetSaveSpecPoll();
-      setSaveSpecStatus('');
-      resetSaveSpecTurnstileWidget();
+      resetSessionTransientUI();
       if (state.shots.length > 0) {
         state.shots.forEach(releaseShotResources);
         state.shots = [];
@@ -830,8 +889,12 @@ function init() {
     }
   });
   window.addEventListener('pageshow', (event) => {
-    resetCheckoutButton();
+    if (!checkoutInFlight) {
+      resetCheckoutButton();
+    }
     if (event.persisted) {
+      checkoutInFlight = false;
+      resetCheckoutButton();
       resetTurnstileWidget();
       resetSaveSpecTurnstileWidget();
     }
@@ -858,6 +921,7 @@ function bindControls() {
       const shot = getActiveShot();
       const nextHand = btn.dataset.hand;
       if (!shot || nextHand === shot.hand) return;
+      invalidatePendingCheckout();
       shot.hand = nextHand;
       shot.handAuto = false;
       swapFingerLabels(shot);
@@ -882,6 +946,7 @@ function bindControls() {
       return;
     }
     specLoadGen += 1;
+    closeAllPopovers();
     const existingShots = state.shots.filter((s) => !s.isDemo).length;
     trackEvent('camera_opened', { source, existingShots });
     cameraModal.open();
@@ -955,6 +1020,7 @@ function bindControls() {
     devRestoreGen += 1;
     specLoadGen += 1;
     state.sessionGen += 1;
+    resetSessionTransientUI();
     trackEvent('demo_loaded', { source });
     const { canvas, focalLength35mm } = renderSampleDemoCanvas();
     addDecodedCanvasAsShot(canvas, focalLength35mm, true, true);
@@ -1361,8 +1427,10 @@ function bindControls() {
       m.submitBtn.disabled = true;
       m.submitBtn.textContent = 'Sending...';
     }
+    closeAllPopovers();
     m.modal.hidden = false;
     document.body.style.overflow = 'hidden';
+    setBackgroundInert(true);
     document.addEventListener('keydown', handleSaveSpecModalKeydown);
     ensureSaveSpecTurnstileWidget();
     requestAnimationFrame(() => m.emailInput?.focus());
@@ -1389,13 +1457,7 @@ function bindControls() {
     if (saveSpecInFlight || !state.combinedMetrics || !m?.emailInput || !m.submitBtn) return;
 
     const email = m.emailInput.value.trim();
-    if (
-      !email ||
-      email.length > 254 ||
-      !/^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/.test(
-        email,
-      )
-    ) {
+    if (!isValidEmail(email)) {
       setSaveSpecStatus('Please enter a valid email address.', 'error');
       m.emailInput.focus();
       return;
@@ -1491,6 +1553,7 @@ function bindControls() {
   };
 
   dom.orderInsertKitCheck?.addEventListener('change', () => {
+    invalidatePendingCheckout();
     const checked = Boolean(dom.orderInsertKitCheck.checked);
     syncOrderBumpUI();
     trackEvent('order_bump_toggled', { checked, qty: checked ? 1 : 0 });
@@ -1501,6 +1564,7 @@ function bindControls() {
   dom.resetMarkersBtn?.addEventListener('click', () => {
     const shot = getActiveShot();
     if (!shot) return;
+    invalidatePendingCheckout();
     shot.handAuto = true;
     shot.baselineAngleDeg = 0;
     shot.calibrationManuallyEdited = false;
@@ -1514,6 +1578,7 @@ function bindControls() {
   dom.baselineSlider.addEventListener('input', () => {
     const shot = getActiveShot();
     if (!shot) return;
+    invalidatePendingCheckout();
     const deg = parseFloat(dom.baselineSlider.value) || 0;
     shot.baselineAngleDeg = deg;
     dom.baselineVal.textContent = Math.abs(deg) < 0.05 ? '0.0°' : `${deg > 0 ? '+' : ''}${deg.toFixed(1)}°`;
@@ -1523,6 +1588,7 @@ function bindControls() {
   dom.baselineResetBtn.addEventListener('click', () => {
     const shot = getActiveShot();
     if (!shot) return;
+    invalidatePendingCheckout();
     shot.baselineAngleDeg = 0;
     dom.baselineSlider.value = '0';
     dom.baselineVal.textContent = '0.0°';
@@ -1581,7 +1647,7 @@ function bindControls() {
   }
 
   dom.orderCheckoutBtn?.addEventListener('click', async () => {
-    if (!state.combinedMetrics) return;
+    if (checkoutInFlight || !state.combinedMetrics) return;
     const blockReason = isCheckoutBlocked();
     if (blockReason) {
       setOrderCardNote(blockReason);
@@ -1600,7 +1666,7 @@ function bindControls() {
     if (SITE_CONFIG.TURNSTILE_SITE_KEY && !turnstileToken) {
       if (turnstileWidgetId === null) {
         ensureTurnstileWidget();
-      } else if (turnstileErrored) {
+      } else if (turnstileErrored || turnstileNeedsReset) {
         resetTurnstileWidget();
       }
       const msg = 'Please complete the bot check above, then click Order again.';
@@ -1614,6 +1680,8 @@ function bindControls() {
     turnstileToken = null;
     const shotsCount = state.shots.length || state.combinedMetrics.multiShot?.shotCount || 1;
     const resumedFromEmail = Boolean(state.savedSpecSession);
+    const myCheckoutGen = ++checkoutGen;
+    checkoutInFlight = true;
 
     dom.orderCheckoutBtn.disabled = true;
     dom.orderCheckoutBtn.textContent = 'Starting Stripe Checkout...';
@@ -1629,6 +1697,7 @@ function bindControls() {
           insertKitQuantity: insertKitQty,
         },
       });
+      if (myCheckoutGen !== checkoutGen) return;
       const parsedUrl = new URL(checkoutUrl);
       if (
         parsedUrl.protocol !== 'https:' ||
@@ -1644,6 +1713,8 @@ function bindControls() {
       });
       window.location.assign(parsedUrl.toString());
     } catch (err) {
+      if (myCheckoutGen !== checkoutGen) return;
+      checkoutInFlight = false;
       setOrderCardNote(err.message || 'Could not start checkout.');
       showToast(err.message || 'Could not start checkout.');
       resetCheckoutButton();
@@ -1868,6 +1939,7 @@ function createThumbnailDataUrl(srcCanvas) {
 }
 
 function addDecodedCanvasAsShot(canvas, focalLength35mm = null, isDemo = false, shouldScroll = false, fileHash = null) {
+  invalidatePendingCheckout();
   state.savedSpecSession = null;
 
   if (isDemo || (state.shots.length === 1 && state.shots[0].isDemo)) {
@@ -1946,6 +2018,7 @@ function selectShot(shotId, { restoreTrayFocus = false } = {}) {
 function removeShot(shotId, { restoreTrayFocus = false } = {}) {
   const idx = state.shots.findIndex((s) => s.id === shotId);
   if (idx < 0) return;
+  invalidatePendingCheckout();
   const [removed] = state.shots.splice(idx, 1);
   releaseShotResources(removed);
 
@@ -1964,15 +2037,6 @@ function removeShot(shotId, { restoreTrayFocus = false } = {}) {
 function clearAllShots() {
   devRestoreGen += 1;
   specLoadGen += 1;
-  saveSpecSubmitGen += 1;
-  saveSpecInFlight = false;
-  setSaveSpecPollDisabled(false);
-  closeSaveSpecModal({ restoreFocus: false });
-  if (dom.saveSpecModal?.emailInput) {
-    dom.saveSpecModal.emailInput.value = '';
-  }
-  resetSaveSpecPoll();
-  setSaveSpecStatus('');
   state.sessionGen += 1;
   state.shots.forEach(releaseShotResources);
   state.shots = [];
@@ -1981,7 +2045,6 @@ function clearAllShots() {
   state.savedSpecSession = null;
   state.trackedResultsReady = false;
   state.trackedGuaranteeUnlocked = false;
-  state.handTipDismissed = false;
   editor.clear();
   dom.workspaceSection.hidden = true;
   dom.resultsSection.hidden = true;
@@ -1999,20 +2062,11 @@ function clearAllShots() {
     dom.edgeDiagnosis.innerHTML = '';
   }
   syncEdgePreviewNote();
-  if (dom.baselineDetails) {
-    dom.baselineDetails.open = false;
-  }
-  closeAllPopovers();
   dom.shotTray.hidden = true;
   dom.shotTrayList.innerHTML = '';
   dom.shotTrayList.dataset.layoutKey = '';
-  if (dom.shotTrayHandTip) {
-    dom.shotTrayHandTip.hidden = true;
-    dom.shotTrayHandTip.innerHTML = '';
-    dom.shotTrayHandTip.dataset.tipKey = '';
-  }
+  resetSessionTransientUI();
   resetTurnstileWidget();
-  resetSaveSpecTurnstileWidget();
   if (dom.turnstileWidget) {
     dom.turnstileWidget.hidden = true;
   }
@@ -2039,10 +2093,10 @@ function runFullDetectionForShot(shot) {
     shot.cardDetected = false;
     shot.cardConfidence = 0;
     shot.cardInfo = { ...cardRes, detected: false, confidence: 0, method: 'fallback' };
-    const cw = shot.sourceW * 0.45;
-    const ch = cw / CARD.ASPECT_RATIO;
+    const ch = Math.min((shot.sourceW * 0.45) / CARD.ASPECT_RATIO, shot.sourceH * 0.46);
+    const cw = ch * CARD.ASPECT_RATIO;
     const x0 = (shot.sourceW - cw) * 0.5;
-    const y0 = shot.sourceH * 0.14;
+    const y0 = Math.max(8, shot.sourceH * 0.14);
     shot.calibration = buildCardCalibration(
       [
         { x: x0, y: y0 },
@@ -2220,8 +2274,8 @@ function syncFinalCtaMode() {
       dom.finalCtaHeading.textContent = 'Ready to build your custom Unlevel Alpha?';
     }
     if (dom.finalCtaBody) {
-      dom.finalCtaBody.innerHTML =
-        'Your millimeter profile is measured and ready. Jump back up to review your kit and check out for <strong>$110 all-in</strong> with Free US Shipping.';
+      const unitPrice = SITE_CONFIG.UNIT_PRICE_USD || 110;
+      dom.finalCtaBody.innerHTML = `Your millimeter profile is measured and ready. Jump back up to review your kit and check out for <strong>$${unitPrice} all-in</strong> with Free US Shipping.`;
     }
     if (dom.finalCtaScanBtn) {
       dom.finalCtaScanBtn.textContent = 'Back to My Custom Order ↑';
@@ -2237,8 +2291,8 @@ function syncFinalCtaMode() {
     dom.finalCtaHeading.textContent = 'Measure your hand in 30 seconds';
   }
   if (dom.finalCtaBody) {
-    dom.finalCtaBody.innerHTML =
-      "Scanning is 100% free and stays on your device. Download and keep your 1:1 spec sheet even if you don't order. Ready to build? Custom double-sided Unlevel Alpha kits are <strong>$110 all-in</strong> with Free US Shipping.";
+    const unitPrice = SITE_CONFIG.UNIT_PRICE_USD || 110;
+    dom.finalCtaBody.innerHTML = `Scanning is 100% free and stays on your device. Download and keep your 1:1 spec sheet even if you don't order. Ready to build? Custom double-sided Unlevel Alpha kits are <strong>$${unitPrice} all-in</strong> with Free US Shipping.`;
   }
   if (dom.finalCtaScanBtn) {
     dom.finalCtaScanBtn.textContent = 'Scan My Hand Free (30s)';
@@ -2412,8 +2466,11 @@ function renderShotTray({ restoreFocus = false } = {}) {
       cardEl.classList.toggle('shot-card--q-poor', vm.qualityGrade === 'poor');
       cardEl.classList.toggle('shot-card--bad', vm.warnCls === 'shot-card--bad');
       cardEl.classList.toggle('shot-card--warn', vm.warnCls === 'shot-card--warn');
-      if (vm.isActive) cardEl.setAttribute('aria-current', 'true');
-      else cardEl.removeAttribute('aria-current');
+      const selectBtn = cardEl.querySelector('.shot-card__select');
+      if (selectBtn) {
+        if (vm.isActive) selectBtn.setAttribute('aria-current', 'true');
+        else selectBtn.removeAttribute('aria-current');
+      }
 
       const gradeEl = cardEl.querySelector('.shot-card__grade');
       if (gradeEl) {
@@ -2452,17 +2509,19 @@ function renderShotTray({ restoreFocus = false } = {}) {
           ? `<span class="shot-card__badge${vm.badgeBad ? ' shot-card__badge--bad' : ''}">${vm.badgeText}</span>`
           : '';
         return `
-          <div class="shot-card shot-card--q-${vm.qualityGrade} ${vm.isActive ? 'shot-card--active' : ''} ${vm.warnCls}" role="listitem" data-shot-id="${vm.shot.id}" tabindex="0"${vm.isActive ? ' aria-current="true"' : ''}>
+          <div class="shot-card shot-card--q-${vm.qualityGrade} ${vm.isActive ? 'shot-card--active' : ''} ${vm.warnCls}" role="listitem" data-shot-id="${vm.shot.id}">
             <div class="shot-card__grade-wrap">
               <button type="button" class="shot-card__grade shot-card__grade--${vm.qualityGrade}" aria-expanded="false" aria-describedby="shot-tip-${vm.shot.id}">${vm.qualityLabel}</button>
               <div id="shot-tip-${vm.shot.id}" class="shot-card__grade-tip" role="tooltip">${vm.gradeTipHtml}</div>
             </div>
-            <img class="shot-card__thumb" src="${vm.shot.thumbUrl}" alt="Shot ${vm.index + 1}" />
-            <div class="shot-card__meta">
-              <span class="shot-card__title">Shot ${vm.index + 1}</span>
-              <span class="shot-card__sub">${vm.subText}</span>
-              ${badgeHtml}
-            </div>
+            <button type="button" class="shot-card__select" data-select-shot="${vm.shot.id}"${vm.isActive ? ' aria-current="true"' : ''}>
+              <img class="shot-card__thumb" src="${vm.shot.thumbUrl}" alt="Shot ${vm.index + 1}" />
+              <span class="shot-card__meta">
+                <span class="shot-card__title">Shot ${vm.index + 1}</span>
+                <span class="shot-card__sub">${vm.subText}</span>
+                ${badgeHtml}
+              </span>
+            </button>
             <button type="button" class="shot-card__remove" data-remove-shot="${vm.shot.id}" aria-label="Remove Shot ${vm.index + 1}" title="Remove photo">×</button>
           </div>
         `;
@@ -2472,18 +2531,10 @@ function renderShotTray({ restoreFocus = false } = {}) {
     dom.shotTrayList.innerHTML = cardsHtml;
     dom.shotTrayList.dataset.layoutKey = layoutKey;
 
-    // Bind click / keyboard handlers on shot cards, quality grade tips, & remove buttons
-    dom.shotTrayList.querySelectorAll('[data-shot-id]').forEach((el) => {
-      el.addEventListener('click', (e) => {
-        if (e.target.closest('[data-remove-shot]') || e.target.closest('.shot-card__grade-wrap')) return;
-        selectShot(el.dataset.shotId, { restoreTrayFocus: true });
-      });
-      el.addEventListener('keydown', (e) => {
-        if (e.target.closest('[data-remove-shot]') || e.target.closest('.shot-card__grade-wrap')) return;
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          selectShot(el.dataset.shotId, { restoreTrayFocus: true });
-        }
+    // Bind click handlers on sibling shot select buttons, quality grade tips, & remove buttons
+    dom.shotTrayList.querySelectorAll('[data-select-shot]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectShot(btn.dataset.selectShot, { restoreTrayFocus: true });
       });
     });
 
@@ -2510,7 +2561,7 @@ function renderShotTray({ restoreFocus = false } = {}) {
     });
 
     if (trayHadFocus && state.activeShotId) {
-      dom.shotTrayList.querySelector(`[data-shot-id="${state.activeShotId}"]`)?.focus({ preventScroll: true });
+      dom.shotTrayList.querySelector(`[data-select-shot="${state.activeShotId}"]`)?.focus({ preventScroll: true });
     }
   }
 
@@ -2531,7 +2582,8 @@ function renderShotTray({ restoreFocus = false } = {}) {
   } else if (ms?.unreliable) {
     nudgeMsg = "Couldn't read your card and 4 fingers clearly. Retake a photo above, or drag the dots into place.";
   } else if (ms?.hasUnreliableShots) {
-    nudgeMsg = `${ms.usedCount} of ${count} photos used (1 unclear photo excluded). Remove the flagged photo or drag its dots into place.`;
+    const excluded = Math.max(1, count - ms.usedCount);
+    nudgeMsg = `${ms.usedCount} of ${count} photos used (${excluded} unclear photo${excluded === 1 ? '' : 's'} excluded). Remove the flagged photo${excluded === 1 ? '' : 's'} or drag ${excluded === 1 ? 'its' : 'their'} dots into place.`;
   } else if (usedCount === 1) {
     nudgeMsg =
       'Instant result ready! For tighter accuracy, lift your hand, relax, and add 2 more photos (or your other hand) to average out variation.';
@@ -2679,7 +2731,7 @@ function renderResults() {
           ? `<span class="spec-card__spread" title="Cross-photo standard deviation">±${formatVal(spreadVal)}</span>`
           : '';
       return `
-        <div class="spec-card" style="--accent: ${meta.color}">
+        <div class="spec-card spec-card--${id}">
           <div class="spec-card__top">
             <span class="spec-card__dot"></span>
             <span class="spec-card__name">${meta.label}</span>
@@ -2734,7 +2786,6 @@ function renderResults() {
   renderGuaranteeStatus(ms);
 
   setOrderCardNote('');
-  const isSavedSession = Boolean(state.savedSpecSession && state.shots.length === 0);
   if (!isCheckoutBlocked()) {
     ensureTurnstileWidget();
     if (!isSavedSession && !state.trackedResultsReady) {
