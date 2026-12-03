@@ -22,7 +22,7 @@
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
 
-    <link rel="stylesheet" href="./styles.css?v=78" />
+    <link rel="stylesheet" href="./styles.css?v=79" />
 
     <!-- Structured Data for Search Engines -->
     <script type="application/ld+json">
@@ -1067,27 +1067,29 @@
                 </div>
 
                 <div>
-                  <div class="order-card__options">
-                    <!-- Highlighted Checkbox Order Bump -->
-                    <div id="order-insert-bump" class="order-bump">
-                      <label class="order-bump__label" for="order-insert-kit-check">
-                        <input id="order-insert-kit-check" type="checkbox" class="order-bump__checkbox" />
-                        <span class="order-bump__content">
-                          <span class="order-bump__top">
-                            <span class="order-bump__title">Add Extra Custom Insert Kit (10 mm + 5 mm)</span>
-                            <span class="order-addon-deal"><s>$20</s> <strong>+$10</strong> · Save 50%</span>
+                  <div id="order-checkout-pane">
+                    <div class="order-card__options">
+                      <!-- Highlighted Checkbox Order Bump -->
+                      <div id="order-insert-bump" class="order-bump">
+                        <label class="order-bump__label" for="order-insert-kit-check">
+                          <input id="order-insert-kit-check" type="checkbox" class="order-bump__checkbox" />
+                          <span class="order-bump__content">
+                            <span class="order-bump__top">
+                              <span class="order-bump__title">Add Extra Custom Insert Kit (10 mm + 5 mm)</span>
+                              <span class="order-addon-deal"><s>$20</s> <strong>+$10</strong> · Save 50%</span>
+                            </span>
+                            <span class="order-bump__desc">
+                              Custom-fit for smaller edge pulls. Ships free in the same box.
+                            </span>
                           </span>
-                          <span class="order-bump__desc">
-                            Custom-fit for smaller edge pulls. Ships free in the same box.
-                          </span>
-                        </span>
-                      </label>
+                        </label>
+                      </div>
                     </div>
                   </div>
 
                   <div id="turnstile-widget" class="turnstile-slot" hidden></div>
 
-                  <div class="order-card__foot">
+                  <div id="order-checkout-foot" class="order-card__foot">
                     <p id="order-card-note" class="order-card__note" hidden></p>
                     <div class="order-card__cta-row">
                       <button id="order-checkout-btn" type="button" class="btn btn--primary btn--lg">
@@ -1101,6 +1103,43 @@
                     <button id="order-save-spec-link" type="button" class="order-save-spec-link">
                       Not ready to order yet? Email me my spec sheet &amp; checkout link →
                     </button>
+                  </div>
+
+                  <div id="order-waitlist-pane" class="order-waitlist" hidden>
+                    <div class="order-waitlist__head">
+                      <span class="order-waitlist__badge">This Week's Batch Is Full</span>
+                      <p class="order-waitlist__lead">
+                        We fabricate Unlevel Alpha blocks in small weekly batches in Asheville, NC. Enter your email to
+                        save your exact millimeter profile and get notified as soon as next week's batch opens.
+                      </p>
+                    </div>
+                    <form id="order-waitlist-form" class="order-waitlist__form" novalidate>
+                      <div class="order-waitlist__row">
+                        <label class="sr-only" for="order-waitlist-email">Email address</label>
+                        <input
+                          id="order-waitlist-email"
+                          type="email"
+                          inputmode="email"
+                          autocomplete="email"
+                          placeholder="you@example.com"
+                          required
+                          class="order-waitlist__input"
+                        />
+                        <button id="order-waitlist-submit-btn" type="submit" class="btn btn--primary btn--lg">
+                          Join Next Week's Waitlist
+                        </button>
+                      </div>
+                      <p class="order-waitlist__privacy">
+                        Photos stay on your device. We only email your saved spec sheet and next-batch alert.
+                      </p>
+                      <p
+                        id="order-waitlist-status"
+                        class="save-spec-status"
+                        role="status"
+                        aria-live="polite"
+                        hidden
+                      ></p>
+                    </form>
                   </div>
                 </div>
               </div>

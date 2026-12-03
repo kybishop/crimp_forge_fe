@@ -127,6 +127,13 @@ const dom = {
   edgeDiagnosis: document.getElementById('edge-diagnosis'),
 
   orderCard: document.getElementById('order-card'),
+  orderCheckoutPane: document.getElementById('order-checkout-pane'),
+  orderCheckoutFoot: document.getElementById('order-checkout-foot'),
+  orderWaitlistPane: document.getElementById('order-waitlist-pane'),
+  waitlistForm: document.getElementById('order-waitlist-form'),
+  waitlistEmailInput: document.getElementById('order-waitlist-email'),
+  waitlistStatus: document.getElementById('order-waitlist-status'),
+  waitlistSubmitBtn: document.getElementById('order-waitlist-submit-btn'),
   turnstileWidget: document.getElementById('turnstile-widget'),
   orderInsertBump: document.getElementById('order-insert-bump'),
   orderInsertKitCheck: document.getElementById('order-insert-kit-check'),
@@ -202,6 +209,8 @@ let saveSpecTurnstileNeedsReset = false;
 let saveSpecLastTriggerEl = null;
 let saveSpecInFlight = false;
 let saveSpecSubmitGen = 0;
+let waitlistInFlight = false;
+let waitlistSubmitGen = 0;
 let specLoadGen = 0;
 
 function invalidatePendingCheckout() {
@@ -275,8 +284,9 @@ function loadTurnstileScript(onReady, onError) {
 
 function ensureTurnstileWidget() {
   const siteKey = SITE_CONFIG.TURNSTILE_SITE_KEY;
-  if (!SITE_CONFIG.ORDERING_ENABLED || !siteKey || !dom.turnstileWidget) return;
-  if (dom.resultsSection?.hidden || isCheckoutBlocked()) return;
+  if (!siteKey || !dom.turnstileWidget) return;
+  if (dom.resultsSection?.hidden) return;
+  if (SITE_CONFIG.ORDERING_ENABLED && isCheckoutBlocked()) return;
 
   dom.turnstileWidget.hidden = false;
   if (turnstileWidgetId !== null) {
@@ -287,7 +297,14 @@ function ensureTurnstileWidget() {
   }
 
   const renderWidget = () => {
-    if (!window.turnstile || turnstileWidgetId !== null || dom.resultsSection?.hidden || isCheckoutBlocked()) return;
+    if (
+      !window.turnstile ||
+      turnstileWidgetId !== null ||
+      dom.resultsSection?.hidden ||
+      (SITE_CONFIG.ORDERING_ENABLED && isCheckoutBlocked())
+    ) {
+      return;
+    }
     const widgetSize =
       dom.turnstileWidget.clientWidth > 0 && dom.turnstileWidget.clientWidth < 300 ? 'compact' : 'flexible';
     const widgetId = window.turnstile.render(dom.turnstileWidget, {
@@ -722,6 +739,14 @@ function updateBatchCountdownDisplay() {
 
 function setSaveSpecStatus(msg = '', kind = '') {
   const statusEl = dom.saveSpecModal?.status;
+  if (!statusEl) return;
+  statusEl.textContent = msg;
+  statusEl.hidden = !msg;
+  statusEl.className = `save-spec-status${kind ? ` save-spec-status--${kind}` : ''}`;
+}
+
+function setWaitlistStatus(msg = '', kind = '') {
+  const statusEl = dom.waitlistStatus;
   if (!statusEl) return;
   statusEl.textContent = msg;
   statusEl.hidden = !msg;
@@ -1642,9 +1667,90 @@ function bindControls() {
     });
   }
 
-  if (dom.orderCard && !SITE_CONFIG.ORDERING_ENABLED) {
-    dom.orderCard.hidden = true;
+  if (!SITE_CONFIG.ORDERING_ENABLED) {
+    if (dom.orderCheckoutPane) dom.orderCheckoutPane.hidden = true;
+    if (dom.orderCheckoutFoot) dom.orderCheckoutFoot.hidden = true;
+    if (dom.orderWaitlistPane) dom.orderWaitlistPane.hidden = false;
   }
+
+  dom.waitlistEmailInput?.addEventListener('input', () => {
+    if (waitlistInFlight) return;
+    setWaitlistStatus('');
+    if (dom.waitlistSubmitBtn) {
+      dom.waitlistSubmitBtn.disabled = false;
+      dom.waitlistSubmitBtn.textContent = "Join Next Week's Waitlist";
+    }
+  });
+
+  dom.waitlistForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (waitlistInFlight || !state.combinedMetrics || !dom.waitlistEmailInput || !dom.waitlistSubmitBtn) return;
+
+    const email = dom.waitlistEmailInput.value.trim();
+    if (!isValidEmail(email)) {
+      setWaitlistStatus('Please enter a valid email address.', 'error');
+      dom.waitlistEmailInput.focus();
+      return;
+    }
+
+    const hand = state.combinedMetrics.multiShot?.hand || getActiveShot()?.hand || 'right';
+    const isBilateral = Boolean(state.combinedMetrics.multiShot?.isBilateral);
+    const specPayload = JSON.parse(formatSpecJson(state.combinedMetrics, hand));
+    const check = validateSpecForOrdering(specPayload);
+    if (!check.ok) {
+      setWaitlistStatus(check.message, 'error');
+      return;
+    }
+
+    if (SITE_CONFIG.TURNSTILE_SITE_KEY && !turnstileToken) {
+      ensureTurnstileWidget();
+      setWaitlistStatus('Please complete the quick bot check above, then click Join again.', 'error');
+      return;
+    }
+
+    const tokenToSend = turnstileToken;
+    turnstileToken = null;
+    const mySubmitGen = ++waitlistSubmitGen;
+    waitlistInFlight = true;
+    setWaitlistStatus('');
+    dom.waitlistSubmitBtn.disabled = true;
+    dom.waitlistSubmitBtn.textContent = 'Saving...';
+    const qualitySummary = buildCurrentQualitySummary(specPayload);
+
+    try {
+      await saveSpecLead({
+        email,
+        specPayload,
+        qualitySummary,
+        turnstileToken: tokenToSend,
+        analyticsVisitorId: getVisitorId(),
+        source: 'batch_full_waitlist',
+      });
+      if (mySubmitGen !== waitlistSubmitGen) return;
+      setWaitlistStatus(
+        "You're on the waitlist! We emailed your saved millimeter profile and will notify you as soon as next week's batch opens.",
+        'success',
+      );
+      dom.waitlistSubmitBtn.textContent = 'On the Waitlist ✓';
+      trackEvent('spec_emailed', {
+        shots: qualitySummary.shot_count,
+        isBilateral,
+        grade: qualitySummary.grade,
+        source: 'batch_full_waitlist',
+      });
+      showToast("You're on next week's waitlist! Check your inbox.");
+    } catch (err) {
+      if (mySubmitGen !== waitlistSubmitGen) return;
+      setWaitlistStatus(err.message || 'Could not join the waitlist. Please try again.', 'error');
+      dom.waitlistSubmitBtn.disabled = false;
+      dom.waitlistSubmitBtn.textContent = "Join Next Week's Waitlist";
+    } finally {
+      if (mySubmitGen === waitlistSubmitGen) {
+        waitlistInFlight = false;
+        resetTurnstileWidget();
+      }
+    }
+  });
 
   dom.orderCheckoutBtn?.addEventListener('click', async () => {
     if (checkoutInFlight || !state.combinedMetrics) return;
@@ -2265,11 +2371,23 @@ function syncFinalCtaMode() {
   const hasRealProfile = state.shots.some((s) => !s.isDemo) || Boolean(state.savedSpecSession);
 
   if (hasRealProfile) {
+    dom.finalCtaSection.hidden = false;
     if (!SITE_CONFIG.ORDERING_ENABLED) {
-      dom.finalCtaSection.hidden = true;
+      if (dom.finalCtaHeading) {
+        dom.finalCtaHeading.textContent = "This week's batch is full — save your spot";
+      }
+      if (dom.finalCtaBody) {
+        dom.finalCtaBody.innerHTML =
+          "Your millimeter profile is ready. Jump back up to save your measurements and get notified the moment next week's batch opens.";
+      }
+      if (dom.finalCtaScanBtn) {
+        dom.finalCtaScanBtn.textContent = "Join Next Week's Waitlist ↑";
+      }
+      if (dom.finalCtaDemoBtn) {
+        dom.finalCtaDemoBtn.hidden = true;
+      }
       return;
     }
-    dom.finalCtaSection.hidden = false;
     if (dom.finalCtaHeading) {
       dom.finalCtaHeading.textContent = 'Ready to build your custom Unlevel Alpha?';
     }
