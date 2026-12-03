@@ -523,6 +523,79 @@ const mockFetch = async (url, init) => {
   assert(capturedLeadReq.body.email === 'climber@example.com', 'saveSpecLead trims email');
   assert(capturedLeadReq.body.turnstile_token === 'cf-lead-turnstile-tok', 'saveSpecLead sends turnstile_token');
   assert(capturedLeadReq.body.quality_summary.high_quality_count === 3, 'saveSpecLead sends quality_summary');
+  assert(!('source' in capturedLeadReq.body), 'saveSpecLead omits source when not provided');
+
+  let capturedWaitlistReq = null;
+  await saveSpecLead({
+    email: 'waitlist@example.com',
+    specPayload: validSpec,
+    qualitySummary: sampleQuality,
+    turnstileToken: 'cf-waitlist-turnstile',
+    analyticsVisitorId: '00000000-0000-4000-8000-000000000042',
+    source: '  batch_full_waitlist  ',
+    apiBaseUrl: 'https://api.crimpforge.com',
+    fetchImpl: async (url, init) => {
+      capturedWaitlistReq = { url, body: JSON.parse(init.body) };
+      return {
+        ok: true,
+        status: 201,
+        json: async () => ({ ok: true, spec_token: 'cf_spec_waitlist_token_12345' }),
+      };
+    },
+  });
+  assert(
+    capturedWaitlistReq.body.source === 'batch_full_waitlist',
+    'saveSpecLead trims and forwards optional batch_full_waitlist source',
+  );
+  assert(
+    capturedWaitlistReq.body.turnstile_token === 'cf-waitlist-turnstile' &&
+      capturedWaitlistReq.body.analytics_visitor_id === '00000000-0000-4000-8000-000000000042',
+    'saveSpecLead forwards turnstile_token and analytics_visitor_id with waitlist source',
+  );
+
+  for (const blankSource of ['   ', null, 123]) {
+    let blankReqBody = null;
+    await saveSpecLead({
+      email: 'blank@example.com',
+      specPayload: validSpec,
+      qualitySummary: sampleQuality,
+      source: blankSource,
+      apiBaseUrl: 'https://api.crimpforge.com',
+      fetchImpl: async (_url, init) => {
+        blankReqBody = JSON.parse(init.body);
+        return {
+          ok: true,
+          status: 201,
+          json: async () => ({ ok: true, spec_token: 'cf_spec_blank_src_123456' }),
+        };
+      },
+    });
+    assert(!('source' in blankReqBody), `saveSpecLead omits blank/non-string source (${String(blankSource)})`);
+  }
+
+  for (const [status, payload, expectedSubstr] of [
+    [403, { error: 'bot_verification_failed', message: 'Bot verification failed.' }, 'Bot verification failed'],
+    [429, { error: 'rate_limited', message: 'Please wait a minute.' }, 'wait a minute'],
+    [422, { error: 'validation_failed', message: 'Invalid email address.' }, 'Invalid email'],
+  ]) {
+    let caughtErr = null;
+    try {
+      await saveSpecLead({
+        email: 'waitlist@example.com',
+        specPayload: validSpec,
+        qualitySummary: sampleQuality,
+        source: 'batch_full_waitlist',
+        apiBaseUrl: 'https://api.crimpforge.com',
+        fetchImpl: async () => ({ ok: false, status, json: async () => payload }),
+      });
+    } catch (err) {
+      caughtErr = err;
+    }
+    assert(
+      caughtErr && caughtErr.status === status && caughtErr.message.includes(expectedSubstr),
+      `saveSpecLead preserves HTTP ${status} error status and message`,
+    );
+  }
 
   for (const [label, args] of [
     ['invalid email', { email: 'not-an-email', specPayload: validSpec, qualitySummary: sampleQuality }],

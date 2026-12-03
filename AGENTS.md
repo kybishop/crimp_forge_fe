@@ -8,7 +8,7 @@ This document defines the conventions, commit hygiene, and verification workflow
 
 - **100% Client-Side, Zero Bundler:** Pure ES modules, vanilla HTML/CSS, and TypedArrays. Do not introduce bundlers, frameworks, or heavy runtime dependencies unless explicitly requested.
 - **Privacy First:** Never upload user photos to any server. All computer vision, homography, and parallax math must stay 100% local in the browser; only numeric millimeter profiles are sent at checkout.
-- **Cache Busting:** When updating `styles.css`, `src/main.js`, or `src/orderPage.js`, keep the query-string cache-busting versions in `index.html` and `order.html` in sync.
+- **Cache Busting:** When updating `styles.css`, `src/main.js`, or `src/orderPage.js`, keep the query-string cache-busting versions in sync across `index.html`, `order.html`, `terms.html`, and `privacy.html`.
 
 ---
 
@@ -24,14 +24,20 @@ This document defines the conventions, commit hygiene, and verification workflow
 
 - **NEVER Hit Real External Services in Tests:** Automated tests must **never** make real network requests to Stripe, Resend, Cloudflare Turnstile, or any live backend API — always inject mocked `fetch` / stubbed dependencies.
 
-Run formatting checks and both verification suites before committing:
+Run formatting checks, syntax checks, and both verification suites before committing:
 
 ```bash
-npm run format:check
-node tests/verify_order_client.mjs
-node tests/verify_cv.mjs
+npm run ci
 ```
 
 To auto-format with Prettier, run `npm run format` (or `mise run format`).
 
 When changing layout, interactions, or responsive styles, visually inspect the live local dev server (`http://localhost:8000`) and check for zero browser console errors.
+
+---
+
+## 4. Code Review (CR) Loop
+
+- Before opening or finalizing a PR for meaningful feature, UI, or bugfix changes, run an iterative adversarial **code-review (CR) loop** using read-only `research` subagent(s).
+- Have the reviewer audit the diff for JS correctness/state bugs, API contract alignment with `crimp_forge`, XSS/privacy invariants, accessibility, responsive CSS, cache-busting sync, and test coverage.
+- Fix all Critical, High, and Medium findings (plus worthwhile Low fixes), re-run `npm run ci`, and run a follow-up verification CR round until zero Critical/High/Medium findings remain.

@@ -118,6 +118,7 @@ const dom = {
   qualityBadgeText: document.getElementById('quality-badge-text'),
   qualityBadgeTip: document.getElementById('quality-badge-tip'),
   savedSpecBanner: document.getElementById('saved-spec-banner'),
+  savedSpecBannerText: document.getElementById('saved-spec-banner-text'),
   savedSpecClearBtn: document.getElementById('saved-spec-clear-btn'),
   unreliableBanner: document.getElementById('unreliable-banner'),
   unreliableBannerText: document.getElementById('unreliable-banner-text'),
@@ -127,6 +128,13 @@ const dom = {
   edgeDiagnosis: document.getElementById('edge-diagnosis'),
 
   orderCard: document.getElementById('order-card'),
+  orderCheckoutPane: document.getElementById('order-checkout-pane'),
+  orderCheckoutFoot: document.getElementById('order-checkout-foot'),
+  orderWaitlistPane: document.getElementById('order-waitlist-pane'),
+  waitlistForm: document.getElementById('order-waitlist-form'),
+  waitlistEmailInput: document.getElementById('order-waitlist-email'),
+  waitlistStatus: document.getElementById('order-waitlist-status'),
+  waitlistSubmitBtn: document.getElementById('order-waitlist-submit-btn'),
   turnstileWidget: document.getElementById('turnstile-widget'),
   orderInsertBump: document.getElementById('order-insert-bump'),
   orderInsertKitCheck: document.getElementById('order-insert-kit-check'),
@@ -202,7 +210,29 @@ let saveSpecTurnstileNeedsReset = false;
 let saveSpecLastTriggerEl = null;
 let saveSpecInFlight = false;
 let saveSpecSubmitGen = 0;
+let waitlistInFlight = false;
+let waitlistSubmitGen = 0;
 let specLoadGen = 0;
+
+function resetWaitlistUI({ clearEmail = false } = {}) {
+  waitlistSubmitGen += 1;
+  const wasInFlight = waitlistInFlight;
+  waitlistInFlight = false;
+  setWaitlistStatus('');
+  if (dom.waitlistEmailInput) {
+    dom.waitlistEmailInput.disabled = false;
+    dom.waitlistEmailInput.removeAttribute('aria-invalid');
+    dom.waitlistEmailInput.removeAttribute('aria-describedby');
+    if (clearEmail) dom.waitlistEmailInput.value = '';
+  }
+  if (dom.waitlistSubmitBtn) {
+    dom.waitlistSubmitBtn.disabled = false;
+    dom.waitlistSubmitBtn.textContent = "Join Next Week's Waitlist";
+  }
+  if (wasInFlight) {
+    resetTurnstileWidget();
+  }
+}
 
 function invalidatePendingCheckout() {
   checkoutGen += 1;
@@ -211,6 +241,7 @@ function invalidatePendingCheckout() {
     resetCheckoutButton();
     resetTurnstileWidget();
   }
+  resetWaitlistUI({ clearEmail: false });
 }
 
 function setBackgroundInert(inert) {
@@ -275,7 +306,7 @@ function loadTurnstileScript(onReady, onError) {
 
 function ensureTurnstileWidget() {
   const siteKey = SITE_CONFIG.TURNSTILE_SITE_KEY;
-  if (!SITE_CONFIG.ORDERING_ENABLED || !siteKey || !dom.turnstileWidget) return;
+  if (!siteKey || !dom.turnstileWidget) return;
   if (dom.resultsSection?.hidden || isCheckoutBlocked()) return;
 
   dom.turnstileWidget.hidden = false;
@@ -430,19 +461,24 @@ function getActiveShot() {
 }
 
 function isCheckoutBlocked() {
+  const realPhotoMsg = SITE_CONFIG.ORDERING_ENABLED
+    ? 'Upload or snap a real photo of your hand before ordering a custom block.'
+    : "Upload or snap a real photo of your hand so we can save your real profile for next week's batch.";
   if (state.shots.length === 0 && !state.savedSpecSession) {
-    return 'Upload or snap a real photo of your hand before ordering a custom block.';
+    return realPhotoMsg;
   }
   const isDemoOnly = state.shots.length > 0 && state.shots.every((s) => s.isDemo);
   if (isDemoOnly) {
-    return 'Upload or snap a real photo of your hand before ordering a custom block.';
+    return realPhotoMsg;
   }
   const activeShot = getActiveShot();
   const ms = state.combinedMetrics?.multiShot;
   const isUnreliable = Boolean(ms ? ms.unreliable : activeShot?.qualityReport?.unreliable);
   if (isUnreliable) {
     return state.savedSpecSession && state.shots.length === 0
-      ? "We couldn't get a clean read from this saved scan. Snap a fresh overhead photo above before ordering."
+      ? SITE_CONFIG.ORDERING_ENABLED
+        ? "We couldn't get a clean read from this saved scan. Snap a fresh overhead photo above before ordering."
+        : "We couldn't get a clean read from this saved scan. Snap a fresh overhead photo above before joining the waitlist."
       : "We couldn't get a clean read on this photo. Retake it or drag the dots onto your card and fingertips first.";
   }
   return null;
@@ -728,6 +764,14 @@ function setSaveSpecStatus(msg = '', kind = '') {
   statusEl.className = `save-spec-status${kind ? ` save-spec-status--${kind}` : ''}`;
 }
 
+function setWaitlistStatus(msg = '', kind = '') {
+  const statusEl = dom.waitlistStatus;
+  if (!statusEl) return;
+  statusEl.textContent = msg;
+  statusEl.hidden = !msg;
+  statusEl.className = `save-spec-status${kind ? ` save-spec-status--${kind}` : ''}`;
+}
+
 function handleSaveSpecModalKeydown(e) {
   const modal = dom.saveSpecModal?.modal;
   if (!modal || modal.hidden) return;
@@ -777,6 +821,7 @@ function closeSaveSpecModal({ restoreFocus = true } = {}) {
 
 function resetSessionTransientUI() {
   invalidatePendingCheckout();
+  resetWaitlistUI({ clearEmail: true });
   saveSpecSubmitGen += 1;
   saveSpecInFlight = false;
   setSaveSpecPollDisabled(false);
@@ -858,7 +903,11 @@ async function hydrateSavedSpecFromToken(token, { replaceExisting = false } = {}
     syncFinalCtaMode();
     renderResults();
     dom.resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    showToast('Loaded your saved hand profile. Ready to order!');
+    showToast(
+      SITE_CONFIG.ORDERING_ENABLED
+        ? 'Loaded your saved hand profile. Ready to order!'
+        : 'Loaded your saved hand profile.',
+    );
     trackEvent('saved_spec_resumed', {
       isBilateral: Boolean(combinedMetrics.multiShot?.isBilateral),
       shots: combinedMetrics.multiShot?.shotCount || 1,
@@ -895,6 +944,7 @@ function init() {
     if (event.persisted) {
       checkoutInFlight = false;
       resetCheckoutButton();
+      resetWaitlistUI({ clearEmail: false });
       resetTurnstileWidget();
       resetSaveSpecTurnstileWidget();
     }
@@ -1044,7 +1094,7 @@ function bindControls() {
   dom.finalCtaScanBtn?.addEventListener('click', () => {
     const hasRealProfile = state.shots.some((s) => !s.isDemo) || Boolean(state.savedSpecSession);
     if (hasRealProfile && dom.orderCard && !dom.resultsSection?.hidden) {
-      trackEvent('final_cta_order_clicked');
+      trackEvent('final_cta_order_clicked', { mode: SITE_CONFIG.ORDERING_ENABLED ? 'checkout' : 'waitlist' });
       dom.orderCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
       dom.orderCard.classList.remove('hero-panel--pulse');
       void dom.orderCard.offsetWidth;
@@ -1526,7 +1576,7 @@ function bindControls() {
   });
 
   // Live Wednesday 9:00 AM ET batch shipping countdown beside the checkout CTA
-  if (dom.batchCountdownText) {
+  if (SITE_CONFIG.ORDERING_ENABLED && dom.batchCountdownText) {
     updateBatchCountdownDisplay();
     setInterval(() => {
       if (document.hidden || dom.resultsSection?.hidden) return;
@@ -1642,9 +1692,112 @@ function bindControls() {
     });
   }
 
-  if (dom.orderCard && !SITE_CONFIG.ORDERING_ENABLED) {
-    dom.orderCard.hidden = true;
+  if (!SITE_CONFIG.ORDERING_ENABLED) {
+    if (dom.orderCheckoutPane) dom.orderCheckoutPane.hidden = true;
+    if (dom.orderCheckoutFoot) dom.orderCheckoutFoot.hidden = true;
+    if (dom.orderWaitlistPane) dom.orderWaitlistPane.hidden = false;
+    if (dom.turnstileWidget && dom.waitlistForm) {
+      dom.waitlistForm.prepend(dom.turnstileWidget);
+    }
+    if (dom.savedSpecBannerText) {
+      dom.savedSpecBannerText.textContent =
+        'Your millimeter measurements and scan quality are loaded below, or upload new photos in Step 1 to update.';
+    }
   }
+
+  dom.waitlistEmailInput?.addEventListener('input', () => {
+    if (waitlistInFlight) return;
+    setWaitlistStatus('');
+    dom.waitlistEmailInput.removeAttribute('aria-invalid');
+    dom.waitlistEmailInput.removeAttribute('aria-describedby');
+    if (dom.waitlistSubmitBtn) {
+      dom.waitlistSubmitBtn.disabled = false;
+      dom.waitlistSubmitBtn.textContent = "Join Next Week's Waitlist";
+    }
+  });
+
+  dom.waitlistForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (waitlistInFlight || !state.combinedMetrics || !dom.waitlistEmailInput || !dom.waitlistSubmitBtn) return;
+
+    const blockReason = isCheckoutBlocked();
+    if (blockReason) {
+      setWaitlistStatus(blockReason, 'error');
+      showToast(blockReason);
+      return;
+    }
+
+    const email = dom.waitlistEmailInput.value.trim();
+    if (!isValidEmail(email)) {
+      setWaitlistStatus('Please enter a valid email address.', 'error');
+      dom.waitlistEmailInput.setAttribute('aria-invalid', 'true');
+      dom.waitlistEmailInput.setAttribute('aria-describedby', 'order-waitlist-status');
+      dom.waitlistEmailInput.focus();
+      return;
+    }
+
+    const hand = state.combinedMetrics.multiShot?.hand || getActiveShot()?.hand || 'right';
+    const isBilateral = Boolean(state.combinedMetrics.multiShot?.isBilateral);
+    const specPayload = JSON.parse(formatSpecJson(state.combinedMetrics, hand));
+    const check = validateSpecForOrdering(specPayload);
+    if (!check.ok) {
+      setWaitlistStatus(check.message, 'error');
+      return;
+    }
+
+    if (SITE_CONFIG.TURNSTILE_SITE_KEY && !turnstileToken) {
+      ensureTurnstileWidget();
+      setWaitlistStatus('Please complete the quick bot check above, then click Join again.', 'error');
+      return;
+    }
+
+    const tokenToSend = turnstileToken;
+    turnstileToken = null;
+    const mySubmitGen = ++waitlistSubmitGen;
+    waitlistInFlight = true;
+    setWaitlistStatus('');
+    dom.waitlistEmailInput.removeAttribute('aria-invalid');
+    dom.waitlistEmailInput.removeAttribute('aria-describedby');
+    dom.waitlistEmailInput.disabled = true;
+    dom.waitlistSubmitBtn.disabled = true;
+    dom.waitlistSubmitBtn.textContent = 'Saving...';
+    const qualitySummary = buildCurrentQualitySummary(specPayload);
+
+    try {
+      await saveSpecLead({
+        email,
+        specPayload,
+        qualitySummary,
+        turnstileToken: tokenToSend,
+        analyticsVisitorId: getVisitorId(),
+        source: 'batch_full_waitlist',
+      });
+      if (mySubmitGen !== waitlistSubmitGen) return;
+      setWaitlistStatus(
+        "You're on the waitlist! We emailed your saved millimeter profile and will notify you as soon as next week's batch opens.",
+        'success',
+      );
+      dom.waitlistSubmitBtn.textContent = 'On the Waitlist ✓';
+      trackEvent('spec_emailed', {
+        shots: qualitySummary.shot_count,
+        isBilateral,
+        grade: qualitySummary.grade,
+        source: 'batch_full_waitlist',
+      });
+      showToast("You're on next week's waitlist! Check your inbox.");
+    } catch (err) {
+      if (mySubmitGen !== waitlistSubmitGen) return;
+      setWaitlistStatus(err.message || 'Could not join the waitlist. Please try again.', 'error');
+      dom.waitlistSubmitBtn.disabled = false;
+      dom.waitlistSubmitBtn.textContent = "Join Next Week's Waitlist";
+    } finally {
+      if (mySubmitGen === waitlistSubmitGen) {
+        waitlistInFlight = false;
+        if (dom.waitlistEmailInput) dom.waitlistEmailInput.disabled = false;
+        resetTurnstileWidget();
+      }
+    }
+  });
 
   dom.orderCheckoutBtn?.addEventListener('click', async () => {
     if (checkoutInFlight || !state.combinedMetrics) return;
@@ -2265,11 +2418,23 @@ function syncFinalCtaMode() {
   const hasRealProfile = state.shots.some((s) => !s.isDemo) || Boolean(state.savedSpecSession);
 
   if (hasRealProfile) {
+    dom.finalCtaSection.hidden = false;
     if (!SITE_CONFIG.ORDERING_ENABLED) {
-      dom.finalCtaSection.hidden = true;
+      if (dom.finalCtaHeading) {
+        dom.finalCtaHeading.textContent = "This week's batch is full — save your spot";
+      }
+      if (dom.finalCtaBody) {
+        dom.finalCtaBody.textContent =
+          "Your millimeter profile is ready. Jump back up to save your measurements and get notified the moment next week's batch opens.";
+      }
+      if (dom.finalCtaScanBtn) {
+        dom.finalCtaScanBtn.textContent = "Join Next Week's Waitlist ↑";
+      }
+      if (dom.finalCtaDemoBtn) {
+        dom.finalCtaDemoBtn.hidden = true;
+      }
       return;
     }
-    dom.finalCtaSection.hidden = false;
     if (dom.finalCtaHeading) {
       dom.finalCtaHeading.textContent = 'Ready to build your custom Unlevel Alpha?';
     }
@@ -2704,7 +2869,9 @@ function renderResults() {
   let subtitleMsg = '';
   if (ms?.unreliable) {
     subtitleMsg = isSavedSession
-      ? "We couldn't get a clean read from this saved scan. Snap fresh photos above before ordering."
+      ? SITE_CONFIG.ORDERING_ENABLED
+        ? "We couldn't get a clean read from this saved scan. Snap fresh photos above before ordering."
+        : "We couldn't get a clean read from this saved scan. Snap fresh photos above before joining the waitlist."
       : "Couldn't get a clean read on this photo — drag the dots into place above or retake it.";
   } else if (isSavedSession) {
     subtitleMsg =
@@ -2942,7 +3109,9 @@ function renderQualityReport(shot, ms) {
       const reasons = (ms?.unreliableReasons?.length ? ms.unreliableReasons : report?.unreliableReasons) || [];
       const why = reasons.length ? `${reasons.join(' ')} ` : '';
       dom.unreliableBannerText.textContent = isSavedSession
-        ? `${why}We couldn't get a clean read from this saved scan. Snap a fresh overhead photo above before ordering.`
+        ? SITE_CONFIG.ORDERING_ENABLED
+          ? `${why}We couldn't get a clean read from this saved scan. Snap a fresh overhead photo above before ordering.`
+          : `${why}We couldn't get a clean read from this saved scan. Snap a fresh overhead photo above before joining the waitlist.`
         : `${why}Retake a flat overhead photo above, or drag the blue card corners and colored finger dots into place.`;
     }
   }

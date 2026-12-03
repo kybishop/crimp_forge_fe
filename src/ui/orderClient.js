@@ -298,6 +298,7 @@ export async function saveSpecLead({
   turnstileToken = null,
   analyticsVisitorId = null,
   holdbackReason = null,
+  source = null,
   apiBaseUrl = SITE_CONFIG.API_BASE_URL,
   fetchImpl = globalThis.fetch,
 }) {
@@ -329,6 +330,9 @@ export async function saveSpecLead({
   }
   if (typeof holdbackReason === 'string' && holdbackReason.trim()) {
     body.holdback_reason = holdbackReason.trim();
+  }
+  if (typeof source === 'string' && source.trim()) {
+    body.source = source.trim();
   }
 
   const res = await fetchImpl(`${base}/api/v1/leads`, {
