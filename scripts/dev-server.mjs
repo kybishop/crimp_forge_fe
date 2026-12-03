@@ -50,6 +50,8 @@ const MIME_TYPES = {
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
   '.ico': 'image/x-icon',
+  '.txt': 'text/plain; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8',
 };
 
 const DEV_RELOAD_SNIPPET = `
@@ -148,6 +150,8 @@ function resolveFilePath(urlPath) {
 
   if (decoded === '/' || decoded === '') decoded = '/index.html';
   if (decoded === '/order' || decoded === '/order/') decoded = '/order.html';
+  if (decoded === '/terms' || decoded === '/terms/') decoded = '/terms.html';
+  if (decoded === '/privacy' || decoded === '/privacy/') decoded = '/privacy.html';
 
   const normalized = path.posix.normalize(decoded);
   const segments = normalized.split('/').filter(Boolean);

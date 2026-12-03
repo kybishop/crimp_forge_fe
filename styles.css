@@ -3616,8 +3616,120 @@ h3 {
 .footer-inner {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
+  gap: 8px 18px;
+}
+
+.footer-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.footer-links a {
+  color: #bfb8ad;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.footer-links a:hover,
+.footer-links a:focus-visible {
+  color: #f4efe6;
+  text-decoration: underline;
+}
+
+.footer-links a:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* ==========================================================================
+   Legal Pages (Terms & Safety, Privacy)
+   ========================================================================== */
+.legal-page {
+  padding: 36px 0 56px;
+}
+
+.legal-card {
+  max-width: 780px;
+  margin: 0 auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: clamp(22px, 3.6vw, 38px);
+  color: var(--text-secondary);
+  line-height: 1.65;
+  font-size: 0.94rem;
+}
+
+.legal-card h1 {
+  margin: 6px 0 4px;
+  font-family: var(--display);
+  font-size: clamp(1.55rem, 3vw, 2.1rem);
+  line-height: 1.15;
+  color: var(--text);
+}
+
+.legal-meta {
+  margin: 0 0 20px;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.legal-card h2 {
+  margin: 26px 0 10px;
+  font-family: var(--display);
+  font-size: 1.08rem;
+  color: var(--text);
+}
+
+.legal-card p {
+  margin: 0 0 12px;
+}
+
+.legal-card ul {
+  margin: 0 0 14px;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
   gap: 8px;
+}
+
+.legal-card a {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.legal-card code {
+  font-family: var(--mono);
+  font-size: 0.84em;
+  background: var(--bg-stone);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 5px;
+  color: var(--text);
+}
+
+.legal-callout {
+  margin: 18px 0 22px;
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(217, 119, 6, 0.35);
+  border-left: 4px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+.legal-callout--calm {
+  border-color: rgba(21, 128, 61, 0.3);
+  border-left-color: var(--pine);
+  background: rgba(21, 128, 61, 0.08);
 }
 
 /* ==========================================================================
