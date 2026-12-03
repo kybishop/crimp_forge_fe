@@ -19,9 +19,11 @@ Tracks remaining photography, copy placeholders, environment configuration, depl
 ## 2. Proof, Load-Test Numbers & Copy Placeholders (Launch Blockers)
 
 - [ ] **Calibrated load-test figure:** Complete load-cell testing and replace `[Placeholder: Tested to ___ lbs]` in `index.html` (`#proof-section`).
-- [ ] **FAQ strength & guarantee numbers:** Replace temporary `500 lbs` / `200 lbs` placeholder values in `index.html` (`#faq-fit-guarantee`, marked with `<!-- TODO: Replace 500 lbs / 200 lbs placeholder numbers ... -->`) and align hero trust bullets with final tested specs.
+- [ ] **FAQ & Terms strength / guarantee numbers:** Replace temporary `500 lbs` / `200 lbs` placeholder values in `index.html` (`#faq-fit-guarantee`) and `terms.html` (working-load limit `<!-- TODO -->`) once calibrated load-cell testing is finalized, and align hero trust bullets with final tested specs.
 - [ ] **Real climber testimonials (#1 & #2):** Replace both `[Placeholder: Real climber quote ...]` blocks and `— [Climber Name] · [V-Grade / 5.x] · [City]` attributions in `index.html` (`#proof-section`) with real beta-tester quotes.
-- [ ] **Footer support & policy links:** Add support contact email (e.g. `support@crimpforge.com`), warranty/reprint summary, and privacy note to the footer in `index.html` and `order.html`.
+- [x] **Footer support & policy links:** Added `terms.html` (`/terms`), `privacy.html` (`/privacy`), and footer links across all pages.
+- [ ] **Legal review & `support@crimpforge.com` check:** Review `terms.html` and `privacy.html` (optional attorney review of non-PPE safety disclaimer & Terms of Sale) and verify `support@crimpforge.com` receives mail before launch.
+- [ ] **In-Box printed card:** Design and print a small insert card for shipped boxes covering: (1) 5 mm cord loop knot diagram (double fisherman's), (2) seating/removing the 10 mm insert, (3) non-PPE safety & load notice, and (4) prompt to reply with a hand-on-block photo for fit tweaks or tag `@crimpforge` / share a quote.
 
 ---
 
@@ -33,7 +35,8 @@ Tracks remaining photography, copy placeholders, environment configuration, depl
   - `TURNSTILE_SITE_KEY=<live Cloudflare Turnstile site key>`
   - `ORDERING_ENABLED=true`
   - `ANALYTICS_PROVIDER=beacon`
-- [ ] **Headers & redirects check:** Verify `_headers` (CSP for `api.crimpforge.com` and `challenges.cloudflare.com`, `no-referrer` on `/order`) and `_redirects` (`/order` clean URL) in a live Cloudflare Pages preview deploy.
+- [ ] **Headers & redirects check:** Verify `_headers` (CSP for `api.crimpforge.com` and `challenges.cloudflare.com`, `no-referrer` on `/order`), `_redirects`, clean routes (`/order`, `/terms`, `/privacy`), `robots.txt`, and `sitemap.xml` in a live Cloudflare Pages preview deploy.
+- [ ] **Search Console sitemap submission:** Submit `https://crimpforge.com/sitemap.xml` in Google Search Console once the live domain is active.
 - [ ] **Real-device end-to-end QA:** Test on iOS Safari, Android Chrome, and in-app WebViews (Instagram/Reddit) — guided camera modal, photo upload, 3× loupe, Turnstile widget, Stripe Checkout redirect, emailed `#spec=` resume link, and `/order#token=` status tracker.
 
 ---

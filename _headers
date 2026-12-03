@@ -11,6 +11,18 @@
 /index.html
   Cache-Control: public, max-age=0, must-revalidate
 
+/terms
+  Cache-Control: public, max-age=0, must-revalidate
+
+/terms.html
+  Cache-Control: public, max-age=0, must-revalidate
+
+/privacy
+  Cache-Control: public, max-age=0, must-revalidate
+
+/privacy.html
+  Cache-Control: public, max-age=0, must-revalidate
+
 /order
   ! Referrer-Policy
   Referrer-Policy: no-referrer

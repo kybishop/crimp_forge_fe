@@ -2275,7 +2275,7 @@ function syncFinalCtaMode() {
     }
     if (dom.finalCtaBody) {
       const unitPrice = SITE_CONFIG.UNIT_PRICE_USD || 110;
-      dom.finalCtaBody.innerHTML = `Your millimeter profile is measured and ready. Jump back up to review your kit and check out for <strong>$${unitPrice} all-in</strong> with Free US Shipping.`;
+      dom.finalCtaBody.innerHTML = `Your millimeter profile is measured and ready. Jump back up to review your kit and check out for <strong>$${unitPrice} all-in</strong> with Free Continental US Shipping.`;
     }
     if (dom.finalCtaScanBtn) {
       dom.finalCtaScanBtn.textContent = 'Back to My Custom Order ↑';
@@ -2292,7 +2292,7 @@ function syncFinalCtaMode() {
   }
   if (dom.finalCtaBody) {
     const unitPrice = SITE_CONFIG.UNIT_PRICE_USD || 110;
-    dom.finalCtaBody.innerHTML = `Scanning is 100% free and stays on your device. Download and keep your 1:1 spec sheet even if you don't order. Ready to build? Custom double-sided Unlevel Alpha kits are <strong>$${unitPrice} all-in</strong> with Free US Shipping.`;
+    dom.finalCtaBody.innerHTML = `Scanning is 100% free and stays on your device. Download and keep your 1:1 spec sheet even if you don't order. Ready to build? Custom double-sided Unlevel Alpha kits are <strong>$${unitPrice} all-in</strong> with Free Continental US Shipping.`;
   }
   if (dom.finalCtaScanBtn) {
     dom.finalCtaScanBtn.textContent = 'Scan My Hand Free (30s)';
