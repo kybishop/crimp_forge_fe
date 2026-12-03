@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /order
+Disallow: /order.html
+
+Sitemap: https://crimpforge.com/sitemap.xml
