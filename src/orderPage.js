@@ -1,4 +1,5 @@
 import { claimOrderConfirmedTracking, initAnalytics, summarizeConfirmedOrder, trackEvent } from './analytics.js';
+import { initSentry } from './sentry.js';
 import { extractOrderTokenFromHash, fetchOrderStatus } from './ui/orderClient.js';
 
 const STATUS_LABELS = {
@@ -270,6 +271,7 @@ refreshBtnEl?.addEventListener('click', () => {
 });
 window.addEventListener('hashchange', initFromHash);
 
+initSentry();
 initAnalytics();
 bindOriginTooltip();
 initFromHash();

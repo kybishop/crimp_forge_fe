@@ -1,5 +1,6 @@
 import { CARD, DEFAULT_FINGER_HEIGHT_MM, FINGER_META, SITE_CONFIG } from './config.js';
 import { getVisitorId, initAnalytics, trackEvent } from './analytics.js';
+import { initSentry } from './sentry.js';
 import { parseJpegExif } from './cv/exif.js';
 import { buildCardCalibration } from './cv/homography.js';
 import { detectCardQuad } from './cv/cardDetector.js';
@@ -920,6 +921,7 @@ async function hydrateSavedSpecFromToken(token, { replaceExisting = false } = {}
 }
 
 function init() {
+  initSentry();
   initAnalytics();
   bindControls();
   syncToggleUI();

@@ -5,7 +5,7 @@
   "scripts": {
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "syntax:check": "node --check src/main.js && node --check src/orderPage.js && node --check src/analytics.js && node --check src/config.js && node --check src/devShotStore.js && node --check src/cv/sampleGenerator.js && node --check src/ui/cameraModal.js && node --check src/ui/canvasEditor.js && node --check src/ui/edgePreview.js && node --check src/ui/qrCode.js && node --check scripts/dev-server.mjs",
+    "syntax:check": "node --check src/main.js && node --check src/orderPage.js && node --check src/analytics.js && node --check src/sentry.js && node --check src/config.js && node --check src/devShotStore.js && node --check src/cv/sampleGenerator.js && node --check src/ui/cameraModal.js && node --check src/ui/canvasEditor.js && node --check src/ui/edgePreview.js && node --check src/ui/qrCode.js && node --check scripts/dev-server.mjs",
     "test": "npm run syntax:check && node tests/verify_order_client.mjs && node tests/verify_cv.mjs",
     "ci": "npm run format:check && npm test"
   },

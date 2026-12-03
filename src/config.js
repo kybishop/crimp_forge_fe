@@ -68,5 +68,9 @@ export const SITE_CONFIG = {
     typeof ENV.ANALYTICS_PROVIDER === 'string' && ENV.ANALYTICS_PROVIDER.trim()
       ? ENV.ANALYTICS_PROVIDER.trim().toLowerCase()
       : 'none',
+  /** Optional Sentry Browser DSN (empty in local dev unless set in .env) */
+  SENTRY_DSN: typeof ENV.SENTRY_DSN === 'string' ? ENV.SENTRY_DSN.trim() : '',
+  /** Optional Sentry environment override ('production' | 'preview' | 'development') */
+  SENTRY_ENVIRONMENT: typeof ENV.SENTRY_ENVIRONMENT === 'string' ? ENV.SENTRY_ENVIRONMENT.trim() : '',
   DEBUG_ANALYTICS: false,
 };
