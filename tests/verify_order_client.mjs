@@ -17,6 +17,19 @@ import {
   trackEvent,
 } from '../src/analytics.js';
 import { resolveApiBaseUrl } from '../src/config.js';
+import {
+  __configureSentryForTests,
+  __resetSentryForTests,
+  captureException,
+  captureMessage,
+  initSentry,
+  isValidSentryDsn,
+  resolveSentryEnvironment,
+  sanitizeSentryUrl,
+  scrubSentryBreadcrumb,
+  scrubSentryEvent,
+  scrubSentryString,
+} from '../src/sentry.js';
 import { isLocalDevHost } from '../src/devShotStore.js';
 import { formatBatchCountdown, getNextBatchCutoffMs } from '../src/ui/batchCountdown.js';
 import { formatSpecJson } from '../src/ui/exporter.js';
@@ -1205,6 +1218,409 @@ const mockFetch = async (url, init) => {
     else globalThis.window = prevWindow;
     if (prevDocument === undefined) delete globalThis.document;
     else globalThis.document = prevDocument;
+  }
+
+  // Sentry DSN validation, environment resolution, PII/photo/token scrubbing, and safe lazy-init tests
+  assert(
+    isValidSentryDsn('https://abc123def456@o123456.ingest.us.sentry.io/7890123') === true,
+    'accepts valid US Sentry Cloud DSN',
+  );
+  assert(
+    isValidSentryDsn('https://abc123@o123456.ingest.de.sentry.io/42') === true,
+    'accepts valid EU Sentry Cloud DSN',
+  );
+  assert(
+    isValidSentryDsn('https://abc123@o123456.ingest.sentry.io/42') === true,
+    'accepts valid legacy ingest.sentry.io DSN',
+  );
+  assert(isValidSentryDsn('') === false, 'rejects empty Sentry DSN');
+  assert(isValidSentryDsn('http://abc123@o1.ingest.sentry.io/42') === false, 'rejects insecure http Sentry DSN');
+  assert(
+    isValidSentryDsn('https://abc123:secret@o1.ingest.sentry.io/42') === false,
+    'rejects DSN with secret password',
+  );
+  assert(isValidSentryDsn('https://abc123@o1.ingest.sentry.io:8443/42') === false, 'rejects DSN with custom port');
+  assert(isValidSentryDsn('https://abc123@o1.ingest.sentry.io/42?x=1') === false, 'rejects DSN with query string');
+  assert(isValidSentryDsn('https://abc123@o1.ingest.sentry.io/42/') === false, 'rejects DSN with trailing slash');
+  assert(isValidSentryDsn('https://abc123@evil.sentry.io/42') === false, 'rejects non-ingest sentry.io host');
+  assert(isValidSentryDsn('https://abc123@evil.example.com/42') === false, 'rejects non-sentry.io host');
+  assert(isValidSentryDsn('https://abc123@o1.ingest.sentry.io/not-a-number') === false, 'rejects non-numeric project');
+
+  assert(resolveSentryEnvironment('', 'localhost') === 'development', 'defaults localhost to development env');
+  assert(
+    resolveSentryEnvironment('', 'abc123.crimp-forge.pages.dev') === 'preview',
+    'defaults pages.dev preview deploy to preview env',
+  );
+  assert(resolveSentryEnvironment('', 'crimpforge.com') === 'production', 'defaults prod host to production env');
+  assert(
+    resolveSentryEnvironment('Staging', 'crimpforge.com') === 'staging',
+    'respects explicit SENTRY_ENVIRONMENT override',
+  );
+
+  assert(
+    sanitizeSentryUrl('data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD') === '[Filtered DataURL]',
+    'sanitizeSentryUrl completely redacts data:image base64 URLs',
+  );
+  assert(
+    sanitizeSentryUrl('data:application/octet-stream;base64,AAAA') === '[Filtered DataURL]',
+    'sanitizeSentryUrl completely redacts data:octet-stream URLs',
+  );
+  assert(
+    sanitizeSentryUrl('blob:https://crimpforge.com/550e8400-e29b-41d4-a716-446655440000') === 'blob:[Filtered]',
+    'sanitizeSentryUrl redacts blob: URLs cleanly',
+  );
+  assert(
+    sanitizeSentryUrl('mailto:climber@example.com') === '[Filtered Email]',
+    'sanitizeSentryUrl redacts mailto: URLs cleanly',
+  );
+  assert(
+    sanitizeSentryUrl('https://crimpforge.com/order#token=abcdefghijklmnopqrstuvwxyz1234567890ABCD123') ===
+      'https://crimpforge.com/order',
+    'sanitizeSentryUrl strips raw base64 #token= fragment completely',
+  );
+  assert(
+    sanitizeSentryUrl(
+      'https://crimpforge.com/?utm_source=reddit&email=climber@example.com&spec=raw_spec_12345#spec=cf_spec_secret12345',
+    ) === 'https://crimpforge.com/?utm_source=reddit&email=%5BFiltered%5D&spec=%5BFiltered%5D',
+    'sanitizeSentryUrl strips #spec= fragment and redacts email & spec query params while keeping utm_source',
+  );
+  assert(
+    sanitizeSentryUrl('https://crimpforge.com/u/climber@example.com/status') ===
+      'https://crimpforge.com/u/[Filtered Email]/status',
+    'sanitizeSentryUrl scrubs emails inside URL paths',
+  );
+  assert(
+    sanitizeSentryUrl('/order.html#token=abc12345678901234') === '/order.html',
+    'sanitizeSentryUrl strips hash from relative URLs',
+  );
+
+  const scrubbedStr = scrubSentryString(
+    'Failed for climber@example.com with tok_secret_123456 and cf_spec_abc12345 on /order#token=rawBase64Token999 and ?token=rawQueryToken999 and X-Order-Token: rawHeaderToken999',
+  );
+  assert(!scrubbedStr.includes('climber@example.com'), 'scrubSentryString redacts email');
+  assert(!scrubbedStr.includes('tok_secret_123456'), 'scrubSentryString redacts tok_ secret');
+  assert(!scrubbedStr.includes('cf_spec_abc12345'), 'scrubSentryString redacts cf_spec_ secret');
+  assert(!scrubbedStr.includes('rawBase64Token999'), 'scrubSentryString redacts raw #token= substring');
+  assert(!scrubbedStr.includes('rawQueryToken999'), 'scrubSentryString redacts raw ?token= substring');
+  assert(!scrubbedStr.includes('rawHeaderToken999'), 'scrubSentryString redacts X-Order-Token header value');
+
+  const scrubbedImgMsg = scrubSentryString(
+    'Failed to decode data:image/png;base64,iVBORw0KGgo= because canvas timed out',
+  );
+  assert(!scrubbedImgMsg.includes('iVBORw0KGgo='), 'scrubSentryString redacts base64 image payload');
+  assert(
+    scrubbedImgMsg.endsWith('because canvas timed out'),
+    'scrubSentryString preserves trailing error text after data:image URL',
+  );
+  assert(
+    !scrubSentryString('svg data:image/svg+xml;utf8,<svg/> end').includes('<svg/>'),
+    'scrubSentryString redacts non-base64 data:image/svg+xml payloads',
+  );
+  assert(
+    scrubSentryString(`data:image/png${';'.repeat(40)}`).startsWith('data:image/png'),
+    'scrubSentryString handles repeated semicolons in linear time (no ReDoS)',
+  );
+
+  const scrubbedBc = scrubSentryBreadcrumb({
+    category: 'navigation',
+    message: 'navigated by climber@example.com',
+    data: {
+      from: 'https://crimpforge.com/#spec=cf_spec_secret999',
+      to: 'https://crimpforge.com/order#token=order_secret_999',
+      referrer: 'https://crimpforge.com/order#token=ref_secret_999',
+      href: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==',
+      request_body: '{"email":"climber@example.com"}',
+      status_code: 200,
+    },
+  });
+  assert(scrubbedBc.data.from === 'https://crimpforge.com/', 'scrubSentryBreadcrumb strips #spec from navigation from');
+  assert(
+    scrubbedBc.data.to === 'https://crimpforge.com/order',
+    'scrubSentryBreadcrumb strips #token from navigation to',
+  );
+  assert(
+    scrubbedBc.data.referrer === 'https://crimpforge.com/order',
+    'scrubSentryBreadcrumb strips #token from referrer URL',
+  );
+  assert(scrubbedBc.data.href === '[Filtered DataURL]', 'scrubSentryBreadcrumb redacts data:image href');
+  assert(!('request_body' in scrubbedBc.data), 'scrubSentryBreadcrumb drops request_body');
+  assert(scrubbedBc.data.status_code === 200, 'scrubSentryBreadcrumb keeps non-sensitive fields');
+  assert(!scrubbedBc.message.includes('climber@example.com'), 'scrubSentryBreadcrumb scrubs email in message');
+
+  assert(
+    scrubSentryEvent({ exception: { values: [{ type: 'Error', value: 'ResizeObserver loop limit exceeded' }] } }) ===
+      null,
+    'scrubSentryEvent drops noisy ResizeObserver loop error',
+  );
+  assert(
+    scrubSentryEvent({ exception: { values: [{ type: 'AbortError', value: 'The operation was aborted.' }] } }) === null,
+    'scrubSentryEvent drops AbortError noise',
+  );
+
+  const cyclicExtra = {
+    stage: 'checkout',
+    rgba: new Uint8ClampedArray([255, 128, 64, 255]),
+    ts: new Date('2026-12-03T00:00:00.000Z'),
+    badDate: new Date(Number.NaN),
+    email: 'climber@example.com',
+    photoDataUrl: 'data:image/png;base64,iVBORw0KGgo=',
+    handSpec: { left: 10 },
+    aspectRatio: 1.585,
+    causeErr: new Error('inner error for bob@example.com'),
+  };
+  cyclicExtra.self = cyclicExtra;
+
+  const scrubbedEvt = scrubSentryEvent({
+    user: { id: 'u1', email: 'climber@example.com', ip_address: '203.0.113.10' },
+    message: 'Checkout crashed for climber@example.com',
+    transaction: 'https://crimpforge.com/order#token=rawBase64OrderToken123456',
+    logentry: {
+      message: 'Failed for %s',
+      formatted: 'Failed for climber@example.com',
+      params: ['climber@example.com'],
+    },
+    request: {
+      url: 'https://crimpforge.com/order#token=rawBase64OrderToken123456',
+      query_string: 'token=rawBase64OrderToken123456&utm_source=ig',
+      headers: {
+        'User-Agent': 'TestBrowser/1.0',
+        Cookie: 'session=abc',
+        Authorization: 'Bearer secret',
+        'X-Order-Token': 'rawBase64OrderToken123456',
+        Referer: 'https://crimpforge.com/#spec=cf_spec_secret',
+      },
+      cookies: 'session=abc',
+    },
+    exception: {
+      values: [
+        {
+          type: 'TypeError',
+          value: 'Cannot read property for user@example.com',
+          stacktrace: {
+            frames: [
+              {
+                filename: 'https://crimpforge.com/order#token=rawBase64OrderToken123456',
+                abs_path: 'https://crimpforge.com/order#token=rawBase64OrderToken123456',
+              },
+            ],
+          },
+        },
+      ],
+    },
+    threads: {
+      values: [
+        {
+          id: 0,
+          stacktrace: {
+            frames: [{ abs_path: 'https://crimpforge.com/#spec=cf_spec_secret12345' }],
+          },
+        },
+      ],
+    },
+    extra: cyclicExtra,
+    breadcrumbs: {
+      values: [
+        {
+          category: 'fetch',
+          data: { url: 'https://api.crimpforge.com/api/v1/orders/status?token=rawBase64Token999' },
+        },
+      ],
+    },
+  });
+  assert(!('user' in scrubbedEvt), 'scrubSentryEvent removes user object');
+  assert(scrubbedEvt.transaction === 'https://crimpforge.com/order', 'scrubSentryEvent strips #token from transaction');
+  assert(
+    !scrubbedEvt.logentry.formatted.includes('climber@example.com') &&
+      !scrubbedEvt.logentry.params[0].includes('climber@example.com'),
+    'scrubSentryEvent scrubs logentry formatted and params',
+  );
+  assert(scrubbedEvt.request.url === 'https://crimpforge.com/order', 'scrubSentryEvent strips #token from request.url');
+  assert(
+    !scrubbedEvt.request.query_string.includes('rawBase64OrderToken123456') &&
+      scrubbedEvt.request.query_string.includes('utm_source=ig'),
+    'scrubSentryEvent filters sensitive params in request.query_string while preserving utm_source',
+  );
+  assert(!('cookies' in scrubbedEvt.request), 'scrubSentryEvent removes request.cookies');
+  assert(
+    Object.keys(scrubbedEvt.request.headers).length === 1 &&
+      scrubbedEvt.request.headers['User-Agent'] === 'TestBrowser/1.0',
+    'scrubSentryEvent drops sensitive headers and preserves User-Agent',
+  );
+  assert(
+    !scrubbedEvt.exception.values[0].value.includes('user@example.com'),
+    'scrubSentryEvent scrubs exception value',
+  );
+  assert(
+    scrubbedEvt.exception.values[0].stacktrace.frames[0].filename === 'https://crimpforge.com/order' &&
+      scrubbedEvt.exception.values[0].stacktrace.frames[0].abs_path === 'https://crimpforge.com/order',
+    'scrubSentryEvent sanitizes stacktrace frame filename and abs_path',
+  );
+  assert(
+    scrubbedEvt.threads.values[0].stacktrace.frames[0].abs_path === 'https://crimpforge.com/',
+    'scrubSentryEvent sanitizes thread stacktrace abs_path',
+  );
+  assert(scrubbedEvt.extra.rgba === '[Filtered Binary]', 'scrubSentryEvent short-circuits TypedArray pixel buffers');
+  assert(scrubbedEvt.extra.self === '[Circular]', 'scrubSentryEvent handles circular references safely');
+  assert(scrubbedEvt.extra.ts === '2026-12-03T00:00:00.000Z', 'scrubSentryEvent preserves Date as ISO string');
+  assert(
+    scrubbedEvt.extra.badDate === '[Invalid Date]',
+    'scrubSentryEvent handles invalid Date without dropping event',
+  );
+  assert(
+    scrubbedEvt.extra.causeErr.name === 'Error' && !scrubbedEvt.extra.causeErr.message.includes('bob@example.com'),
+    'scrubSentryEvent preserves scrubbed Error metadata',
+  );
+  assert(scrubbedEvt.extra.aspectRatio === 1.585, 'scrubSentryEvent does not mangle aspectRatio key');
+  assert(scrubbedEvt.extra.email === '[Filtered]', 'scrubSentryEvent redacts extra.email');
+  assert(scrubbedEvt.extra.photoDataUrl === '[Filtered]', 'scrubSentryEvent redacts extra.photoDataUrl');
+  assert(scrubbedEvt.extra.handSpec === '[Filtered]', 'scrubSentryEvent redacts extra.handSpec');
+  assert(scrubbedEvt.extra.stage === 'checkout', 'scrubSentryEvent keeps safe diagnostic extra fields');
+  assert(
+    scrubbedEvt.breadcrumbs.values[0].data.url ===
+      'https://api.crimpforge.com/api/v1/orders/status?token=%5BFiltered%5D',
+    'scrubSentryEvent sanitizes breadcrumb.values fetch URLs',
+  );
+
+  // Structured object query_string + fail-closed scrubbing on throwing getter
+  const objQsEvt = scrubSentryEvent({ request: { query_string: { token: 'rawToken123456', page: '1' } } });
+  assert(
+    objQsEvt.request.query_string.token === '[Filtered]' && objQsEvt.request.query_string.page === '1',
+    'scrubSentryEvent scrubs object-shaped request.query_string',
+  );
+  const throwingEvent = {};
+  Object.defineProperty(throwingEvent, 'message', {
+    enumerable: true,
+    get() {
+      throw new Error('getter boom');
+    },
+  });
+  assert(scrubSentryEvent(throwingEvent) === null, 'scrubSentryEvent fails closed to null if scrubbing throws');
+
+  // Sentry init lifecycle: no-op without DSN, lazy script load + early-error flush, failed-load state
+  const prevWinSentry = globalThis.window;
+  try {
+    __resetSentryForTests();
+    let loaderCalled = false;
+    __configureSentryForTests({
+      dsn: '',
+      scriptLoaderImpl: () => {
+        loaderCalled = true;
+      },
+    });
+    assert(initSentry() === false && loaderCalled === false, 'initSentry is a no-op when SENTRY_DSN is empty');
+
+    __resetSentryForTests();
+    const sentryWinListeners = new Map();
+    const capturedExceptions = [];
+    const capturedMessages = [];
+    let initOptsReceived = null;
+    let triggerScriptLoad = null;
+
+    globalThis.window = {
+      location: { hostname: 'crimpforge.com' },
+      addEventListener: (ev, fn) => sentryWinListeners.set(ev, fn),
+      removeEventListener: (ev) => sentryWinListeners.delete(ev),
+    };
+
+    __configureSentryForTests({
+      dsn: 'https://abc123def@o999.ingest.us.sentry.io/4242',
+      environment: 'production',
+      scriptLoaderImpl: (onLoad) => {
+        triggerScriptLoad = () => {
+          globalThis.window.Sentry = {
+            init: (opts) => {
+              initOptsReceived = opts;
+            },
+            captureException: (err, opts) => capturedExceptions.push({ err, opts }),
+            captureMessage: (msg, opts) => capturedMessages.push({ msg, opts }),
+          };
+          onLoad();
+        };
+      },
+    });
+
+    assert(initSentry() === true, 'initSentry activates when valid SENTRY_DSN is provided');
+    assert(initSentry() === false, 'initSentry is idempotent on repeat calls');
+
+    // Extension errors and cross-origin "Script error." should be dropped by early listener
+    sentryWinListeners.get('error')?.({ filename: 'chrome-extension://abc/inject.js', message: 'ext boom' });
+    sentryWinListeners.get('error')?.({ message: 'Script error.' });
+    // Real early error and manual capture before CDN finishes loading should be queued and flushed on load
+    sentryWinListeners.get('error')?.({ error: new Error('early boom') });
+    captureMessage('Early alert for climber@example.com', 'warning', { email: 'climber@example.com', step: 2 });
+    assert(capturedExceptions.length === 0 && capturedMessages.length === 0, 'buffers captures until SDK loads');
+
+    triggerScriptLoad();
+    assert(
+      initOptsReceived && initOptsReceived.dsn === 'https://abc123def@o999.ingest.us.sentry.io/4242',
+      'passes DSN',
+    );
+    assert(initOptsReceived.environment === 'production', 'passes resolved Sentry environment');
+    assert(initOptsReceived.sendDefaultPii === false, 'disables default PII collection');
+    assert(initOptsReceived.tracesSampleRate === 0, 'disables tracing');
+    assert(initOptsReceived.replaysSessionSampleRate === 0, 'disables session replay');
+    assert(!sentryWinListeners.has('error'), 'detaches early error listener after SDK init');
+    assert(
+      capturedExceptions.length === 1 && capturedExceptions[0].err.message === 'early boom',
+      'flushes real early error while dropping extension/Script error noise',
+    );
+    assert(
+      capturedMessages.length === 1 &&
+        !capturedMessages[0].msg.includes('climber@example.com') &&
+        capturedMessages[0].opts.extra.email === '[Filtered]' &&
+        capturedMessages[0].opts.extra.step === 2,
+      'flushes scrubbed early captureMessage',
+    );
+
+    captureException(new Error('live err'), { stage: 'scan', token: 'raw_secret_999' });
+    assert(
+      capturedExceptions.length === 2 &&
+        capturedExceptions[1].opts.extra.stage === 'scan' &&
+        capturedExceptions[1].opts.extra.token === '[Filtered]',
+      'captureException forwards scrubbed extra after SDK init',
+    );
+
+    // Throwing extra getter never propagates out of captureException
+    const badExtra = {};
+    Object.defineProperty(badExtra, 'x', {
+      enumerable: true,
+      get() {
+        throw new Error('extra getter boom');
+      },
+    });
+    let threwOnBadExtra = false;
+    try {
+      captureException(new Error('safe'), badExtra);
+    } catch {
+      threwOnBadExtra = true;
+    }
+    assert(threwOnBadExtra === false, 'captureException swallows throwing extra getters safely');
+
+    // Script load failure (ad-blocker / SRI failure) transitions to failed state and stops queuing
+    __resetSentryForTests();
+    const failWinListeners = new Map();
+    let triggerScriptError = null;
+    globalThis.window = {
+      location: { hostname: 'crimpforge.com' },
+      addEventListener: (ev, fn) => failWinListeners.set(ev, fn),
+      removeEventListener: (ev) => failWinListeners.delete(ev),
+    };
+    __configureSentryForTests({
+      dsn: 'https://abc123def@o999.ingest.us.sentry.io/4242',
+      scriptLoaderImpl: (_onLoad, onError) => {
+        triggerScriptError = onError;
+      },
+    });
+    assert(initSentry() === true, 'starts loading Sentry script');
+    triggerScriptError();
+    assert(!failWinListeners.has('error'), 'detaches early listeners on script load failure');
+    assert(initSentry() === false, 'does not retry loading after script load failure');
+    captureException(new Error('post-fail err'));
+    assert(true, 'captureException is a safe no-op after script load failure');
+  } finally {
+    __resetSentryForTests();
+    if (prevWinSentry === undefined) delete globalThis.window;
+    else globalThis.window = prevWinSentry;
   }
 
   log(`Order client tests: ${passed} passed, ${failed} failed.`);

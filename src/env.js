@@ -4,4 +4,6 @@ export const ENV = {
   TURNSTILE_SITE_KEY: null,
   ORDERING_ENABLED: null,
   ANALYTICS_PROVIDER: null,
+  SENTRY_DSN: null,
+  SENTRY_ENVIRONMENT: null,
 };
