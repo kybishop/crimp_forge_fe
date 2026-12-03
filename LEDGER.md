@@ -35,7 +35,13 @@ Tracks remaining photography, copy placeholders, environment configuration, depl
   - `TURNSTILE_SITE_KEY=<live Cloudflare Turnstile site key>`
   - `ORDERING_ENABLED=true`
   - `ANALYTICS_PROVIDER=beacon`
-- [ ] **Headers & redirects check:** Verify `_headers` (CSP for `api.crimpforge.com` and `challenges.cloudflare.com`, `no-referrer` on `/order`), `_redirects`, clean routes (`/order`, `/terms`, `/privacy`), `robots.txt`, and `sitemap.xml` in a live Cloudflare Pages preview deploy.
+  - `SENTRY_DSN=<Sentry Browser JS project DSN>`
+  - `SENTRY_ENVIRONMENT=production` (and optionally `SENTRY_ENVIRONMENT=preview` on Cloudflare Pages Preview deployments)
+- [ ] **Sentry error tracking (storefront):** Create a free-tier Browser JS project (`crimp-forge-web`) in [Sentry](https://sentry.io):
+  - Restrict **Allowed Domains** (Project Settings → Client Security) to `crimpforge.com` and `www.crimpforge.com` (plus `*.pages.dev` if testing previews).
+  - Under Project Settings → Security & Privacy, enable **Prevent Storing of IP Addresses** and **Data Scrubber** (add `token`, `spec`, `email`, `hand_spec`, `X-Order-Token`, `X-Spec-Token` to Sensitive Fields).
+  - Enable **Inbound Data Filters** (browser extensions & web crawlers), configure email alerts on new issues, and verify an error appears in Sentry without CSP violations on a preview deploy.
+- [ ] **Headers & redirects check:** Verify `_headers` (CSP for `api.crimpforge.com`, `challenges.cloudflare.com`, `browser.sentry-cdn.com`, and `*.ingest*.sentry.io`, plus `no-referrer` on `/order`), `_redirects`, clean routes (`/order`, `/terms`, `/privacy`), `robots.txt`, and `sitemap.xml` in a live Cloudflare Pages preview deploy.
 - [ ] **Search Console sitemap submission:** Submit `https://crimpforge.com/sitemap.xml` in Google Search Console once the live domain is active.
 - [ ] **Real-device end-to-end QA:** Test on iOS Safari, Android Chrome, and in-app WebViews (Instagram/Reddit) — guided camera modal, photo upload, 3× loupe, Turnstile widget, Stripe Checkout redirect, emailed `#spec=` resume link, and `/order#token=` status tracker.
 

@@ -87,6 +87,12 @@
                 not use third-party ad pixels, cross-site tracking cookies, or sell your data, and analytics events
                 never contain photos, raw measurements, or private order tokens.
               </li>
+              <li>
+                <strong>Error Diagnostics (Sentry):</strong> When an unexpected browser or server error occurs, we send
+                technical stack traces and error metadata to Sentry to keep the scanner and checkout reliable. Reports
+                are scrubbed of user photos, binary image buffers, private order/spec tokens, cookies, and personal
+                contact details, and session replay is disabled.
+              </li>
             </ul>
 
             <h2>2. Service Providers We Use</h2>
@@ -100,6 +106,10 @@
               <li><strong>Fly.io</strong> — backend API, database, and CAD rendering hosting.</li>
               <li>
                 <strong>Resend</strong> — transactional emails (saved spec sheets, order confirmations, and tracking).
+              </li>
+              <li>
+                <strong>Sentry</strong> — client and server error diagnostics (scrubbed of photos, private tokens, and
+                personal contact details).
               </li>
               <li><strong>USPS / UPS</strong> — physical parcel delivery.</li>
             </ul>
