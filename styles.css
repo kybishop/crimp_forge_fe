@@ -846,6 +846,10 @@ h3 {
   align-items: stretch;
 }
 
+.capture-action-grid:has(#drop-zone[hidden]) {
+  grid-template-columns: minmax(0, 520px);
+}
+
 .capture-action-grid .drop-zone {
   margin-top: 0;
   display: flex;
