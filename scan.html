@@ -256,17 +256,65 @@
               </div>
             </div>
 
-            <aside class="capture-pose-card" aria-label="Example overhead pose reference">
+            <aside class="capture-pose-card" aria-label="Example pose reference photos">
+              <div class="prescan-photo-slot prescan-photo-slot--pose">
+                <div
+                  id="pose-gallery-panel-0"
+                  class="hero-gallery__slide hero-gallery__slide--active"
+                  role="tabpanel"
+                  aria-labelledby="pose-gallery-tab-0"
+                  data-gallery-slide="0"
+                >
+                  <strong class="prescan-photo-slot__title">Photo Slot 1: Top-Down Overhead (Main)</strong>
+                  <p class="prescan-photo-slot__caption">
+                    Flat top-down photo taken ~1.5 ft above a plain contrasting table showing a standard card with a
+                    hand in half-crimp ~1 cm below, back of hand flat and fingernails parallel to the table.
+                  </p>
+                </div>
+                <div
+                  id="pose-gallery-panel-1"
+                  class="hero-gallery__slide"
+                  role="tabpanel"
+                  aria-labelledby="pose-gallery-tab-1"
+                  data-gallery-slide="1"
+                  hidden
+                >
+                  <strong class="prescan-photo-slot__title">Photo Slot 2: Side / Angle (Floating Fingers)</strong>
+                  <p class="prescan-photo-slot__caption">
+                    Side/angled close-up showing how the shorter fingers (index, ring, and pinky) float naturally above
+                    the table with only the middle finger touching and no wrist roll.
+                  </p>
+                </div>
+              </div>
               <div
-                class="prescan-photo-slot prescan-photo-slot--pose"
-                role="img"
-                aria-label="Placeholder for example overhead half-crimp pose photo"
+                class="hero-gallery__tabs hero-gallery__tabs--two"
+                role="tablist"
+                aria-label="Example pose photo angles"
               >
-                <strong class="prescan-photo-slot__title">Photo Slot: Example Overhead Pose</strong>
-                <p class="prescan-photo-slot__caption">
-                  Top-down photo taken ~1.5 ft above a plain contrasting table showing a standard card with a hand in
-                  half-crimp ~1 cm below, back of hand flat and fingernails parallel to the table.
-                </p>
+                <button
+                  id="pose-gallery-tab-0"
+                  type="button"
+                  class="hero-gallery__tab hero-gallery__tab--active"
+                  role="tab"
+                  aria-selected="true"
+                  aria-controls="pose-gallery-panel-0"
+                  tabindex="0"
+                  data-gallery-tab="0"
+                >
+                  Overhead (Main)
+                </button>
+                <button
+                  id="pose-gallery-tab-1"
+                  type="button"
+                  class="hero-gallery__tab"
+                  role="tab"
+                  aria-selected="false"
+                  aria-controls="pose-gallery-panel-1"
+                  tabindex="-1"
+                  data-gallery-tab="1"
+                >
+                  Side Angle
+                </button>
               </div>
               <p class="prescan-note">
                 Start with <strong>1 photo</strong> for your instant spec sheet. Add
@@ -299,7 +347,7 @@
             </div>
             <div class="prescan-col">
               <span class="section-eyebrow">What You Get</span>
-              <h2>Instant 1:1 Spec &amp; Custom Block</h2>
+              <h2>Instant 1:1 Spec &amp; Custom Block Measurements</h2>
               <dl class="prescan-specs">
                 <div class="prescan-specs__row">
                   <dt>Free Instant Output</dt>

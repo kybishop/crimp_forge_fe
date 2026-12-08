@@ -701,6 +701,10 @@ h3 {
   border-bottom: 1px solid var(--border);
 }
 
+.hero-gallery__tabs--two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .hero-gallery__tab {
   border: 0;
   border-bottom: 2px solid transparent;
