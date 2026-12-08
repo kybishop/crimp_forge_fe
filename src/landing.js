@@ -183,22 +183,37 @@ function initLanding() {
     'data-proof-dot',
   );
 
-  // Weekly batch shipping countdown in FAQ intro (hidden in waitlist mode)
+  // Weekly batch shipping countdown in FAQ intro (hidden in waitlist mode; bfcache-safe)
   const faqBatchEl = document.getElementById('faq-batch-countdown');
   const faqBatchText = document.getElementById('faq-batch-countdown-text');
   if (faqBatchEl && faqBatchText) {
     if (!SITE_CONFIG.ORDERING_ENABLED) {
       faqBatchEl.hidden = true;
     } else {
+      let timerId = null;
       const updateFaqBatchCountdown = () => {
         const nextText = formatBatchCountdown(Date.now());
         if (faqBatchText.textContent !== nextText) {
           faqBatchText.textContent = nextText;
         }
       };
-      updateFaqBatchCountdown();
-      const timerId = window.setInterval(updateFaqBatchCountdown, 1000);
-      window.addEventListener('pagehide', () => window.clearInterval(timerId), { once: true });
+      const startFaqCountdown = () => {
+        updateFaqBatchCountdown();
+        if (timerId === null) {
+          timerId = window.setInterval(updateFaqBatchCountdown, 1000);
+        }
+      };
+      const stopFaqCountdown = () => {
+        if (timerId !== null) {
+          window.clearInterval(timerId);
+          timerId = null;
+        }
+      };
+      startFaqCountdown();
+      window.addEventListener('pagehide', stopFaqCountdown);
+      window.addEventListener('pageshow', (event) => {
+        if (event.persisted) startFaqCountdown();
+      });
     }
   }
 
@@ -208,6 +223,9 @@ function initLanding() {
   });
   document.getElementById('hero-demo-btn')?.addEventListener('click', () => {
     trackEvent('hero_demo_clicked');
+  });
+  document.getElementById('compare-scan-btn')?.addEventListener('click', () => {
+    trackEvent('hero_cta_clicked', { location: 'compare' });
   });
   document.getElementById('final-cta-scan-btn')?.addEventListener('click', () => {
     trackEvent('final_cta_clicked');

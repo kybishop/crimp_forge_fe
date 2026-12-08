@@ -14,6 +14,9 @@
 /scan
   Cache-Control: public, max-age=0, must-revalidate
 
+/scan/
+  Cache-Control: public, max-age=0, must-revalidate
+
 /scan.html
   Cache-Control: public, max-age=0, must-revalidate
 
