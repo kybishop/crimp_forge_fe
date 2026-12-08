@@ -56,9 +56,10 @@ On **Cloudflare Pages**, set `TURNSTILE_SITE_KEY` (and optionally `API_BASE_URL`
 
 ```text
 ├── mise.toml                   # Tool versions (Node.js) and dev/test tasks
+├── DESIGN.md                   # Chalk, Granite & Carbon Workshop design system & anti-AI guardrails
 ├── index.html                  # Semantic HTML, SEO/JSON-LD, custom block order UI
 ├── order.html                  # Private #token= order status tracker
-├── styles.css                  # Dark precision-tool UI, guided camera overlay, loupe
+├── styles.css                  # Chalk & Granite editorial storefront + Carbon Workbench UI
 ├── _headers / _redirects       # Security, CSP, referrer, and cache rules (Cloudflare Pages)
 ├── scripts/
 │   ├── dev-server.mjs          # Zero-dep Node.js hot-reloading local dev server
