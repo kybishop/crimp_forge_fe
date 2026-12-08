@@ -3700,6 +3700,11 @@ h3 {
   max-width: 30ch;
 }
 
+.faq-layout__countdown {
+  margin-top: 12px;
+  white-space: normal;
+}
+
 .faq-list {
   display: flex;
   flex-direction: column;

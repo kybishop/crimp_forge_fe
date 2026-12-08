@@ -1,5 +1,7 @@
 import { initAnalytics, trackEvent } from './analytics.js';
+import { SITE_CONFIG } from './config.js';
 import { initSentry } from './sentry.js';
+import { formatBatchCountdown } from './ui/batchCountdown.js';
 
 function initLanding() {
   initSentry();
@@ -180,6 +182,25 @@ function initLanding() {
     document.getElementById('proof-dots'),
     'data-proof-dot',
   );
+
+  // Weekly batch shipping countdown in FAQ intro (hidden in waitlist mode)
+  const faqBatchEl = document.getElementById('faq-batch-countdown');
+  const faqBatchText = document.getElementById('faq-batch-countdown-text');
+  if (faqBatchEl && faqBatchText) {
+    if (!SITE_CONFIG.ORDERING_ENABLED) {
+      faqBatchEl.hidden = true;
+    } else {
+      const updateFaqBatchCountdown = () => {
+        const nextText = formatBatchCountdown(Date.now());
+        if (faqBatchText.textContent !== nextText) {
+          faqBatchText.textContent = nextText;
+        }
+      };
+      updateFaqBatchCountdown();
+      const timerId = window.setInterval(updateFaqBatchCountdown, 1000);
+      window.addEventListener('pagehide', () => window.clearInterval(timerId), { once: true });
+    }
+  }
 
   // CTA click attribution (flushed immediately via sendBeacon before navigation to /scan)
   document.getElementById('hero-scan-btn')?.addEventListener('click', () => {

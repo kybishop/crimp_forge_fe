@@ -498,9 +498,25 @@
             <div class="faq-layout__intro">
               <span class="section-eyebrow">Before You Order</span>
               <h2>Questions Climbers Ask</h2>
-              <p class="faq-layout__sub">
-                Built in small weekly batches in Asheville, NC. Every scan runs 100% locally in your browser.
-              </p>
+              <p class="faq-layout__sub">Built in small weekly batches in Asheville, NC.</p>
+              <span id="faq-batch-countdown" class="batch-countdown faq-layout__countdown" aria-live="off">
+                <svg
+                  class="batch-countdown__icon"
+                  viewBox="0 0 24 24"
+                  width="14"
+                  height="14"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="9" />
+                  <polyline points="12 7 12 12 15.5 14" />
+                </svg>
+                <span id="faq-batch-countdown-text">Next batch ships Wednesday at 9 AM ET</span>
+              </span>
             </div>
             <div class="faq-list">
               <details class="faq-accordion">
@@ -597,6 +613,6 @@
       </div>
     </footer>
 
-    <script type="module" src="./src/landing.js?v=1"></script>
+    <script type="module" src="./src/landing.js?v=2"></script>
   </body>
 </html>
