@@ -22,7 +22,7 @@
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
 
-    <link rel="stylesheet" href="./styles.css?v=79" />
+    <link rel="stylesheet" href="./styles.css?v=80" />
 
     <!-- Structured Data for Search Engines -->
     <script type="application/ld+json">
@@ -114,7 +114,7 @@
     </header>
 
     <main class="main-content">
-      <!-- Product-First "Sales Room" Hero -->
+      <!-- Product-First Hero -->
       <section id="product-hero" class="band band--chalk product-hero">
         <div class="container">
           <div class="product-hero__grid">
@@ -184,7 +184,7 @@
                           we'll replace it.</span
                         >
                         <span
-                          ><strong>Perfect-Fit Reprint:</strong> Unlocked with 3+ Good/Great photos. If it feels off,
+                          ><strong>Perfect-Fit Reprint:</strong> Included with 3+ Good/Great photos. If it feels off,
                           send a quick photo of your hand on the pads and we'll tweak your profile and ship a free
                           reprint.</span
                         >
@@ -525,7 +525,7 @@
           <!-- Streamlined 3-Step Instructions -->
           <div id="tips-grid" class="tips-grid">
             <div class="tip-card">
-              <span class="tip-card__num">1</span>
+              <span class="tip-card__num">01</span>
               <div>
                 <strong>Place any standard card on a plain surface</strong>
                 <p>Set a credit, gift, or ID card on a contrasting table or sheet of paper.</p>
@@ -535,7 +535,7 @@
               </div>
             </div>
             <div class="tip-card">
-              <span class="tip-card__num">2</span>
+              <span class="tip-card__num">02</span>
               <div>
                 <strong>Half-crimp ~1 cm below the card</strong>
                 <p>
@@ -579,7 +579,7 @@
               </div>
             </div>
             <div class="tip-card">
-              <span class="tip-card__num">3</span>
+              <span class="tip-card__num">03</span>
               <div>
                 <strong>Snap a flat photo ~1.5 ft above</strong>
                 <p>Use your normal 1× camera held flat overhead. You'll get your custom spec sheet instantly.</p>
@@ -940,7 +940,7 @@
             </div>
           </div>
 
-          <!-- Grand Slam Custom Block Offer Card -->
+          <!-- Custom Block Order Card -->
           <div id="order-card" class="order-card">
             <div class="order-card__layout">
               <!-- Unlevel Alpha Product Photo Carousel Placeholder -->
@@ -1000,7 +1000,7 @@
                     </div>
                   </div>
 
-                  <!-- Value Stack -->
+                  <!-- Included Hardware List -->
                   <ul class="order-stack" aria-label="What is included with your custom block">
                     <li>
                       <span class="order-stack__check" aria-hidden="true">✓</span>
@@ -1020,9 +1020,23 @@
                     </li>
                   </ul>
 
-                  <!-- Live Risk-Reversing Guarantee Status & Nudge -->
+                  <!-- Guarantee Qualification Status -->
                   <div id="order-guarantee" class="order-guarantee order-guarantee--pending">
-                    <div class="order-guarantee__icon" aria-hidden="true">🛡</div>
+                    <div class="order-guarantee__icon" aria-hidden="true">
+                      <svg
+                        viewBox="0 0 24 24"
+                        width="18"
+                        height="18"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.9"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                        <polyline points="9 12 11 14 15 10" />
+                      </svg>
+                    </div>
                     <div class="order-guarantee__body">
                       <div class="order-guarantee__top">
                         <span class="order-guarantee__title"
@@ -1043,7 +1057,7 @@
                                 load, we'll replace it.</span
                               >
                               <span
-                                ><strong>Perfect-Fit Reprint:</strong> Unlocked with 3+ Good/Great photos. If it feels
+                                ><strong>Perfect-Fit Reprint:</strong> Included with 3+ Good/Great photos. If it feels
                                 off, send a quick photo of your hand on the pads and we'll tweak your profile and ship a
                                 free reprint.</span
                               >
@@ -1053,8 +1067,8 @@
                         <span id="order-guarantee-pill" class="order-guarantee__pill">0 / 3 High-Quality Photos</span>
                       </div>
                       <p id="order-guarantee-text">
-                        Add 3+ high-quality photos (rated Good or Great) to unlock our Perfect-Fit Reprint Guarantee. If
-                        it ever breaks under normal climbing load, we'll replace it.
+                        Add 3+ high-quality photos (rated Good or Great) to qualify for our Perfect-Fit Reprint
+                        Guarantee. If it ever breaks under normal climbing load, we'll replace it.
                       </p>
                       <div id="order-guarantee-hand-tip" class="order-guarantee__hand-tip" hidden></div>
                       <div id="order-guarantee-actions" class="order-guarantee__actions">
@@ -1069,14 +1083,14 @@
                 <div>
                   <div id="order-checkout-pane">
                     <div class="order-card__options">
-                      <!-- Highlighted Checkbox Order Bump -->
+                      <!-- Optional Hardware Add-On -->
                       <div id="order-insert-bump" class="order-bump">
                         <label class="order-bump__label" for="order-insert-kit-check">
                           <input id="order-insert-kit-check" type="checkbox" class="order-bump__checkbox" />
                           <span class="order-bump__content">
                             <span class="order-bump__top">
                               <span class="order-bump__title">Add Extra Custom Insert Kit (10 mm + 5 mm)</span>
-                              <span class="order-addon-deal"><s>$20</s> <strong>+$10</strong> · Save 50%</span>
+                              <span class="order-addon-deal"><strong>+$10</strong> <s>$20</s></span>
                             </span>
                             <span class="order-bump__desc">
                               Custom-fit for smaller edge pulls. Ships free in the same box.
@@ -1093,10 +1107,24 @@
                     <p id="order-card-note" class="order-card__note" hidden></p>
                     <div class="order-card__cta-row">
                       <button id="order-checkout-btn" type="button" class="btn btn--primary btn--lg">
-                        Build My Custom Block — $110
+                        Build My Custom Block ($110)
                       </button>
                       <span id="batch-countdown" class="batch-countdown" aria-live="off">
-                        <span class="batch-countdown__dot" aria-hidden="true"></span>
+                        <svg
+                          class="batch-countdown__icon"
+                          viewBox="0 0 24 24"
+                          width="14"
+                          height="14"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          aria-hidden="true"
+                        >
+                          <circle cx="12" cy="12" r="9" />
+                          <polyline points="12 7 12 12 15.5 14" />
+                        </svg>
                         <span id="batch-countdown-text">Next batch ships Wednesday at 9 AM ET</span>
                       </span>
                     </div>
@@ -1358,7 +1386,7 @@
           </fieldset>
           <div id="save-spec-turnstile" class="turnstile-slot" hidden></div>
           <p class="save-spec-dialog__privacy">
-            Only your finger measurements are saved — your photos never leave your device.
+            Only your finger measurements are saved. Your photos never leave your device.
           </p>
           <p id="save-spec-status" class="save-spec-status" role="status" aria-live="polite" hidden></p>
           <div class="save-spec-dialog__actions">
@@ -1371,6 +1399,6 @@
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <script type="module" src="./src/main.js?v=77"></script>
+    <script type="module" src="./src/main.js?v=78"></script>
   </body>
 </html>

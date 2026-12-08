@@ -193,7 +193,7 @@ function formatCheckoutBtnText() {
   const insertKitPrice = SITE_CONFIG.INSERT_KIT_PRICE_USD ?? 10;
   const total = unitPrice + (includeKit ? insertKitPrice : 0);
 
-  return includeKit ? `Build My Custom Block + Insert Kit — $${total}` : `Build My Custom Block — $${total}`;
+  return includeKit ? `Build My Custom Block + Insert Kit ($${total})` : `Build My Custom Block ($${total})`;
 }
 
 let turnstileToken = null;
@@ -2544,7 +2544,7 @@ function renderShotTray({ restoreFocus = false } = {}) {
 
   const buildGradeTipHtml = (shot, st, qualityGrade, qualityLabel, errLabel) => {
     if (qualityGrade === 'great' && !st?.isOutlier) {
-      return '<p>This shot is great, no notes ✅</p>';
+      return '<p>This shot is great! No adjustments needed.</p>';
     }
 
     const notes = [];
@@ -3045,7 +3045,7 @@ function renderGuaranteeStatus(ms) {
   if (isDemoOnly) {
     dom.orderGuaranteePill.textContent = `Demo · 0 / ${RECOMMENDED_SHOTS} Photos`;
     dom.orderGuaranteeText.textContent =
-      'Measure your real hand with 3+ high-quality photos (rated Good or Great) to unlock our Perfect-Fit Reprint Guarantee. Breakage under normal climbing load is always covered.';
+      'Measure your real hand with 3+ high-quality photos (rated Good or Great) to qualify for our Perfect-Fit Reprint Guarantee. Breakage under normal climbing load is always covered.';
     return;
   }
 
@@ -3058,7 +3058,7 @@ function renderGuaranteeStatus(ms) {
         isBilateral: hasBothHands,
       });
     }
-    dom.orderGuaranteePill.textContent = `✓ Unlocked (${highQualityCount} High-Quality Photos)`;
+    dom.orderGuaranteePill.textContent = `✓ Qualified (${highQualityCount} High-Quality Photos)`;
     dom.orderGuaranteeText.textContent =
       "If your custom Unlevel Alpha doesn't feel quite right, send us a quick photo of your hand on the block and we'll adjust your profile and reprint it free. If it ever breaks under normal climbing load, we'll replace it.";
     return;
@@ -3070,7 +3070,7 @@ function renderGuaranteeStatus(ms) {
 
   if (isSavedSession) {
     dom.orderGuaranteeText.textContent =
-      'Because your original photos never left your device, unlocking our Perfect-Fit Reprint Guarantee requires starting a fresh 3+ photo scan in Step 1 (which replaces this loaded profile). Breakage under normal climbing load is always covered.';
+      'Because your original photos never left your device, qualifying for our Perfect-Fit Reprint Guarantee requires starting a fresh 3+ photo scan in Step 1 (which replaces this loaded profile). Breakage under normal climbing load is always covered.';
     return;
   }
 
@@ -3087,9 +3087,9 @@ function renderGuaranteeStatus(ms) {
   }
   const qualityHint = hintParts.length ? ` (${hintParts.join('; ')}.)` : '';
   if (state.shots.length >= MAX_SHOTS) {
-    dom.orderGuaranteeText.textContent = `Maximum ${MAX_SHOTS} photos reached. Remove or verify an existing photo to unlock our Perfect-Fit Reprint Guarantee.${qualityHint} Breakage under normal climbing load is always covered.`;
+    dom.orderGuaranteeText.textContent = `Maximum ${MAX_SHOTS} photos reached. Remove or verify an existing photo to qualify for our Perfect-Fit Reprint Guarantee.${qualityHint} Breakage under normal climbing load is always covered.`;
   } else {
-    dom.orderGuaranteeText.textContent = `Add ${needed} more high-quality photo${needed === 1 ? '' : 's'} (rated Good or Great) to unlock our Perfect-Fit Reprint Guarantee.${qualityHint} Breakage under normal climbing load is always covered.`;
+    dom.orderGuaranteeText.textContent = `Add ${needed} more high-quality photo${needed === 1 ? '' : 's'} (rated Good or Great) to qualify for our Perfect-Fit Reprint Guarantee.${qualityHint} Breakage under normal climbing load is always covered.`;
   }
 }
 

@@ -7,6 +7,7 @@ This document defines the conventions, commit hygiene, and verification workflow
 ## 1. Architecture & Zero-Dependency Principles
 
 - **100% Client-Side, Zero Bundler:** Pure ES modules, vanilla HTML/CSS, and TypedArrays. Do not introduce bundlers, frameworks, or heavy runtime dependencies unless explicitly requested.
+- **Design System & Anti-AI Guardrails:** Follow [DESIGN.md](./DESIGN.md) for all UI, layout, CSS, and copywriting changes (Chalk, Granite & Carbon Workshop aesthetic; zero AI-slop clichés).
 - **Privacy First:** Never upload user photos to any server. All computer vision, homography, and parallax math must stay 100% local in the browser; only numeric millimeter profiles are sent at checkout.
 - **Cache Busting:** When updating `styles.css`, `src/main.js`, or `src/orderPage.js`, keep the query-string cache-busting versions in sync across `index.html`, `order.html`, `terms.html`, and `privacy.html`.
 
