@@ -4377,9 +4377,9 @@ h3 {
    ========================================================================== */
 .toast {
   position: fixed;
-  bottom: 22px;
+  top: calc(76px + env(safe-area-inset-top, 0px));
   left: 50%;
-  transform: translate(-50%, 16px);
+  transform: translate(-50%, -12px);
   width: max-content;
   max-width: calc(100vw - 32px);
   text-align: center;
@@ -4397,10 +4397,6 @@ h3 {
     opacity 0.2s ease,
     transform 0.2s ease;
   z-index: 100;
-}
-
-body.has-sticky-cta .toast {
-  bottom: calc(76px + env(safe-area-inset-bottom));
 }
 
 .toast--visible {
