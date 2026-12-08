@@ -2407,12 +2407,7 @@ function updateStatusBanner(shot) {
 
 function syncCaptureSectionMode() {
   const realCount = state.shots.filter((s) => !s.isDemo).length;
-  const hasRealPhotos = realCount > 0;
   const atMaxShots = realCount >= MAX_SHOTS;
-
-  if (dom.dropZone) {
-    dom.dropZone.hidden = hasRealPhotos;
-  }
 
   if (dom.addPhotoBtn) dom.addPhotoBtn.disabled = atMaxShots;
   if (dom.addCameraBtn) dom.addCameraBtn.disabled = atMaxShots;
