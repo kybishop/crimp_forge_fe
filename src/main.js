@@ -241,11 +241,9 @@ function invalidatePendingCheckout() {
 }
 
 function setBackgroundInert(inert) {
-  document
-    .querySelectorAll('header.site-header, main.main-content, footer.site-footer, #mobile-sticky-cta')
-    .forEach((el) => {
-      if ('inert' in el) el.inert = inert;
-    });
+  document.querySelectorAll('header.site-header, main.main-content, footer.site-footer').forEach((el) => {
+    if ('inert' in el) el.inert = inert;
+  });
 }
 
 function loadTurnstileScript(onReady, onError) {
@@ -898,7 +896,6 @@ async function hydrateSavedSpecFromToken(token, { replaceExisting = false } = {}
     dom.workspaceSection.hidden = true;
     dom.resultsSection.hidden = false;
     if (dom.scanPrescanGuide) dom.scanPrescanGuide.hidden = true;
-    syncFinalCtaMode();
     renderResults();
     dom.resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
     showToast(
@@ -2786,12 +2783,6 @@ function renderResults() {
   renderEdgePreviewSvg(dom.edgePreviewContainer, m, hand);
   renderEdgeDiagnosis(m, Boolean(ms ? ms.unreliable : shot?.qualityReport?.unreliable));
 
-  // Hide mobile sticky bar once results are active
-  if (dom.mobileStickyCta) {
-    dom.mobileStickyCta.hidden = true;
-    document.body.classList.remove('has-sticky-cta');
-  }
-
   // Photo Quality & Repeatability diagnostics
   renderQualityReport(shot, ms);
 
@@ -2862,9 +2853,6 @@ function renderGuaranteeStatus(ms) {
   const needsMorePhotos = isDemoOnly || highQualityCount < RECOMMENDED_SHOTS || !hasBothHands;
   if (dom.orderGuaranteeActions) {
     dom.orderGuaranteeActions.hidden = !needsMorePhotos || state.shots.length >= MAX_SHOTS;
-  }
-  if (dom.guaranteeAddPhotoBtn) {
-    dom.guaranteeAddPhotoBtn.textContent = isSavedSession ? 'Start Fresh Scan (3+ Photos)' : '+ Add Photo';
   }
 
   // Optional other-hand tip inside the guarantee box when only one hand has been uploaded

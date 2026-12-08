@@ -268,7 +268,6 @@ function initLanding() {
     [productHero, finalCtaSection].forEach((el) => {
       if (el) stickyObserver.observe(el);
     });
-    window.addEventListener('scroll', syncMobileStickyVisibility, { passive: true });
   }
 
   // Funnel section-reach milestones
