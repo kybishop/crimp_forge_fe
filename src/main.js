@@ -95,6 +95,7 @@ const dom = {
   captureSection: document.getElementById('capture-section'),
   workspaceSection: document.getElementById('workspace-section'),
   resultsSection: document.getElementById('results-section'),
+  scanPrescanGuide: document.getElementById('scan-prescan-guide'),
   resultsSubtitle: document.getElementById('results-subtitle'),
 
   statusBanner: document.getElementById('status-banner'),
@@ -743,6 +744,7 @@ async function restoreDevSessionIfPresent() {
     state.activeShotId = restoredActiveId || state.shots[state.shots.length - 1].id;
     dom.workspaceSection.hidden = false;
     dom.resultsSection.hidden = false;
+    if (dom.scanPrescanGuide) dom.scanPrescanGuide.hidden = true;
     syncActiveShotToUI();
   } finally {
     restoringDevSession = false;
@@ -901,6 +903,7 @@ async function hydrateSavedSpecFromToken(token, { replaceExisting = false } = {}
 
     dom.workspaceSection.hidden = true;
     dom.resultsSection.hidden = false;
+    if (dom.scanPrescanGuide) dom.scanPrescanGuide.hidden = true;
     syncFinalCtaMode();
     renderResults();
     dom.resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -2158,6 +2161,7 @@ function addDecodedCanvasAsShot(canvas, focalLength35mm = null, isDemo = false, 
 
   dom.workspaceSection.hidden = false;
   dom.resultsSection.hidden = false;
+  if (dom.scanPrescanGuide) dom.scanPrescanGuide.hidden = true;
 
   syncActiveShotToUI();
 
@@ -2206,6 +2210,7 @@ function clearAllShots() {
   editor.clear();
   dom.workspaceSection.hidden = true;
   dom.resultsSection.hidden = true;
+  if (dom.scanPrescanGuide) dom.scanPrescanGuide.hidden = false;
   if (dom.savedSpecBanner) {
     dom.savedSpecBanner.hidden = true;
   }

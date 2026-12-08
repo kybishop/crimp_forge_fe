@@ -833,6 +833,136 @@ h3 {
   color: var(--text);
 }
 
+/* Pre-Scan Reference & What You Get Strip (/scan empty state) */
+.prescan-section {
+  padding: 42px 0 48px;
+}
+
+.prescan-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 36px;
+  align-items: start;
+}
+
+.prescan-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.prescan-col h2 {
+  margin: -8px 0 0;
+  font-size: clamp(1.18rem, 2.1vw, 1.45rem);
+  font-weight: 800;
+  line-height: 1.18;
+  letter-spacing: -0.025em;
+}
+
+.prescan-photo-slot {
+  position: relative;
+  min-height: 210px;
+  aspect-ratio: 16 / 10;
+  padding: 24px 22px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+}
+
+.prescan-photo-slot::before,
+.prescan-photo-slot::after {
+  content: "";
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  pointer-events: none;
+  border-color: var(--border-strong);
+  border-style: solid;
+}
+
+.prescan-photo-slot::before {
+  top: 10px;
+  left: 10px;
+  border-width: 1.5px 0 0 1.5px;
+}
+
+.prescan-photo-slot::after {
+  right: 10px;
+  bottom: 10px;
+  border-width: 0 1.5px 1.5px 0;
+}
+
+.prescan-photo-slot__title {
+  font-family: var(--display);
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: -0.01em;
+}
+
+.prescan-photo-slot__caption {
+  margin: 0;
+  max-width: 40ch;
+  font-size: 0.81rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.prescan-note {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.prescan-note strong {
+  color: var(--text);
+}
+
+.prescan-specs {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+}
+
+.prescan-specs__row {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.prescan-specs__row dt {
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text);
+}
+
+.prescan-specs__row dd {
+  margin: 0;
+  font-size: 0.83rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 820px) {
+  .prescan-grid {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+}
+
 .compare-section__lead {
   margin: 0;
   font-size: 0.92rem;
