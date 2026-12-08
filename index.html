@@ -19,10 +19,11 @@
       content="Load all 4 fingers evenly in half-crimp. Custom-molded carbon-reinforced edge sized from one phone photo in 30 seconds, with a 10 mm insert included and Perfect-Fit Reprint and Breakage Guarantee."
     />
 
-    <!-- Favicon -->
+    <!-- Favicon & Scanner Prefetch -->
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="prefetch" href="./scan" />
 
-    <link rel="stylesheet" href="./styles.css?v=80" />
+    <link rel="stylesheet" href="./styles.css?v=81" />
 
     <!-- Structured Data for Search Engines -->
     <script type="application/ld+json">
@@ -131,7 +132,7 @@
               </div>
 
               <div class="hero-cta-row">
-                <button id="hero-scan-btn" type="button" class="btn btn--primary btn--lg">
+                <a id="hero-scan-btn" href="./scan" class="btn btn--primary btn--lg">
                   <svg
                     viewBox="0 0 24 24"
                     width="18"
@@ -145,10 +146,10 @@
                     <circle cx="12" cy="13" r="4" />
                   </svg>
                   Scan My Hand Free (30s)
-                </button>
-                <button id="hero-demo-btn" type="button" class="btn btn--ghost btn--lg hero-demo-btn">
+                </a>
+                <a id="hero-demo-btn" href="./scan?demo=1" class="btn btn--ghost btn--lg hero-demo-btn">
                   See Example Scan
-                </button>
+                </a>
               </div>
 
               <p class="hero-click-trigger">
@@ -336,110 +337,6 @@
               </div>
             </div>
           </div>
-
-          <!-- Collapsible Biomechanics & Competitive Comparison inside Hero -->
-          <details id="why-stepped-section" class="hero-compare">
-            <summary class="hero-compare__summary">
-              <span class="hero-compare__title">
-                <svg
-                  class="hero-compare__chevron"
-                  viewBox="0 0 20 20"
-                  width="16"
-                  height="16"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2.2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <polyline points="7 5 12 10 7 15" />
-                </svg>
-                <span>Why Custom Stepped Pads Beat Flat Blocks</span>
-              </span>
-              <span class="hero-compare__hint">Compare vs. $50 wood</span>
-            </summary>
-
-            <div class="hero-compare__body">
-              <p class="compare-section__lead">
-                Curl your hand into a half-crimp right now and look at your fingertips. Your pinky sits
-                <strong>10–25 mm behind your middle finger</strong>. On a flat edge, you either leave your pinky stuck
-                in an open angle instead of training a true half-crimp, or push your other fingers into a steeper crimp
-                angle just to get your pinky into a 90° bend.
-              </p>
-
-              <div class="compare-grid">
-                <article class="compare-card">
-                  <div class="compare-card__head">
-                    <h3>Flat Wood Block</h3>
-                    <span class="compare-card__price">~$45–$65</span>
-                  </div>
-                  <ul class="compare-list">
-                    <li class="compare-list__item compare-list__item--no">
-                      <span class="compare-icon" aria-hidden="true">✕</span>
-                      <span>Leaves your pinky in an open angle instead of training a true half-crimp</span>
-                    </li>
-                    <li class="compare-list__item compare-list__item--no">
-                      <span class="compare-icon" aria-hidden="true">✕</span>
-                      <span>Or forces a steeper angle on your other fingers so your pinky can reach a 90° bend</span>
-                    </li>
-                    <li class="compare-list__item compare-list__item--no">
-                      <span class="compare-icon" aria-hidden="true">✕</span>
-                      <span>Wood absorbs sweat, gets slick over time, and can splinter</span>
-                    </li>
-                  </ul>
-                </article>
-
-                <article class="compare-card">
-                  <div class="compare-card__head">
-                    <h3>Fixed-Step Block</h3>
-                    <span class="compare-card__price">~$65–$90</span>
-                  </div>
-                  <ul class="compare-list">
-                    <li class="compare-list__item compare-list__item--mid">
-                      <span class="compare-icon" aria-hidden="true">~</span>
-                      <span>Generic S/M/L steps guessed for "average" hands</span>
-                    </li>
-                    <li class="compare-list__item compare-list__item--no">
-                      <span class="compare-icon" aria-hidden="true">✕</span>
-                      <span>Same profile for both hands, ignoring left/right differences</span>
-                    </li>
-                    <li class="compare-list__item compare-list__item--no">
-                      <span class="compare-icon" aria-hidden="true">✕</span>
-                      <span>Fixed widths can still leave pinky or index misaligned</span>
-                    </li>
-                  </ul>
-                </article>
-
-                <article class="compare-card compare-card--featured">
-                  <div class="compare-card__head">
-                    <h3>The Unlevel Alpha</h3>
-                    <span class="compare-card__price compare-card__price--accent">$110 all-in</span>
-                  </div>
-                  <ul class="compare-list">
-                    <li class="compare-list__item compare-list__item--yes">
-                      <span class="compare-icon" aria-hidden="true">✓</span>
-                      <span
-                        ><strong>Molded to your exact finger widths &amp; lengths</strong> (separate L + R sides)</span
-                      >
-                    </li>
-                    <li class="compare-list__item compare-list__item--yes">
-                      <span class="compare-icon" aria-hidden="true">✓</span>
-                      <span><strong>Carbon-reinforced &amp; waterproof</strong> matte chalk-friendly grip</span>
-                    </li>
-                    <li class="compare-list__item compare-list__item--yes">
-                      <span class="compare-icon" aria-hidden="true">✓</span>
-                      <span><strong>10 mm insert, 5 mm cord &amp; Free Continental US Shipping</strong> included</span>
-                    </li>
-                    <li class="compare-list__item compare-list__item--yes">
-                      <span class="compare-icon" aria-hidden="true">✓</span>
-                      <span><strong>Perfect-Fit Reprint &amp; Breakage Guarantee</strong></span>
-                    </li>
-                  </ul>
-                </article>
-              </div>
-            </div>
-          </details>
         </div>
       </section>
 
@@ -509,671 +406,87 @@
         </div>
       </section>
 
-      <!-- Shared File Input (kept outside capture-section so it stays active when Step 1 hides) -->
-      <input id="file-input" type="file" accept="image/*" multiple hidden />
-
-      <!-- Step 1: Streamlined 30-Second Hand Scan -->
-      <section id="capture-section" class="band band--chalk hero-panel">
+      <!-- Biomechanics & Competitive Comparison -->
+      <section id="why-stepped-section" class="band band--chalk why-stepped-section">
         <div class="container">
-          <div class="panel-header">
-            <div>
-              <span class="section-eyebrow">Free 30-Second Scan</span>
-              <h2>Measure Your Fingers</h2>
-            </div>
-          </div>
-
-          <!-- Streamlined 3-Step Instructions -->
-          <div id="tips-grid" class="tips-grid">
-            <div class="tip-card">
-              <span class="tip-card__num">01</span>
-              <div>
-                <strong>Place any standard card on a plain surface</strong>
-                <p>Set a credit, gift, or ID card on a contrasting table or sheet of paper.</p>
-                <p class="tip-card__bonus">
-                  <strong>100% Private:</strong> Photos stay in your browser and are <em>never</em> uploaded.
-                </p>
-              </div>
-            </div>
-            <div class="tip-card">
-              <span class="tip-card__num">02</span>
-              <div>
-                <strong>Half-crimp ~1 cm below the card</strong>
-                <p>
-                  Curl into a half-crimp with the back of your hand flat and nails parallel to the table. Let shorter
-                  fingers float naturally without rolling your wrist.
-                </p>
-                <span class="pose-hint" id="pose-hint">
-                  <button
-                    type="button"
-                    class="pose-hint__btn"
-                    id="pose-hint-btn"
-                    aria-expanded="false"
-                    aria-controls="pose-hint-popover"
-                  >
-                    <span class="pose-hint__icon" aria-hidden="true">?</span>
-                    <span>See example pose</span>
-                  </button>
-                  <span class="pose-hint__popover" id="pose-hint-popover" role="tooltip">
-                    <span class="pose-hint__placeholder">
-                      <svg
-                        viewBox="0 0 24 24"
-                        width="24"
-                        height="24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.6"
-                        aria-hidden="true"
-                      >
-                        <rect x="3" y="5" width="18" height="14" rx="2" />
-                        <circle cx="9" cy="10" r="1.5" />
-                        <path d="M21 15l-4.5-4.5L11 16l-2.5-2.5L3 19" />
-                      </svg>
-                      <strong>Example Pose Photo</strong>
-                      <small>Placeholder: photo coming soon</small>
-                    </span>
-                    <span class="pose-hint__caption">
-                      Top of fingernails parallel to the ground · back of hand flat &amp; level.
-                    </span>
-                  </span>
-                </span>
-              </div>
-            </div>
-            <div class="tip-card">
-              <span class="tip-card__num">03</span>
-              <div>
-                <strong>Snap a flat photo ~1.5 ft above</strong>
-                <p>Use your normal 1× camera held flat overhead. You'll get your custom spec sheet instantly.</p>
-              </div>
-            </div>
-          </div>
-          <div id="tips-dots" class="carousel-dots tips-dots" role="group" aria-label="Measurement step slides">
-            <button
-              type="button"
-              class="carousel-dots__btn carousel-dots__btn--active"
-              data-tip-dot="0"
-              aria-label="Show measurement step 1 of 3"
-              aria-current="true"
-            ></button>
-            <button
-              type="button"
-              class="carousel-dots__btn"
-              data-tip-dot="1"
-              aria-label="Show measurement step 2 of 3"
-              aria-current="false"
-            ></button>
-            <button
-              type="button"
-              class="carousel-dots__btn"
-              data-tip-dot="2"
-              aria-label="Show measurement step 3 of 3"
-              aria-current="false"
-            ></button>
-          </div>
-
-          <!-- Upload / Camera Drop Zone -->
-          <div id="drop-zone" class="drop-zone">
-            <div class="drop-zone__actions">
-              <button id="camera-btn" type="button" class="btn btn--primary">
-                <svg
-                  viewBox="0 0 24 24"
-                  width="18"
-                  height="18"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  aria-hidden="true"
-                >
-                  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
-                  <circle cx="12" cy="13" r="4" />
-                </svg>
-                Open Guided Camera (30s)
-              </button>
-              <button id="upload-btn" type="button" class="btn btn--secondary">
-                <svg
-                  viewBox="0 0 24 24"
-                  width="18"
-                  height="18"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  aria-hidden="true"
-                >
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                  <polyline points="17 8 12 3 7 8" />
-                  <line x1="12" y1="3" x2="12" y2="15" />
-                </svg>
-                Upload Photo(s)
-              </button>
-            </div>
-            <p class="drop-zone__hint">
-              Drag &amp; drop or select 1–12 photos · 100% local in your browser, zero uploads.
-              <button id="demo-btn" type="button" class="link-btn">Try sample demo</button>
+          <div class="why-stepped__head">
+            <span class="section-eyebrow">Biomechanics &amp; Comparison</span>
+            <h2>Why Custom Stepped Pads Beat Flat Blocks</h2>
+            <p class="compare-section__lead">
+              Curl your hand into a half-crimp right now and look at your fingertips. Your pinky sits
+              <strong>10–25 mm behind your middle finger</strong>. On a flat edge, you either leave your pinky stuck in
+              an open angle instead of training a true half-crimp, or push your other fingers into a steeper crimp angle
+              just to get your pinky into a 90° bend.
             </p>
+          </div>
 
-            <!-- Desktop-to-Phone QR Handoff -->
-            <div id="phone-handoff" class="phone-handoff">
-              <button
-                id="phone-handoff-toggle"
-                type="button"
-                class="phone-handoff__toggle"
-                aria-expanded="false"
-                aria-controls="phone-handoff-panel"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  width="15"
-                  height="15"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <rect x="5" y="2" width="14" height="20" rx="2" ry="2" />
-                  <line x1="12" y1="18" x2="12.01" y2="18" />
-                </svg>
-                <span>On desktop? Scan QR to measure on your phone</span>
-                <svg
-                  class="phone-handoff__chevron"
-                  viewBox="0 0 20 20"
-                  width="14"
-                  height="14"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <polyline points="5 8 10 13 15 8" />
-                </svg>
-              </button>
-              <div id="phone-handoff-panel" class="phone-handoff__panel" hidden>
-                <div id="phone-handoff-qr" class="phone-handoff__qr"></div>
-                <div class="phone-handoff__copy">
-                  <strong>Measure faster with your phone camera</strong>
-                  <p>Point your phone's camera at this code to jump straight to Step 1 at any table.</p>
-                  <button id="phone-handoff-copy-btn" type="button" class="btn btn--ghost btn--sm">
-                    Copy Scan Link
-                  </button>
-                </div>
+          <div class="compare-grid">
+            <article class="compare-card">
+              <div class="compare-card__head">
+                <h3>Flat Wood Block</h3>
+                <span class="compare-card__price">~$45–$65</span>
               </div>
-            </div>
-          </div>
-        </div>
-      </section>
+              <ul class="compare-list">
+                <li class="compare-list__item compare-list__item--no">
+                  <span class="compare-icon" aria-hidden="true">✕</span>
+                  <span>Leaves your pinky in an open angle instead of training a true half-crimp</span>
+                </li>
+                <li class="compare-list__item compare-list__item--no">
+                  <span class="compare-icon" aria-hidden="true">✕</span>
+                  <span>Or forces a steeper angle on your other fingers so your pinky can reach a 90° bend</span>
+                </li>
+                <li class="compare-list__item compare-list__item--no">
+                  <span class="compare-icon" aria-hidden="true">✕</span>
+                  <span>Wood absorbs sweat, gets slick over time, and can splinter</span>
+                </li>
+              </ul>
+            </article>
 
-      <!-- Interactive Measurement Workspace (Dark Carbon Workbench) -->
-      <section id="workspace-section" class="band band--workbench workspace-panel" hidden>
-        <div class="container">
-          <div class="panel-header">
-            <div>
-              <h2>Verify Your Scan</h2>
-            </div>
-            <div class="panel-header__actions">
-              <button id="add-photo-btn" type="button" class="btn btn--primary btn--sm">+ Add Photo</button>
-              <button id="add-camera-btn" type="button" class="btn btn--secondary btn--sm">Snap Another</button>
-              <button id="clear-shots-btn" type="button" class="btn btn--ghost btn--sm">Start Over</button>
-            </div>
-          </div>
-
-          <!-- Multi-Photo Shot Tray -->
-          <div id="shot-tray" class="shot-tray" hidden>
-            <div class="shot-tray__top">
-              <div id="shot-tray-list" class="shot-tray__list" role="list" aria-label="Captured photos"></div>
-              <span id="shot-tray-pill" class="shot-tray__pill"></span>
-            </div>
-            <div id="shot-tray-nudge" class="shot-tray__nudge" hidden></div>
-            <div id="shot-tray-hand-tip" class="shot-tray__hand-tip" hidden></div>
-          </div>
-
-          <div id="status-banner" class="status-banner" hidden>
-            <span id="status-text">Ready.</span>
-          </div>
-
-          <!-- Workspace Toolbar -->
-          <div class="toolbar">
-            <div class="toolbar__group">
-              <div class="seg-group" role="group" aria-label="Canvas view">
-                <button type="button" class="seg-btn seg-btn--active" data-view="original" aria-pressed="true">
-                  Original Photo
-                </button>
-                <button type="button" class="seg-btn" data-view="rectified" aria-pressed="false">Grid View</button>
+            <article class="compare-card">
+              <div class="compare-card__head">
+                <h3>Fixed-Step Block</h3>
+                <span class="compare-card__price">~$65–$90</span>
               </div>
+              <ul class="compare-list">
+                <li class="compare-list__item compare-list__item--mid">
+                  <span class="compare-icon" aria-hidden="true">~</span>
+                  <span>Generic S/M/L steps guessed for "average" hands</span>
+                </li>
+                <li class="compare-list__item compare-list__item--no">
+                  <span class="compare-icon" aria-hidden="true">✕</span>
+                  <span>Same profile for both hands, ignoring left/right differences</span>
+                </li>
+                <li class="compare-list__item compare-list__item--no">
+                  <span class="compare-icon" aria-hidden="true">✕</span>
+                  <span>Fixed widths can still leave pinky or index misaligned</span>
+                </li>
+              </ul>
+            </article>
 
-              <div class="seg-group" role="group" aria-label="Hand side">
-                <button type="button" class="seg-btn seg-btn--active" data-hand="right" aria-pressed="true">
-                  Right Hand
-                </button>
-                <button type="button" class="seg-btn" data-hand="left" aria-pressed="false">Left Hand</button>
+            <article class="compare-card compare-card--featured">
+              <div class="compare-card__head">
+                <h3>The Unlevel Alpha</h3>
+                <span class="compare-card__price compare-card__price--accent">$110 all-in</span>
               </div>
-            </div>
-
-            <div class="toolbar__group">
-              <button id="reset-markers-btn" type="button" class="btn btn--ghost btn--sm">Reset Markers</button>
-            </div>
-          </div>
-
-          <p class="canvas-hint">
-            Drag any blue card corner or colored finger dot to fine-tune. A 3× magnifier pops up automatically.
-          </p>
-
-          <!-- Interactive Canvas Stage -->
-          <div class="canvas-stage">
-            <canvas
-              id="editor-canvas"
-              role="img"
-              aria-label="Interactive hand and reference card calibration canvas"
-            ></canvas>
-          </div>
-
-          <!-- Collapsible Hand Baseline Angle Trim -->
-          <details id="baseline-details" class="baseline-disclosure">
-            <summary class="baseline-disclosure__summary">
-              <span>Hand not level to the card?</span>
-              <svg
-                class="baseline-disclosure__chevron"
-                viewBox="0 0 20 20"
-                width="15"
-                height="15"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <polyline points="5 8 10 13 15 8" />
-              </svg>
-            </summary>
-            <div class="baseline-bar">
-              <div class="baseline-bar__head">
-                <label for="baseline-slider" class="baseline-bar__label">
-                  <span>Hand Angle:</span>
-                  <strong id="baseline-val">0.0°</strong>
-                </label>
-                <span class="baseline-tip" id="baseline-tip">
-                  <button
-                    type="button"
-                    class="baseline-tip__btn"
-                    id="baseline-tip-btn"
-                    aria-label="How to use Hand Angle"
-                    aria-expanded="false"
-                    aria-describedby="baseline-tip-popover"
-                  >
-                    <span aria-hidden="true">?</span>
-                  </button>
-                  <span id="baseline-tip-popover" class="baseline-tip__popover" role="tooltip">
-                    <strong>How to straighten your hand</strong>
-                    <span><strong>Leave at 0.0°</strong> if your hand was already square to the card.</span>
-                    <span
-                      ><strong>If your hand was crooked:</strong> slide until the <strong>green dashed line</strong> on
-                      the photo runs parallel to your knuckles (perpendicular to your middle finger).</span
-                    >
-                    <span>Don't tilt it to match the card edge or to make your other fingertips touch the line.</span>
-                  </span>
-                </span>
-              </div>
-              <input id="baseline-slider" type="range" min="-15" max="15" step="0.5" value="0" />
-              <button id="baseline-reset-btn" type="button" class="btn btn--ghost btn--sm">Reset 0°</button>
-            </div>
-          </details>
-        </div>
-      </section>
-
-      <!-- Results & Grand Slam Offer Section -->
-      <section id="results-section" class="band band--chalk results-panel" hidden>
-        <div class="container">
-          <div class="panel-header">
-            <div>
-              <h2>Your Custom Edge Preview</h2>
-              <p id="results-subtitle" class="panel-sub" hidden></p>
-            </div>
-            <div id="quality-badge-wrap" class="quality-badge-wrap">
-              <button
-                id="quality-badge"
-                type="button"
-                class="quality-badge quality-badge--great"
-                aria-describedby="quality-badge-tip"
-                aria-expanded="false"
-              >
-                <span class="quality-badge__dot"></span>
-                <span id="quality-badge-text">Est. ±1.0 mm · Great</span>
-                <span class="quality-badge__q" aria-hidden="true">?</span>
-              </button>
-              <div id="quality-badge-tip" class="quality-badge__tip" role="tooltip"></div>
-            </div>
-          </div>
-
-          <!-- Saved Profile Resume Banner (only visible when opened from emailed #spec link) -->
-          <div id="saved-spec-banner" class="saved-spec-banner" role="status" hidden>
-            <div class="saved-spec-banner__copy">
-              <strong>Saved Hand Profile Loaded</strong>
-              <span id="saved-spec-banner-text">
-                Your millimeter measurements and scan quality are ready to order below, or upload new photos in Step 1
-                to update.
-              </span>
-            </div>
-            <button id="saved-spec-clear-btn" type="button" class="btn btn--ghost btn--sm">Start Fresh</button>
-          </div>
-
-          <!-- High-Visibility Low-Confidence Warning Banner -->
-          <div id="unreliable-banner" class="unreliable-banner" role="alert" hidden>
-            <div class="unreliable-banner__icon" aria-hidden="true">!</div>
-            <div class="unreliable-banner__body">
-              <strong>Couldn't Read This Photo Clearly</strong>
-              <p id="unreliable-banner-text">
-                We couldn't get a clean read on your card and 4 fingers in this photo. Retake it above, or drag the dots
-                onto your card corners and fingertips.
-              </p>
-            </div>
-          </div>
-
-          <!-- Auto-Visible 1:1 Edge Profile & Personalized Diagnosis + Collapsible Full Millimeter Spec -->
-          <div id="spec-sheet-card" class="edge-preview-card">
-            <div class="edge-preview-card__head">
-              <div class="edge-preview-card__title-wrap">
-                <span class="spec-sheet-toggle__title">Your 1:1 Edge Shape</span>
-                <span id="edge-preview-note" class="edge-preview-card__note">1:1 scale · updates as you drag</span>
-              </div>
-              <button id="download-spec-png-btn" type="button" class="btn btn--ghost btn--sm">
-                <svg
-                  viewBox="0 0 24 24"
-                  width="15"
-                  height="15"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  aria-hidden="true"
-                >
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                  <polyline points="7 10 12 15 17 10" />
-                  <line x1="12" y1="15" x2="12" y2="3" />
-                </svg>
-                Download PNG
-              </button>
-            </div>
-
-            <p id="edge-diagnosis" class="edge-diagnosis" hidden></p>
-
-            <div id="edge-preview-container" class="edge-preview-container"></div>
-
-            <div class="spec-sheet-footer">
-              <button
-                id="spec-sheet-toggle-btn"
-                type="button"
-                class="spec-sheet-toggle"
-                aria-expanded="false"
-                aria-controls="spec-sheet-body"
-              >
-                <svg
-                  class="spec-sheet-toggle__chevron"
-                  viewBox="0 0 24 24"
-                  width="16"
-                  height="16"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2.4"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <polyline points="9 18 15 12 9 6" />
-                </svg>
-                <span class="spec-sheet-toggle__copy">
-                  <span class="spec-sheet-toggle__sublabel">View Full Measurements</span>
-                </span>
-              </button>
-            </div>
-
-            <div id="spec-sheet-body" class="spec-sheet-body" hidden>
-              <!-- Detailed Millimeter Spec Breakdown -->
-              <div class="spec-breakdown">
-                <div class="spec-breakdown__head">
-                  <h3>Full Measurements</h3>
-                  <span>Individual finger steps, pad widths, and finger spacing</span>
-                </div>
-                <div id="spec-cards-grid" class="spec-cards-grid"></div>
-                <div id="spacing-summary" class="spacing-summary"></div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Custom Block Order Card -->
-          <div id="order-card" class="order-card">
-            <div class="order-card__layout">
-              <!-- Unlevel Alpha Product Photo Carousel Placeholder -->
-              <div
-                class="order-carousel-placeholder"
-                role="region"
-                aria-label="Unlevel Alpha product gallery placeholder"
-              >
-                <div class="order-carousel-placeholder__stage">
-                  <svg
-                    class="order-carousel-placeholder__icon"
-                    viewBox="0 0 64 64"
-                    width="46"
-                    height="46"
-                    fill="none"
-                    aria-hidden="true"
-                  >
-                    <path
-                      fill="#38bdf8"
-                      d="M18.2 19.7C18.2 18.7 19 17.9 20 17.9H25.3C26.3 17.9 27.1 18.7 27.1 19.7V26.2H18.2V19.7Z"
-                    />
-                    <path
-                      fill="#22c55e"
-                      d="M28.4 14.8C28.4 13.8 29.2 13 30.2 13H35.5C36.5 13 37.3 13.8 37.3 14.8V26.2H28.4V14.8Z"
-                    />
-                    <path
-                      fill="#f59e0b"
-                      d="M38.6 17.8C38.6 16.8 39.4 16 40.4 16H45.7C46.7 16 47.5 16.8 47.5 17.8V26.2H38.6V17.8Z"
-                    />
-                    <path
-                      fill="#f43f5e"
-                      d="M48.8 22.3C48.8 21.3 49.6 20.5 50.6 20.5H55.9C56.9 20.5 57.7 21.3 57.7 22.3V26.2H48.8V22.3Z"
-                    />
-                    <path
-                      fill="currentColor"
-                      d="M5 29.5C10.1 29.1 14.5 28.2 18.2 28.2H57.7V32.4C57.7 35.6 55.3 38.1 52.1 38.1H47.5C46 41.4 46.1 45 48.6 48L53 51.7V54.5H41.8L39.4 50.8H30.6L28.2 54.5H17V51.7L21.4 48C23.9 45 24 41.4 22.5 38.1C15.1 37.5 9.1 34.4 5 29.5Z"
-                    />
-                  </svg>
-                  <span class="order-carousel-placeholder__title">Unlevel Alpha · Carbon-Reinforced</span>
-                  <span class="order-carousel-placeholder__sub"
-                    >30 mm edge + 10 mm insert · Double-sided L + R · 5 mm cord</span
-                  >
-                </div>
-                <div class="order-carousel-placeholder__dots" aria-hidden="true">
-                  <span class="order-carousel-placeholder__dot order-carousel-placeholder__dot--active"></span>
-                  <span class="order-carousel-placeholder__dot"></span>
-                  <span class="order-carousel-placeholder__dot"></span>
-                </div>
-              </div>
-
-              <div class="order-card__details">
-                <div>
-                  <div class="order-card__head">
-                    <div>
-                      <h3>Your Custom Unlevel Alpha - <span class="order-card__price">$110</span></h3>
-                      <p class="panel-sub">Molded from your profile above in carbon-reinforced matte black.</p>
-                    </div>
-                  </div>
-
-                  <!-- Included Hardware List -->
-                  <ul class="order-stack" aria-label="What is included with your custom block">
-                    <li>
-                      <span class="order-stack__check" aria-hidden="true">✓</span>
-                      <span><strong>Custom Double-Sided Unlevel Alpha:</strong> Left + Right 30 mm stepped pads</span>
-                    </li>
-                    <li>
-                      <span class="order-stack__check" aria-hidden="true">✓</span>
-                      <span><strong>10 mm Depth Insert Included:</strong> drop-in insert for smaller-edge pulls</span>
-                    </li>
-                    <li>
-                      <span class="order-stack__check" aria-hidden="true">✓</span>
-                      <span><strong>Pre-Cut 5 mm Accessory Cord:</strong> ready for loading pins or kettlebells</span>
-                    </li>
-                    <li>
-                      <span class="order-stack__check" aria-hidden="true">✓</span>
-                      <span><strong>Free Continental US Shipping:</strong> USPS Ground Advantage (3–5 days)</span>
-                    </li>
-                  </ul>
-
-                  <!-- Guarantee Qualification Status -->
-                  <div id="order-guarantee" class="order-guarantee order-guarantee--pending">
-                    <div class="order-guarantee__icon" aria-hidden="true">
-                      <svg
-                        viewBox="0 0 24 24"
-                        width="18"
-                        height="18"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.9"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                      >
-                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                        <polyline points="9 12 11 14 15 10" />
-                      </svg>
-                    </div>
-                    <div class="order-guarantee__body">
-                      <div class="order-guarantee__top">
-                        <span class="order-guarantee__title"
-                          ><strong>Perfect-Fit Reprint and Breakage Guarantee</strong
-                          ><span class="guarantee-tip"
-                            ><button
-                              type="button"
-                              class="guarantee-ref"
-                              aria-label="Perfect-Fit Reprint and Breakage Guarantee details"
-                              aria-expanded="false"
-                              aria-describedby="guarantee-tip-order"
-                            >
-                              *</button
-                            ><span id="guarantee-tip-order" class="guarantee-tip__popover" role="tooltip">
-                              <strong>Perfect-Fit Reprint &amp; Breakage Guarantee</strong>
-                              <span
-                                ><strong>Breakage:</strong> Always covered. If it ever breaks under normal climbing
-                                load, we'll replace it.</span
-                              >
-                              <span
-                                ><strong>Perfect-Fit Reprint:</strong> Included with 3+ Good/Great photos. If it feels
-                                off, send a quick photo of your hand on the pads and we'll tweak your profile and ship a
-                                free reprint.</span
-                              >
-                            </span></span
-                          ></span
-                        >
-                        <span id="order-guarantee-pill" class="order-guarantee__pill">0 / 3 High-Quality Photos</span>
-                      </div>
-                      <p id="order-guarantee-text">
-                        Add 3+ high-quality photos (rated Good or Great) to qualify for our Perfect-Fit Reprint
-                        Guarantee. If it ever breaks under normal climbing load, we'll replace it.
-                      </p>
-                      <div id="order-guarantee-hand-tip" class="order-guarantee__hand-tip" hidden></div>
-                      <div id="order-guarantee-actions" class="order-guarantee__actions">
-                        <button id="guarantee-add-photo-btn" type="button" class="btn btn--secondary btn--sm">
-                          + Add Photo
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div>
-                  <div id="order-checkout-pane">
-                    <div class="order-card__options">
-                      <!-- Optional Hardware Add-On -->
-                      <div id="order-insert-bump" class="order-bump">
-                        <label class="order-bump__label" for="order-insert-kit-check">
-                          <input id="order-insert-kit-check" type="checkbox" class="order-bump__checkbox" />
-                          <span class="order-bump__content">
-                            <span class="order-bump__top">
-                              <span class="order-bump__title">Add Extra Custom Insert Kit (10 mm + 5 mm)</span>
-                              <span class="order-addon-deal"><strong>+$10</strong> <s>$20</s></span>
-                            </span>
-                            <span class="order-bump__desc">
-                              Custom-fit for smaller edge pulls. Ships free in the same box.
-                            </span>
-                          </span>
-                        </label>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div id="turnstile-widget" class="turnstile-slot" hidden></div>
-
-                  <div id="order-checkout-foot" class="order-card__foot">
-                    <p id="order-card-note" class="order-card__note" hidden></p>
-                    <div class="order-card__cta-row">
-                      <button id="order-checkout-btn" type="button" class="btn btn--primary btn--lg">
-                        Build My Custom Block ($110)
-                      </button>
-                      <span id="batch-countdown" class="batch-countdown" aria-live="off">
-                        <svg
-                          class="batch-countdown__icon"
-                          viewBox="0 0 24 24"
-                          width="14"
-                          height="14"
-                          fill="none"
-                          stroke="currentColor"
-                          stroke-width="2"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          aria-hidden="true"
-                        >
-                          <circle cx="12" cy="12" r="9" />
-                          <polyline points="12 7 12 12 15.5 14" />
-                        </svg>
-                        <span id="batch-countdown-text">Next batch ships Wednesday at 9 AM ET</span>
-                      </span>
-                    </div>
-                    <button id="order-save-spec-link" type="button" class="order-save-spec-link">
-                      Not ready to order yet? Email me my spec sheet &amp; checkout link →
-                    </button>
-                  </div>
-
-                  <div id="order-waitlist-pane" class="order-waitlist" hidden>
-                    <div class="order-waitlist__head">
-                      <span class="order-waitlist__badge">This Week's Batch Is Full</span>
-                      <p class="order-waitlist__lead">
-                        We fabricate Unlevel Alpha blocks in small weekly batches in Asheville, NC. Enter your email to
-                        save your exact millimeter profile and get notified as soon as next week's batch opens.
-                      </p>
-                    </div>
-                    <form id="order-waitlist-form" class="order-waitlist__form" novalidate>
-                      <div class="order-waitlist__row">
-                        <label class="sr-only" for="order-waitlist-email">Email address</label>
-                        <input
-                          id="order-waitlist-email"
-                          name="email"
-                          type="email"
-                          inputmode="email"
-                          autocomplete="email"
-                          maxlength="254"
-                          placeholder="you@example.com"
-                          required
-                          class="order-waitlist__input"
-                        />
-                        <button id="order-waitlist-submit-btn" type="submit" class="btn btn--primary btn--lg">
-                          Join Next Week's Waitlist
-                        </button>
-                      </div>
-                      <p class="order-waitlist__privacy">
-                        Photos stay on your device. We only email your saved spec sheet and next-batch alert.
-                      </p>
-                      <p
-                        id="order-waitlist-status"
-                        class="save-spec-status"
-                        role="status"
-                        aria-live="polite"
-                        hidden
-                      ></p>
-                    </form>
-                  </div>
-                </div>
-              </div>
-            </div>
+              <ul class="compare-list">
+                <li class="compare-list__item compare-list__item--yes">
+                  <span class="compare-icon" aria-hidden="true">✓</span>
+                  <span><strong>Molded to your exact finger widths &amp; lengths</strong> (separate L + R sides)</span>
+                </li>
+                <li class="compare-list__item compare-list__item--yes">
+                  <span class="compare-icon" aria-hidden="true">✓</span>
+                  <span><strong>Carbon-reinforced &amp; waterproof</strong> matte chalk-friendly grip</span>
+                </li>
+                <li class="compare-list__item compare-list__item--yes">
+                  <span class="compare-icon" aria-hidden="true">✓</span>
+                  <span><strong>10 mm insert, 5 mm cord &amp; Free Continental US Shipping</strong> included</span>
+                </li>
+                <li class="compare-list__item compare-list__item--yes">
+                  <span class="compare-icon" aria-hidden="true">✓</span>
+                  <span><strong>Perfect-Fit Reprint &amp; Breakage Guarantee</strong></span>
+                </li>
+              </ul>
+            </article>
           </div>
         </div>
       </section>
@@ -1257,22 +570,20 @@
             </p>
           </div>
           <div class="final-cta__actions">
-            <button id="final-cta-scan-btn" type="button" class="btn btn--primary btn--lg">
-              Scan My Hand Free (30s)
-            </button>
-            <button id="final-cta-demo-btn" type="button" class="btn btn--ghost btn--sm">See Example Scan</button>
+            <a id="final-cta-scan-btn" href="./scan" class="btn btn--primary btn--lg"> Scan My Hand Free (30s) </a>
+            <a id="final-cta-demo-btn" href="./scan?demo=1" class="btn btn--ghost btn--sm">See Example Scan</a>
           </div>
         </div>
       </section>
     </main>
 
-    <!-- Sticky Mobile CTA Bar (appears once Hero scrolls out of view; hides during editor/checkout) -->
+    <!-- Sticky Mobile CTA Bar (appears once Hero scrolls out of view) -->
     <div id="mobile-sticky-cta" class="mobile-sticky-cta" hidden>
       <div class="mobile-sticky-cta__info">
         <strong>The Unlevel Alpha</strong>
         <span>$110 · Free Continental US Shipping</span>
       </div>
-      <button id="mobile-sticky-cta-btn" type="button" class="btn btn--primary btn--sm">Scan Free (30s)</button>
+      <a id="mobile-sticky-cta-btn" href="./scan" class="btn btn--primary btn--sm">Scan Free (30s)</a>
     </div>
 
     <footer class="site-footer">
@@ -1286,119 +597,6 @@
       </div>
     </footer>
 
-    <!-- Guided Live Camera Modal -->
-    <div
-      id="camera-modal"
-      class="camera-modal"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="camera-modal-title"
-      hidden
-    >
-      <div class="camera-dialog">
-        <div class="camera-dialog__head">
-          <strong id="camera-modal-title">Overhead Hand Camera</strong>
-          <div id="level-pill" class="level-pill" hidden>
-            <div class="level-ring"><div id="level-dot" class="level-dot"></div></div>
-            <span id="level-text">Level</span>
-          </div>
-          <button id="camera-close-btn" type="button" class="btn btn--ghost btn--sm">Close</button>
-        </div>
-
-        <div class="camera-viewport">
-          <video id="camera-video" playsinline autoplay muted></video>
-          <div class="camera-guides" aria-hidden="true">
-            <div class="guide-card-box">
-              <span>Place Card Here</span>
-            </div>
-            <div class="guide-hand-zone">
-              <span>Half-crimp below edge · keep back of hand level</span>
-            </div>
-          </div>
-          <div id="camera-hud-badges" class="camera-hud-badges"></div>
-        </div>
-
-        <div class="camera-dialog__foot">
-          <span id="camera-status" class="camera-status">Starting camera…</span>
-          <button id="camera-snap-btn" type="button" class="btn btn--primary">Capture Photo</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Email Spec Sheet Modal -->
-    <div
-      id="save-spec-modal"
-      class="camera-modal"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="save-spec-modal-title"
-      hidden
-    >
-      <div class="save-spec-dialog">
-        <div class="camera-dialog__head">
-          <strong id="save-spec-modal-title">Email Me My Spec Sheet</strong>
-          <button id="save-spec-close-btn" type="button" class="btn btn--ghost btn--sm">Close</button>
-        </div>
-        <form id="save-spec-form" class="save-spec-dialog__body" novalidate>
-          <p class="save-spec-dialog__lead">
-            We'll email your custom millimeter profile, scan quality, and a one-click resume link so you can jump
-            straight back to checkout anytime.
-          </p>
-          <label class="save-spec-field" for="save-spec-email">
-            <span>Email address</span>
-            <input
-              id="save-spec-email"
-              name="email"
-              type="email"
-              inputmode="email"
-              autocomplete="email"
-              maxlength="254"
-              placeholder="climber@example.com"
-              required
-            />
-          </label>
-          <fieldset class="save-spec-poll">
-            <legend class="save-spec-poll__label">What's holding you back today? <span>(optional)</span></legend>
-            <div id="save-spec-poll-chips" class="save-spec-poll__chips">
-              <button type="button" class="save-spec-poll__chip" data-poll-reason="just_browsing" aria-pressed="false">
-                Just browsing
-              </button>
-              <button
-                type="button"
-                class="save-spec-poll__chip"
-                data-poll-reason="measure_both_hands"
-                aria-pressed="false"
-              >
-                Need to measure both hands
-              </button>
-              <button type="button" class="save-spec-poll__chip" data-poll-reason="checking_price" aria-pressed="false">
-                Checking price
-              </button>
-              <button
-                type="button"
-                class="save-spec-poll__chip"
-                data-poll-reason="strength_fit_question"
-                aria-pressed="false"
-              >
-                Strength / fit question
-              </button>
-            </div>
-          </fieldset>
-          <div id="save-spec-turnstile" class="turnstile-slot" hidden></div>
-          <p class="save-spec-dialog__privacy">
-            Only your finger measurements are saved. Your photos never leave your device.
-          </p>
-          <p id="save-spec-status" class="save-spec-status" role="status" aria-live="polite" hidden></p>
-          <div class="save-spec-dialog__actions">
-            <button id="save-spec-submit-btn" type="submit" class="btn btn--primary">Send My Spec Sheet</button>
-            <button id="save-spec-cancel-btn" type="button" class="btn btn--ghost">Cancel</button>
-          </div>
-        </form>
-      </div>
-    </div>
-
-    <div id="toast" class="toast" role="status" aria-live="polite"></div>
-
-    <script type="module" src="./src/main.js?v=78"></script>
+    <script type="module" src="./src/landing.js?v=1"></script>
   </body>
 </html>

@@ -1014,6 +1014,9 @@ const mockFetch = async (url, init) => {
 
   assert(normalizeAnalyticsPath('/') === '/', 'normalizes root path');
   assert(normalizeAnalyticsPath('/index.html') === '/', 'normalizes index.html to /');
+  assert(normalizeAnalyticsPath('/scan') === '/scan', 'normalizes /scan');
+  assert(normalizeAnalyticsPath('/scan/') === '/scan', 'normalizes /scan/');
+  assert(normalizeAnalyticsPath('/scan.html') === '/scan', 'normalizes /scan.html to /scan');
   assert(normalizeAnalyticsPath('/order') === '/order', 'normalizes /order');
   assert(normalizeAnalyticsPath('/order/') === '/order', 'normalizes /order/');
   assert(normalizeAnalyticsPath('/order.html') === '/order', 'normalizes /order.html to /order');
@@ -1043,6 +1046,11 @@ const mockFetch = async (url, init) => {
   const utms = extractUtmParams(`?utm_source=red%00dit&utm_medium=social&utm_campaign=${longUtm}`, '/');
   assert(utms.utm_source === 'reddit' && utms.utm_medium === 'social', 'extracts UTM params and strips NUL on /');
   assert(utms.utm_campaign.length === 64, 'truncates over-length utm_campaign to 64 chars');
+  const scanUtms = extractUtmParams('?utm_source=reddit&utm_medium=qr', '/scan');
+  assert(
+    scanUtms.utm_source === 'reddit' && scanUtms.utm_medium === 'qr',
+    'extracts UTM params on /scan for direct QR and campaign links',
+  );
   const orderUtms = extractUtmParams('?utm_source=reddit', '/order');
   assert(orderUtms.utm_source === null, 'omits UTM extraction on /order');
 
@@ -1095,10 +1103,18 @@ const mockFetch = async (url, init) => {
   flushAnalyticsQueue({ preferBeacon: true });
   assert(beaconCalls.length === 1 && fetchCalls.length === 0, 'atomic drain prevents duplicate flush');
 
+  // 1b. Landing navigation CTA events also flush immediately via sendBeacon before / -> /scan navigation
+  trackEvent('hero_cta_clicked');
+  assert(beaconCalls.length === 2, 'flushes hero_cta_clicked immediately via sendBeacon');
+  assert(
+    JSON.parse(beaconCalls[1].body).events[0].event_name === 'hero_cta_clicked',
+    'beacon payload carries hero_cta_clicked',
+  );
+
   // 2. When sendBeacon returns false, falls back to fetch(text/plain, keepalive, credentials: omit)
   beaconReturnValue = false;
   trackEvent('checkout_started', { shots: 1, blockQty: 1, insertKitQty: 0 });
-  assert(beaconCalls.length === 2, 'attempts sendBeacon first');
+  assert(beaconCalls.length === 3, 'attempts sendBeacon first');
   assert(fetchCalls.length === 1, 'falls back to fetch when sendBeacon returns false');
   assert(fetchCalls[0].init.headers['Content-Type'] === 'text/plain;charset=UTF-8', 'uses text/plain Content-Type');
   assert(fetchCalls[0].init.keepalive === true && fetchCalls[0].init.credentials === 'omit', 'uses keepalive + omit');

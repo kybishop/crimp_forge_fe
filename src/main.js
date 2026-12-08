@@ -920,6 +920,16 @@ async function hydrateSavedSpecFromToken(token, { replaceExisting = false } = {}
   }
 }
 
+function loadSampleDemo(source = 'scanner') {
+  devRestoreGen += 1;
+  specLoadGen += 1;
+  state.sessionGen += 1;
+  resetSessionTransientUI();
+  trackEvent('demo_loaded', { source });
+  const { canvas, focalLength35mm } = renderSampleDemoCanvas();
+  addDecodedCanvasAsShot(canvas, focalLength35mm, true, true);
+}
+
 function init() {
   initSentry();
   initAnalytics();
@@ -928,8 +938,11 @@ function init() {
   syncFinalCtaMode();
   resetCheckoutButton();
   const initialSpecToken = extractSpecTokenFromHash(window.location.hash);
+  const initialDemoParam = new URLSearchParams(window.location.search).get('demo') === '1';
   if (initialSpecToken) {
     hydrateSavedSpecFromToken(initialSpecToken);
+  } else if (initialDemoParam) {
+    loadSampleDemo('url_param');
   } else {
     restoreDevSessionIfPresent();
   }
@@ -1068,16 +1081,6 @@ function bindControls() {
   // Guided camera
   dom.cameraBtn.addEventListener('click', () => openCameraIfAllowed('capture'));
 
-  const loadSampleDemo = (source = 'scanner') => {
-    devRestoreGen += 1;
-    specLoadGen += 1;
-    state.sessionGen += 1;
-    resetSessionTransientUI();
-    trackEvent('demo_loaded', { source });
-    const { canvas, focalLength35mm } = renderSampleDemoCanvas();
-    addDecodedCanvasAsShot(canvas, focalLength35mm, true, true);
-  };
-
   // Built-in synthetic demo photo
   dom.demoBtn.addEventListener('click', () => loadSampleDemo('scanner'));
 
@@ -1119,11 +1122,11 @@ function bindControls() {
 
   // Desktop-to-Phone QR handoff toggle & copy link
   const getPhoneScanUrl = () => {
-    const { origin, pathname } = window.location;
+    const { origin } = window.location;
     if (origin && origin !== 'null') {
-      return `${origin}${pathname}#capture-section`;
+      return `${origin}/scan`;
     }
-    return 'https://crimpforge.com/#capture-section';
+    return 'https://crimpforge.com/scan';
   };
 
   if (dom.phoneHandoffToggle && dom.phoneHandoffPanel) {
