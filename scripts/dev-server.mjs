@@ -151,6 +151,7 @@ function resolveFilePath(urlPath) {
   if (decoded === '/' || decoded === '') decoded = '/index.html';
   if (decoded === '/scan' || decoded === '/scan/') decoded = '/scan.html';
   if (decoded === '/order' || decoded === '/order/') decoded = '/order.html';
+  if (decoded === '/inserts' || decoded === '/inserts/') decoded = '/inserts.html';
   if (decoded === '/terms' || decoded === '/terms/') decoded = '/terms.html';
   if (decoded === '/privacy' || decoded === '/privacy/') decoded = '/privacy.html';
 

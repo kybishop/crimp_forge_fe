@@ -51,6 +51,7 @@ const SENSITIVE_HEADER_NAMES = new Set([
   'referrer',
   'x-order-token',
   'x-spec-token',
+  'x-insert-token',
 ]);
 
 const URL_BREADCRUMB_KEYS = new Set(['url', 'from', 'to', 'href', 'location', 'referrer', 'referer']);
@@ -59,10 +60,11 @@ const DATA_MEDIA_URL_REGEX = /data:(?:image\/[a-zA-Z0-9.+-]+|application\/octet-
 const DATA_BASE64_URL_REGEX = /data:[^,\s"'<>]*;base64,[A-Za-z0-9+/=_-]+/gi;
 const HASH_TOKEN_REGEX = /#(?:[^#\s"'<>]*&)?(?:token|spec)=[^\s&#"'<>]+(?:&[^\s#"'<>]*)?/gi;
 const QUERY_TOKEN_REGEX = /([?&](?:token|spec)=)[^\s&#"'<>]+/gi;
-const HEADER_TOKEN_REGEX = /(\b(?:x-order-token|x-spec-token|authorization)\s*[:=]\s*)(?:Bearer\s+)?[^\s,;'"<>]+/gi;
+const HEADER_TOKEN_REGEX =
+  /(\b(?:x-order-token|x-spec-token|x-insert-token|authorization)\s*[:=]\s*)(?:Bearer\s+)?[^\s,;'"<>]+/gi;
 const EMAIL_REGEX = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
 const SECRET_TOKEN_REGEX =
-  /\b(?:(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{8,}|whsec_[A-Za-z0-9]{8,}|re_[A-Za-z0-9_]{8,}|cf_spec_[A-Za-z0-9_-]{6,}|tok_[A-Za-z0-9_-]{6,})\b/g;
+  /\b(?:(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{8,}|whsec_[A-Za-z0-9]{8,}|re_[A-Za-z0-9_]{8,}|cf_spec_[A-Za-z0-9_-]{6,}|cf_ins_[A-Za-z0-9_-]{6,}|tok_[A-Za-z0-9_-]{6,})\b/g;
 
 const IGNORED_ERROR_MESSAGES = [
   /ResizeObserver loop/i,

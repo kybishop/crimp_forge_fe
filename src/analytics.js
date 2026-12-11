@@ -147,6 +147,9 @@ export function normalizeAnalyticsPath(pathname = typeof window !== 'undefined' 
   if (clean === '/scan' || clean === '/scan/' || clean === '/scan.html') {
     return '/scan';
   }
+  if (clean === '/inserts' || clean === '/inserts/' || clean === '/inserts.html') {
+    return '/inserts';
+  }
   return '/';
 }
 
