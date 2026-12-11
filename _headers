@@ -47,6 +47,21 @@
   Referrer-Policy: no-referrer
   Cache-Control: no-store
 
+/inserts
+  ! Referrer-Policy
+  Referrer-Policy: no-referrer
+  Cache-Control: no-store
+
+/inserts/
+  ! Referrer-Policy
+  Referrer-Policy: no-referrer
+  Cache-Control: no-store
+
+/inserts.html
+  ! Referrer-Policy
+  Referrer-Policy: no-referrer
+  Cache-Control: no-store
+
 /src/*
   Cache-Control: public, max-age=0, must-revalidate
 
