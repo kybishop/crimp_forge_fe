@@ -1,4 +1,5 @@
 import { claimOrderConfirmedTracking, initAnalytics, summarizeConfirmedOrder, trackEvent } from './analytics.js';
+import { SITE_CONFIG } from './config.js';
 import { initSentry } from './sentry.js';
 import { extractOrderTokenFromHash, fetchOrderStatus } from './ui/orderClient.js';
 
@@ -64,6 +65,7 @@ const refreshWrapEl = document.getElementById('order-refresh-wrap');
 const refreshBtnEl = document.getElementById('order-refresh-btn');
 const trackingEl = document.getElementById('order-tracking');
 const trackingTextEl = document.getElementById('order-tracking-text');
+const insertsUpsellEl = document.getElementById('order-inserts-upsell');
 
 let pollTimer = null;
 let activeToken = null;
@@ -73,6 +75,7 @@ const trackedConfirmedOrders = new Set();
 function clearOrderDetails() {
   itemsListEl.innerHTML = '';
   trackingEl.hidden = true;
+  if (insertsUpsellEl) insertsUpsellEl.hidden = true;
   pillEl.classList.remove('shot-tray__pill--done');
 }
 
@@ -217,6 +220,15 @@ function renderOrder(data) {
     trackingTextEl.textContent = `${carrier}: ${data.tracking_number}`;
   } else {
     trackingEl.hidden = true;
+  }
+
+  if (insertsUpsellEl) {
+    insertsUpsellEl.hidden = !(
+      SITE_CONFIG.ORDERING_ENABLED &&
+      hasBlocks &&
+      data.status !== 'draft' &&
+      data.status !== 'cancelled'
+    );
   }
 }
 

@@ -30,17 +30,22 @@ import {
   scrubSentryEvent,
   scrubSentryString,
 } from '../src/sentry.js';
+import { formatUsdFromCents, hasHashTokenFragment, validateStripeCheckoutUrl } from '../src/insertsPage.js';
 import { isLocalDevHost } from '../src/devShotStore.js';
 import { formatBatchCountdown, getNextBatchCutoffMs } from '../src/ui/batchCountdown.js';
 import { formatSpecJson } from '../src/ui/exporter.js';
 import {
   buildCombinedMetricsFromSavedSpec,
   createCustomOrderCheckout,
+  createInsertKitCheckout,
+  extractInsertTokenFromHash,
   extractOrderTokenFromHash,
   extractSpecTokenFromHash,
+  fetchInsertKitOffer,
   fetchOrderStatus,
   fetchSavedSpec,
   generateIdempotencyKey,
+  requestInsertKitLink,
   saveSpecLead,
   validateSpecForOrdering,
 } from '../src/ui/orderClient.js';
@@ -1637,6 +1642,221 @@ const mockFetch = async (url, init) => {
     __resetSentryForTests();
     if (prevWinSentry === undefined) delete globalThis.window;
     else globalThis.window = prevWinSentry;
+  }
+
+  // Standalone Insert Kit magic-link client & /inserts analytics path tests
+  {
+    assert(normalizeAnalyticsPath('/inserts') === '/inserts', 'normalizes /inserts analytics path');
+    assert(normalizeAnalyticsPath('/inserts/') === '/inserts', 'normalizes /inserts/ analytics path');
+    assert(normalizeAnalyticsPath('/inserts.html') === '/inserts', 'normalizes /inserts.html analytics path');
+
+    const validInsertToken = 'cf_ins_AbCdEfGhIjKlMnOpQrStUvWxYz';
+    assert(
+      extractInsertTokenFromHash(`#token=${validInsertToken}`) === validInsertToken,
+      'extracts cf_ins_ token from hash',
+    );
+    assert(
+      extractInsertTokenFromHash('#token=not_an_insert_token_1234567890') === null,
+      'rejects non-cf_ins_ token in insert hash extractor',
+    );
+    assert(extractInsertTokenFromHash('#token=cf_ins_short') === null, 'rejects too-short insert token');
+
+    // requestInsertKitLink validates email & posts payload
+    let badEmailThrew = false;
+    try {
+      await requestInsertKitLink({ email: 'bad-email', fetchImpl: async () => ({ ok: true, json: async () => ({}) }) });
+    } catch {
+      badEmailThrew = true;
+    }
+    assert(badEmailThrew, 'requestInsertKitLink rejects invalid email before network call');
+
+    let capturedLinkReq = null;
+    const linkRes = await requestInsertKitLink({
+      email: ' owner@example.com ',
+      turnstileToken: 'ts-tok',
+      analyticsVisitorId: '11111111-1111-4111-8111-111111111111',
+      apiBaseUrl: 'https://api.crimpforge.com/',
+      fetchImpl: async (url, init) => {
+        capturedLinkReq = { url, init };
+        return {
+          ok: true,
+          status: 202,
+          json: async () => ({ status: 'accepted', message: 'Check your inbox.' }),
+        };
+      },
+    });
+    assert(capturedLinkReq.url === 'https://api.crimpforge.com/api/v1/insert-kit-links', 'posts to /insert-kit-links');
+    assert(JSON.parse(capturedLinkReq.init.body).email === 'owner@example.com', 'trims email on link request');
+    assert(JSON.parse(capturedLinkReq.init.body).turnstile_token === 'ts-tok', 'forwards turnstile token');
+    assert(linkRes.ok === true && linkRes.message === 'Check your inbox.', 'returns neutral accepted message');
+
+    // fetchInsertKitOffer sends X-Insert-Token header
+    let capturedOfferReq = null;
+    const offerData = await fetchInsertKitOffer({
+      token: validInsertToken,
+      apiBaseUrl: 'https://api.crimpforge.com',
+      fetchImpl: async (url, init) => {
+        capturedOfferReq = { url, init };
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            email_masked: 'o***@example.com',
+            unit_price_cents: 2000,
+            eligible_blocks: [{ order_item_id: '22222222-2222-4222-8222-222222222222', order_number: 1042 }],
+          }),
+        };
+      },
+    });
+    assert(capturedOfferReq.url === 'https://api.crimpforge.com/api/v1/insert-kit-offers', 'gets /insert-kit-offers');
+    assert(capturedOfferReq.init.headers['X-Insert-Token'] === validInsertToken, 'sends X-Insert-Token header');
+    assert(offerData.eligible_blocks.length === 1, 'returns eligible_blocks array');
+
+    // createInsertKitCheckout validates quantity 1..4 and posts with X-Insert-Token + Idempotency-Key
+    let badQtyThrew = false;
+    try {
+      await createInsertKitCheckout({
+        token: validInsertToken,
+        orderItemId: '22222222-2222-4222-8222-222222222222',
+        quantity: 5,
+        fetchImpl: async () => ({ ok: true, json: async () => ({}) }),
+      });
+    } catch {
+      badQtyThrew = true;
+    }
+    assert(badQtyThrew, 'createInsertKitCheckout rejects quantity > 4');
+
+    let capturedCoReq = null;
+    const coRes = await createInsertKitCheckout({
+      token: validInsertToken,
+      orderItemId: '22222222-2222-4222-8222-222222222222',
+      quantity: 2,
+      apiBaseUrl: 'https://api.crimpforge.com',
+      fetchImpl: async (url, init) => {
+        capturedCoReq = { url, init };
+        return {
+          ok: true,
+          status: 201,
+          json: async () => ({
+            checkout_url: 'https://checkout.stripe.com/c/pay/cs_ins_test',
+            status_token: 'tok_status_1234567890',
+          }),
+        };
+      },
+    });
+    assert(
+      capturedCoReq.url === 'https://api.crimpforge.com/api/v1/insert-kit-checkout-sessions',
+      'posts to /insert-kit-checkout-sessions',
+    );
+    assert(capturedCoReq.init.headers['X-Insert-Token'] === validInsertToken, 'sends X-Insert-Token on checkout');
+    assert(Boolean(capturedCoReq.init.headers['Idempotency-Key']), 'sends Idempotency-Key on checkout');
+    assert(JSON.parse(capturedCoReq.init.body).quantity === 2, 'sends selected quantity');
+    assert(coRes.checkoutUrl === 'https://checkout.stripe.com/c/pay/cs_ins_test', 'returns Stripe checkoutUrl');
+
+    // Sentry client-side scrubber redacts cf_ins_ tokens and x-insert-token headers
+    assert(
+      !scrubSentryString(`Header x-insert-token: ${validInsertToken}`).includes('cf_ins_'),
+      'scrubs cf_ins_ token and x-insert-token header from Sentry strings',
+    );
+    const scrubbedInsEvent = scrubSentryEvent({
+      request: {
+        url: `https://crimpforge.com/inserts#token=${validInsertToken}`,
+        headers: { 'X-Insert-Token': validInsertToken },
+      },
+    });
+    assert(
+      !JSON.stringify(scrubbedInsEvent).includes(validInsertToken),
+      'scrubSentryEvent redacts X-Insert-Token header and #token=cf_ins_ URL',
+    );
+
+    // Negative / error-path coverage for insert kit client functions & insertsPage helpers
+    assert(formatUsdFromCents(2000) === '$20', 'formats whole-dollar cents cleanly');
+    assert(formatUsdFromCents(2050) === '$20.50', 'formats fractional cents accurately');
+    assert(
+      validateStripeCheckoutUrl('https://checkout.stripe.com/c/pay/cs_123') ===
+        'https://checkout.stripe.com/c/pay/cs_123',
+      'accepts valid https Stripe checkout URL',
+    );
+    let badUrlThrew = false;
+    try {
+      validateStripeCheckoutUrl('https://evil.example.com/pay');
+    } catch {
+      badUrlThrew = true;
+    }
+    assert(badUrlThrew, 'rejects non-Stripe redirect domain');
+    assert(hasHashTokenFragment('#token=short') === true, 'detects malformed #token= fragment for stripping');
+
+    // requestInsertKitLink surfaces HTTP status (403, 429)
+    let linkErrStatus = null;
+    try {
+      await requestInsertKitLink({
+        email: 'owner@example.com',
+        fetchImpl: async () => ({
+          ok: false,
+          status: 403,
+          json: async () => ({ error: 'bot_verification_failed', message: 'Bot check failed.' }),
+        }),
+      });
+    } catch (e) {
+      linkErrStatus = e.status;
+    }
+    assert(linkErrStatus === 403, 'requestInsertKitLink propagates HTTP 403 status');
+
+    // fetchInsertKitOffer rejects short/malformed tokens and empty eligible_blocks
+    let badTokStatus = null;
+    try {
+      await fetchInsertKitOffer({ token: 'cf_ins_too_short', fetchImpl: async () => ({ ok: true }) });
+    } catch (e) {
+      badTokStatus = e.status;
+    }
+    assert(badTokStatus === 401, 'fetchInsertKitOffer rejects <16-char suffix token with 401');
+
+    let emptyBlocksStatus = null;
+    try {
+      await fetchInsertKitOffer({
+        token: validInsertToken,
+        fetchImpl: async () => ({
+          ok: true,
+          status: 200,
+          json: async () => ({ email_masked: 'o***@example.com', eligible_blocks: [] }),
+        }),
+      });
+    } catch (e) {
+      emptyBlocksStatus = e.status;
+    }
+    assert(emptyBlocksStatus === 404, 'fetchInsertKitOffer rejects empty eligible_blocks with 404');
+
+    // createInsertKitCheckout rejects quantity 0, missing orderItemId, and 401 expiry
+    let qtyZeroThrew = false;
+    try {
+      await createInsertKitCheckout({
+        token: validInsertToken,
+        orderItemId: '22222222-2222-4222-8222-222222222222',
+        quantity: 0,
+        fetchImpl: async () => ({ ok: true }),
+      });
+    } catch {
+      qtyZeroThrew = true;
+    }
+    assert(qtyZeroThrew, 'createInsertKitCheckout rejects quantity 0');
+
+    let co401Status = null;
+    try {
+      await createInsertKitCheckout({
+        token: validInsertToken,
+        orderItemId: '22222222-2222-4222-8222-222222222222',
+        quantity: 1,
+        analyticsVisitorId: '11111111-1111-4111-8111-111111111111',
+        fetchImpl: async () => ({
+          ok: false,
+          status: 401,
+          json: async () => ({ error: 'invalid_or_expired_token', message: 'Expired' }),
+        }),
+      });
+    } catch (e) {
+      co401Status = e.status;
+    }
+    assert(co401Status === 401, 'createInsertKitCheckout propagates HTTP 401 status');
   }
 
   log(`Order client tests: ${passed} passed, ${failed} failed.`);
