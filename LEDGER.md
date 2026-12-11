@@ -11,6 +11,7 @@ Tracks remaining photography, copy placeholders, environment configuration, depl
 - [ ] **Hero gallery — Slide 2 (`5 mm Cord Rig`):** Replace placeholder in `index.html` (`#hero-gallery-panel-2`) with the Unlevel Alpha rigged on a loading pin or kettlebell using the included 5 mm accessory cord.
 - [ ] **Step 1 example pose photo:** Replace `Placeholder: photo coming soon` in `index.html` (`#pose-hint-popover`) with a real overhead photo of a standard card + half-crimped hand (and consider showing a compact thumbnail inline in Tip #2).
 - [ ] **Order card product gallery:** Replace `.order-carousel-placeholder` in `index.html` (`#order-card`) with real kit flat-lay / detail photos (double-sided block + 10 mm insert + 5 mm cord).
+- [ ] **Insert Kit page (`/inserts`) action photo:** Replace placeholder in `inserts.html` (`#inserts-photo-stage`) with a real close-up / Point & Call photo of the custom-molded 10 mm + 5 mm inserts seated in the 30 mm stepped edge (stackable with the included 10 mm insert down to 5 mm).
 - [ ] **Social / Open Graph preview image:** Add a 1200×630 `og:image` asset and wire `og:image`, `og:url`, `twitter:card`, and JSON-LD `Product.image` in `index.html`.
 - [ ] **Image optimization & CSP check:** Export responsive WebP/AVIF (with JPEG fallback) and `width`/`height` attributes, lazy-load below-the-fold images, and verify `_headers` CSP (`img-src 'self' data: blob:`) serves them cleanly.
 
@@ -39,7 +40,7 @@ Tracks remaining photography, copy placeholders, environment configuration, depl
   - `SENTRY_ENVIRONMENT=production` (and optionally `SENTRY_ENVIRONMENT=preview` on Cloudflare Pages Preview deployments)
 - [ ] **Sentry error tracking (storefront):** Create a free-tier Browser JS project (`crimp-forge-web`) in [Sentry](https://sentry.io):
   - Restrict **Allowed Domains** (Project Settings → Client Security) to `crimpforge.com` and `www.crimpforge.com` (plus `*.pages.dev` if testing previews).
-  - Under Project Settings → Security & Privacy, enable **Prevent Storing of IP Addresses** and **Data Scrubber** (add `token`, `spec`, `email`, `hand_spec`, `X-Order-Token`, `X-Spec-Token` to Sensitive Fields).
+  - Under Project Settings → Security & Privacy, enable **Prevent Storing of IP Addresses** and **Data Scrubber** (add `token`, `spec`, `email`, `hand_spec`, `X-Order-Token`, `X-Spec-Token`, `X-Insert-Token` to Sensitive Fields).
   - Enable **Inbound Data Filters** (browser extensions & web crawlers), configure email alerts on new issues, and verify an error appears in Sentry without CSP violations on a preview deploy.
 - [ ] **Headers & redirects check:** Verify `_headers` (CSP for `api.crimpforge.com`, `challenges.cloudflare.com`, `browser.sentry-cdn.com`, and `*.ingest*.sentry.io`, plus `no-referrer` on `/order`), `_redirects`, clean routes (`/order`, `/terms`, `/privacy`), `robots.txt`, and `sitemap.xml` in a live Cloudflare Pages preview deploy.
 - [ ] **Search Console sitemap submission:** Submit `https://crimpforge.com/sitemap.xml` in Google Search Console once the live domain is active.
