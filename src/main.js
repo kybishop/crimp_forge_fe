@@ -2892,7 +2892,7 @@ function renderGuaranteeStatus(ms) {
     }
     dom.orderGuaranteePill.textContent = `✓ Qualified (${highQualityCount} High-Quality Photos)`;
     dom.orderGuaranteeText.textContent =
-      "If your custom Unlevel Alpha doesn't feel quite right, send us a quick photo of your hand on the block and we'll adjust your profile and reprint it free. If it ever breaks under normal climbing load, we'll replace it.";
+      "If your custom Unlevel Alpha doesn't feel quite right within 30 days, send us a quick photo of your hand on the block and we'll adjust your profile for one free reprint (matching Insert Kits included if ordered). If it ever breaks under normal climbing load, we'll replace it.";
     return;
   }
 
