@@ -15,7 +15,15 @@ const MAX_PROPS_KEYS = 12;
 const MAX_PROP_STRING_LEN = 64;
 
 const IGNORED_REFERRER_HOSTS = new Set(['crimpforge.com', 'checkout.stripe.com']);
-const IMMEDIATE_FLUSH_EVENTS = new Set(['checkout_started', 'order_confirmed', 'spec_emailed']);
+const BEACON_FLUSH_EVENTS = new Set([
+  'checkout_started',
+  'hero_cta_clicked',
+  'hero_demo_clicked',
+  'final_cta_clicked',
+  'final_cta_demo_clicked',
+  'mobile_sticky_cta_clicked',
+]);
+const IMMEDIATE_FLUSH_EVENTS = new Set(['order_confirmed', 'spec_emailed']);
 
 let memoryVisitorId = null;
 let memorySessionId = null;
@@ -136,6 +144,9 @@ export function normalizeAnalyticsPath(pathname = typeof window !== 'undefined' 
   if (clean === '/order' || clean === '/order/' || clean === '/order.html') {
     return '/order';
   }
+  if (clean === '/scan' || clean === '/scan/' || clean === '/scan.html') {
+    return '/scan';
+  }
   return '/';
 }
 
@@ -174,7 +185,7 @@ export function extractUtmParams(
   search = typeof window !== 'undefined' ? window.location?.search : '',
   path = normalizeAnalyticsPath(),
 ) {
-  if (path !== '/' || typeof search !== 'string' || !search) {
+  if ((path !== '/' && path !== '/scan') || typeof search !== 'string' || !search) {
     return { utm_source: null, utm_medium: null, utm_campaign: null };
   }
   try {
@@ -316,8 +327,8 @@ function enqueueBeaconEvent(eventName, props = {}, extra = {}) {
   }
   eventQueue.push(item);
 
-  if (eventName === 'checkout_started') {
-    // Synchronous sendBeacon handoff before immediate window.location.assign(stripeUrl).
+  if (BEACON_FLUSH_EVENTS.has(eventName)) {
+    // Synchronous sendBeacon handoff before immediate navigation (Stripe checkout or / -> /scan CTA links).
     flushAnalyticsQueue({ preferBeacon: true });
     return;
   }

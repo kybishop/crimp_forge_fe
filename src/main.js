@@ -52,27 +52,12 @@ const dom = {
   viewBtns: document.querySelectorAll('[data-view]'),
   handBtns: document.querySelectorAll('[data-hand]'),
 
-  productHero: document.getElementById('product-hero'),
-  whySteppedSection: document.getElementById('why-stepped-section'),
-  proofSection: document.getElementById('proof-section'),
-  faqSection: document.getElementById('faq-section'),
-  heroScanBtn: document.getElementById('hero-scan-btn'),
-  heroDemoBtn: document.getElementById('hero-demo-btn'),
-  finalCtaSection: document.getElementById('final-cta-section'),
-  finalCtaHeading: document.getElementById('final-cta-heading'),
-  finalCtaBody: document.getElementById('final-cta-body'),
-  finalCtaScanBtn: document.getElementById('final-cta-scan-btn'),
-  finalCtaDemoBtn: document.getElementById('final-cta-demo-btn'),
-  mobileStickyCta: document.getElementById('mobile-sticky-cta'),
-  mobileStickyCtaBtn: document.getElementById('mobile-sticky-cta-btn'),
   phoneHandoffToggle: document.getElementById('phone-handoff-toggle'),
   phoneHandoffPanel: document.getElementById('phone-handoff-panel'),
   phoneHandoffQr: document.getElementById('phone-handoff-qr'),
   phoneHandoffCopyBtn: document.getElementById('phone-handoff-copy-btn'),
   galleryTabs: document.querySelectorAll('[data-gallery-tab]'),
   gallerySlides: document.querySelectorAll('[data-gallery-slide]'),
-  proofGrid: document.getElementById('proof-grid'),
-  proofDots: document.querySelectorAll('[data-proof-dot]'),
   tipsGrid: document.getElementById('tips-grid'),
   tipDots: document.querySelectorAll('[data-tip-dot]'),
 
@@ -95,6 +80,7 @@ const dom = {
   captureSection: document.getElementById('capture-section'),
   workspaceSection: document.getElementById('workspace-section'),
   resultsSection: document.getElementById('results-section'),
+  scanPrescanGuide: document.getElementById('scan-prescan-guide'),
   resultsSubtitle: document.getElementById('results-subtitle'),
 
   statusBanner: document.getElementById('status-banner'),
@@ -148,7 +134,9 @@ const dom = {
   orderGuaranteeText: document.getElementById('order-guarantee-text'),
   orderGuaranteeHandTip: document.getElementById('order-guarantee-hand-tip'),
   orderGuaranteeActions: document.getElementById('order-guarantee-actions'),
+  guaranteeCameraBtn: document.getElementById('guarantee-camera-btn'),
   guaranteeAddPhotoBtn: document.getElementById('guarantee-add-photo-btn'),
+  orderCardSubtitle: document.getElementById('order-card-subtitle'),
   guaranteeTips: document.querySelectorAll('.guarantee-tip'),
   downloadSpecPngBtn: document.getElementById('download-spec-png-btn'),
 
@@ -187,7 +175,14 @@ function setOrderCardNote(msg = '') {
   dom.orderCardNote.hidden = !msg;
 }
 
+function isDemoOnlySession() {
+  return state.shots.length > 0 && state.shots.every((s) => s.isDemo) && !state.savedSpecSession;
+}
+
 function formatCheckoutBtnText() {
+  if (isDemoOnlySession()) {
+    return 'Scan My Own Hand Free (30s)';
+  }
   const includeKit = Boolean(dom.orderInsertKitCheck?.checked);
   const unitPrice = SITE_CONFIG.UNIT_PRICE_USD || 110;
   const insertKitPrice = SITE_CONFIG.INSERT_KIT_PRICE_USD ?? 10;
@@ -246,11 +241,9 @@ function invalidatePendingCheckout() {
 }
 
 function setBackgroundInert(inert) {
-  document
-    .querySelectorAll('header.site-header, main.main-content, footer.site-footer, #mobile-sticky-cta')
-    .forEach((el) => {
-      if ('inert' in el) el.inert = inert;
-    });
+  document.querySelectorAll('header.site-header, main.main-content, footer.site-footer').forEach((el) => {
+    if ('inert' in el) el.inert = inert;
+  });
 }
 
 function loadTurnstileScript(onReady, onError) {
@@ -743,6 +736,7 @@ async function restoreDevSessionIfPresent() {
     state.activeShotId = restoredActiveId || state.shots[state.shots.length - 1].id;
     dom.workspaceSection.hidden = false;
     dom.resultsSection.hidden = false;
+    if (dom.scanPrescanGuide) dom.scanPrescanGuide.hidden = true;
     syncActiveShotToUI();
   } finally {
     restoringDevSession = false;
@@ -901,7 +895,7 @@ async function hydrateSavedSpecFromToken(token, { replaceExisting = false } = {}
 
     dom.workspaceSection.hidden = true;
     dom.resultsSection.hidden = false;
-    syncFinalCtaMode();
+    if (dom.scanPrescanGuide) dom.scanPrescanGuide.hidden = true;
     renderResults();
     dom.resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
     showToast(
@@ -920,16 +914,28 @@ async function hydrateSavedSpecFromToken(token, { replaceExisting = false } = {}
   }
 }
 
+function loadSampleDemo(source = 'scanner') {
+  devRestoreGen += 1;
+  specLoadGen += 1;
+  state.sessionGen += 1;
+  resetSessionTransientUI();
+  trackEvent('demo_loaded', { source });
+  const { canvas, focalLength35mm } = renderSampleDemoCanvas();
+  addDecodedCanvasAsShot(canvas, focalLength35mm, true, true);
+}
+
 function init() {
   initSentry();
   initAnalytics();
   bindControls();
   syncToggleUI();
-  syncFinalCtaMode();
   resetCheckoutButton();
   const initialSpecToken = extractSpecTokenFromHash(window.location.hash);
+  const initialDemoParam = new URLSearchParams(window.location.search).get('demo') === '1';
   if (initialSpecToken) {
     hydrateSavedSpecFromToken(initialSpecToken);
+  } else if (initialDemoParam) {
+    loadSampleDemo('url_param');
   } else {
     restoreDevSessionIfPresent();
   }
@@ -1005,7 +1011,7 @@ function bindControls() {
   };
 
   const scrollToPhotoControls = () => {
-    const target = dom.dropZone && !dom.dropZone.hidden ? dom.captureSection : dom.workspaceSection;
+    const target = dom.captureSection;
     if (!target) return;
     target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     target.classList.remove('hero-panel--pulse');
@@ -1016,7 +1022,8 @@ function bindControls() {
   dom.uploadBtn?.addEventListener('click', triggerFilePicker);
   dom.addPhotoBtn?.addEventListener('click', triggerFilePicker);
   dom.addCameraBtn?.addEventListener('click', () => openCameraIfAllowed('workspace'));
-  dom.guaranteeAddPhotoBtn?.addEventListener('click', scrollToPhotoControls);
+  dom.guaranteeCameraBtn?.addEventListener('click', () => openCameraIfAllowed('guarantee'));
+  dom.guaranteeAddPhotoBtn?.addEventListener('click', triggerFilePicker);
   dom.clearShotsBtn?.addEventListener('click', clearAllShots);
   dom.savedSpecClearBtn?.addEventListener('click', clearAllShots);
 
@@ -1068,62 +1075,16 @@ function bindControls() {
   // Guided camera
   dom.cameraBtn.addEventListener('click', () => openCameraIfAllowed('capture'));
 
-  const loadSampleDemo = (source = 'scanner') => {
-    devRestoreGen += 1;
-    specLoadGen += 1;
-    state.sessionGen += 1;
-    resetSessionTransientUI();
-    trackEvent('demo_loaded', { source });
-    const { canvas, focalLength35mm } = renderSampleDemoCanvas();
-    addDecodedCanvasAsShot(canvas, focalLength35mm, true, true);
-  };
-
   // Built-in synthetic demo photo
   dom.demoBtn.addEventListener('click', () => loadSampleDemo('scanner'));
 
-  // Hero CTAs
-  dom.heroScanBtn?.addEventListener('click', () => {
-    trackEvent('hero_cta_clicked');
-    scrollToPhotoControls();
-  });
-
-  dom.heroDemoBtn?.addEventListener('click', () => {
-    trackEvent('hero_demo_clicked');
-    loadSampleDemo('hero');
-  });
-
-  // Post-FAQ Final CTA & Sticky Mobile CTA
-  dom.finalCtaScanBtn?.addEventListener('click', () => {
-    const hasRealProfile = state.shots.some((s) => !s.isDemo) || Boolean(state.savedSpecSession);
-    if (hasRealProfile && dom.orderCard && !dom.resultsSection?.hidden) {
-      trackEvent('final_cta_order_clicked', { mode: SITE_CONFIG.ORDERING_ENABLED ? 'checkout' : 'waitlist' });
-      dom.orderCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      dom.orderCard.classList.remove('hero-panel--pulse');
-      void dom.orderCard.offsetWidth;
-      dom.orderCard.classList.add('hero-panel--pulse');
-      return;
-    }
-    trackEvent('final_cta_clicked');
-    scrollToPhotoControls();
-  });
-
-  dom.finalCtaDemoBtn?.addEventListener('click', () => {
-    trackEvent('final_cta_demo_clicked');
-    loadSampleDemo('final_cta');
-  });
-
-  dom.mobileStickyCtaBtn?.addEventListener('click', () => {
-    trackEvent('mobile_sticky_cta_clicked');
-    scrollToPhotoControls();
-  });
-
   // Desktop-to-Phone QR handoff toggle & copy link
   const getPhoneScanUrl = () => {
-    const { origin, pathname } = window.location;
+    const { origin } = window.location;
     if (origin && origin !== 'null') {
-      return `${origin}${pathname}#capture-section`;
+      return `${origin}/scan`;
     }
-    return 'https://crimpforge.com/#capture-section';
+    return 'https://crimpforge.com/scan';
   };
 
   if (dom.phoneHandoffToggle && dom.phoneHandoffPanel) {
@@ -1153,94 +1114,22 @@ function bindControls() {
     }
   });
 
-  // Sticky Mobile CTA visibility via IntersectionObserver (hidden on Hero, Capture, Active Workspace/Results, & Final CTA)
-  if (dom.mobileStickyCta && typeof IntersectionObserver !== 'undefined') {
-    const visibleMap = new Map();
-    let heroScrolledPast = false;
-
-    const syncMobileStickyVisibility = () => {
-      const hasActiveSession = state.shots.length > 0 || Boolean(state.savedSpecSession);
-      const anyBlockingSectionVisible =
-        Boolean(visibleMap.get(dom.productHero)) ||
-        Boolean(visibleMap.get(dom.captureSection)) ||
-        Boolean(visibleMap.get(dom.finalCtaSection)) ||
-        (!dom.workspaceSection?.hidden && Boolean(visibleMap.get(dom.workspaceSection))) ||
-        (!dom.resultsSection?.hidden && Boolean(visibleMap.get(dom.resultsSection)));
-
-      const shouldShow = heroScrolledPast && !hasActiveSession && !anyBlockingSectionVisible;
-      dom.mobileStickyCta.hidden = !shouldShow;
-      document.body.classList.toggle('has-sticky-cta', shouldShow);
-    };
-
-    const observer = new IntersectionObserver(
+  // Funnel section-reach milestones on /scan (fires at most once per page load)
+  if (dom.captureSection && typeof IntersectionObserver !== 'undefined') {
+    const captureObserver = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          visibleMap.set(entry.target, entry.isIntersecting);
-          if (entry.target === dom.productHero) {
-            heroScrolledPast = !entry.isIntersecting && entry.boundingClientRect.bottom < 0;
-          }
+          if (!entry.isIntersecting || entry.target.hidden) continue;
+          trackEvent('section_viewed', { section: 'capture' });
+          captureObserver.unobserve(entry.target);
         }
-        syncMobileStickyVisibility();
       },
-      { threshold: 0.05 },
+      { threshold: 0.15 },
     );
-
-    [dom.productHero, dom.captureSection, dom.workspaceSection, dom.resultsSection, dom.finalCtaSection].forEach(
-      (el) => {
-        if (el) observer.observe(el);
-      },
-    );
-    window.addEventListener('scroll', syncMobileStickyVisibility, { passive: true });
+    captureObserver.observe(dom.captureSection);
   }
 
-  // Funnel section-reach milestones (each fires at most once per page load)
-  const trackedSections = new Set();
-  const trackSectionViewedOnce = (section) => {
-    if (!section || trackedSections.has(section)) return;
-    trackedSections.add(section);
-    trackEvent('section_viewed', { section });
-  };
-
-  if (dom.whySteppedSection) {
-    dom.whySteppedSection.addEventListener('toggle', () => {
-      if (dom.whySteppedSection.open) {
-        trackSectionViewedOnce('why_stepped');
-      }
-    });
-  }
-
-  if (typeof IntersectionObserver !== 'undefined') {
-    const sectionTargets = new Map(
-      [
-        [dom.proofSection, 'proof'],
-        [dom.captureSection, 'capture'],
-        [dom.faqSection, 'faq'],
-        [dom.finalCtaSection, 'final_cta'],
-      ].filter(([el]) => Boolean(el)),
-    );
-
-    if (sectionTargets.size > 0) {
-      const sectionObserver = new IntersectionObserver(
-        (entries) => {
-          for (const entry of entries) {
-            if (!entry.isIntersecting || entry.target.hidden) continue;
-            const section = sectionTargets.get(entry.target);
-            if (section) {
-              trackSectionViewedOnce(section);
-              sectionObserver.unobserve(entry.target);
-            }
-          }
-        },
-        { threshold: 0.15 },
-      );
-
-      for (const el of sectionTargets.keys()) {
-        sectionObserver.observe(el);
-      }
-    }
-  }
-
-  // Hero Product Gallery placeholder tabs (click + WAI-ARIA Arrow/Home/End keyboard navigation)
+  // Pose reference gallery tabs (click + WAI-ARIA Arrow/Home/End keyboard navigation)
   const galleryTabsArr = Array.from(dom.galleryTabs);
   const activateGalleryTab = (targetIdx, { focus = false } = {}) => {
     galleryTabsArr.forEach((t) => {
@@ -1374,7 +1263,6 @@ function bindControls() {
     window.addEventListener('resize', scheduleSync, { passive: true });
   };
 
-  bindScrollSnapCarousel(dom.proofGrid, '.proof-card', dom.proofDots, 'carousel-dots__btn--active');
   bindScrollSnapCarousel(dom.tipsGrid, '.tip-card', dom.tipDots, 'carousel-dots__btn--active');
 
   // Dismiss any open popover/tooltip on outside tap/click (pointerdown works reliably on iOS Safari) or Escape
@@ -1803,6 +1691,10 @@ function bindControls() {
 
   dom.orderCheckoutBtn?.addEventListener('click', async () => {
     if (checkoutInFlight || !state.combinedMetrics) return;
+    if (isDemoOnlySession()) {
+      scrollToPhotoControls();
+      return;
+    }
     const blockReason = isCheckoutBlocked();
     if (blockReason) {
       setOrderCardNote(blockReason);
@@ -2155,6 +2047,7 @@ function addDecodedCanvasAsShot(canvas, focalLength35mm = null, isDemo = false, 
 
   dom.workspaceSection.hidden = false;
   dom.resultsSection.hidden = false;
+  if (dom.scanPrescanGuide) dom.scanPrescanGuide.hidden = true;
 
   syncActiveShotToUI();
 
@@ -2203,6 +2096,7 @@ function clearAllShots() {
   editor.clear();
   dom.workspaceSection.hidden = true;
   dom.resultsSection.hidden = true;
+  if (dom.scanPrescanGuide) dom.scanPrescanGuide.hidden = false;
   if (dom.savedSpecBanner) {
     dom.savedSpecBanner.hidden = true;
   }
@@ -2399,75 +2293,14 @@ function updateStatusBanner(shot) {
 
 function syncCaptureSectionMode() {
   const realCount = state.shots.filter((s) => !s.isDemo).length;
-  const hasRealPhotos = realCount > 0;
   const atMaxShots = realCount >= MAX_SHOTS;
-
-  if (dom.dropZone) {
-    dom.dropZone.hidden = hasRealPhotos;
-  }
 
   if (dom.addPhotoBtn) dom.addPhotoBtn.disabled = atMaxShots;
   if (dom.addCameraBtn) dom.addCameraBtn.disabled = atMaxShots;
   if (dom.cameraBtn) dom.cameraBtn.disabled = atMaxShots;
   if (dom.uploadBtn) dom.uploadBtn.disabled = atMaxShots;
+  if (dom.guaranteeCameraBtn) dom.guaranteeCameraBtn.disabled = atMaxShots;
   if (dom.guaranteeAddPhotoBtn) dom.guaranteeAddPhotoBtn.disabled = atMaxShots;
-
-  syncFinalCtaMode();
-}
-
-function syncFinalCtaMode() {
-  if (!dom.finalCtaSection) return;
-  const hasRealProfile = state.shots.some((s) => !s.isDemo) || Boolean(state.savedSpecSession);
-
-  if (hasRealProfile) {
-    dom.finalCtaSection.hidden = false;
-    if (!SITE_CONFIG.ORDERING_ENABLED) {
-      if (dom.finalCtaHeading) {
-        dom.finalCtaHeading.textContent = "This week's batch is full — save your spot";
-      }
-      if (dom.finalCtaBody) {
-        dom.finalCtaBody.textContent =
-          "Your millimeter profile is ready. Jump back up to save your measurements and get notified the moment next week's batch opens.";
-      }
-      if (dom.finalCtaScanBtn) {
-        dom.finalCtaScanBtn.textContent = "Join Next Week's Waitlist ↑";
-      }
-      if (dom.finalCtaDemoBtn) {
-        dom.finalCtaDemoBtn.hidden = true;
-      }
-      return;
-    }
-    if (dom.finalCtaHeading) {
-      dom.finalCtaHeading.textContent = 'Ready to build your custom Unlevel Alpha?';
-    }
-    if (dom.finalCtaBody) {
-      const unitPrice = SITE_CONFIG.UNIT_PRICE_USD || 110;
-      dom.finalCtaBody.innerHTML = `Your millimeter profile is measured and ready. Jump back up to review your kit and check out for <strong>$${unitPrice} all-in</strong> with Free Continental US Shipping.`;
-    }
-    if (dom.finalCtaScanBtn) {
-      dom.finalCtaScanBtn.textContent = 'Back to My Custom Order ↑';
-    }
-    if (dom.finalCtaDemoBtn) {
-      dom.finalCtaDemoBtn.hidden = true;
-    }
-    return;
-  }
-
-  dom.finalCtaSection.hidden = false;
-  if (dom.finalCtaHeading) {
-    dom.finalCtaHeading.textContent = 'Measure your hand in 30 seconds';
-  }
-  if (dom.finalCtaBody) {
-    const unitPrice = SITE_CONFIG.UNIT_PRICE_USD || 110;
-    dom.finalCtaBody.innerHTML = `Scanning is 100% free and stays on your device. Download and keep your 1:1 spec sheet even if you don't order. Ready to build? Custom double-sided Unlevel Alpha kits are <strong>$${unitPrice} all-in</strong> with Free Continental US Shipping.`;
-  }
-  if (dom.finalCtaScanBtn) {
-    dom.finalCtaScanBtn.textContent = 'Scan My Hand Free (30s)';
-  }
-  if (dom.finalCtaDemoBtn) {
-    dom.finalCtaDemoBtn.textContent = 'See Example Scan';
-    dom.finalCtaDemoBtn.hidden = false;
-  }
 }
 
 function closeAllPopovers({ except = null } = {}) {
@@ -2874,7 +2707,7 @@ function renderResults() {
       ? SITE_CONFIG.ORDERING_ENABLED
         ? "We couldn't get a clean read from this saved scan. Snap fresh photos above before ordering."
         : "We couldn't get a clean read from this saved scan. Snap fresh photos above before joining the waitlist."
-      : "Couldn't get a clean read on this photo — drag the dots into place above or retake it.";
+      : "Couldn't get a clean read on this photo. Drag the dots into place above or retake it.";
   } else if (isSavedSession) {
     subtitleMsg =
       ms && ms.shotCount > 1
@@ -2885,6 +2718,14 @@ function renderResults() {
   }
   dom.resultsSubtitle.textContent = subtitleMsg;
   dom.resultsSubtitle.hidden = !subtitleMsg;
+  if (dom.orderCardSubtitle) {
+    dom.orderCardSubtitle.textContent = isDemoOnlySession()
+      ? 'Example preview · Scan your own hand above to build your custom profile.'
+      : 'Molded from your profile above in carbon-reinforced matte black.';
+  }
+  if (!checkoutInFlight) {
+    resetCheckoutButton();
+  }
   updateBatchCountdownDisplay();
 
   // Finger spec cards
@@ -2941,12 +2782,6 @@ function renderResults() {
   // Live scaled SVG ergonomic edge profile & personalized biomechanical diagnosis
   renderEdgePreviewSvg(dom.edgePreviewContainer, m, hand);
   renderEdgeDiagnosis(m, Boolean(ms ? ms.unreliable : shot?.qualityReport?.unreliable));
-
-  // Hide mobile sticky bar once results are active
-  if (dom.mobileStickyCta) {
-    dom.mobileStickyCta.hidden = true;
-    document.body.classList.remove('has-sticky-cta');
-  }
 
   // Photo Quality & Repeatability diagnostics
   renderQualityReport(shot, ms);
@@ -3019,9 +2854,6 @@ function renderGuaranteeStatus(ms) {
   if (dom.orderGuaranteeActions) {
     dom.orderGuaranteeActions.hidden = !needsMorePhotos || state.shots.length >= MAX_SHOTS;
   }
-  if (dom.guaranteeAddPhotoBtn) {
-    dom.guaranteeAddPhotoBtn.textContent = isSavedSession ? 'Start Fresh Scan (3+ Photos)' : '+ Add Photo';
-  }
 
   // Optional other-hand tip inside the guarantee box when only one hand has been uploaded
   if (dom.orderGuaranteeHandTip) {
@@ -3087,9 +2919,9 @@ function renderGuaranteeStatus(ms) {
   }
   const qualityHint = hintParts.length ? ` (${hintParts.join('; ')}.)` : '';
   if (state.shots.length >= MAX_SHOTS) {
-    dom.orderGuaranteeText.textContent = `Maximum ${MAX_SHOTS} photos reached. Remove or verify an existing photo to qualify for our Perfect-Fit Reprint Guarantee.${qualityHint} Breakage under normal climbing load is always covered.`;
+    dom.orderGuaranteeText.textContent = `Maximum ${MAX_SHOTS} photos reached. Remove or verify an existing photo to qualify for our Free Perfect-Fit Reprint Guarantee.${qualityHint} Breakage under normal climbing load is already covered.`;
   } else {
-    dom.orderGuaranteeText.textContent = `Add ${needed} more high-quality photo${needed === 1 ? '' : 's'} (rated Good or Great) to qualify for our Perfect-Fit Reprint Guarantee.${qualityHint} Breakage under normal climbing load is always covered.`;
+    dom.orderGuaranteeText.textContent = `Snap ${needed} quick extra angle${needed === 1 ? '' : 's'} (~15s) to average out camera tilt to ±1 mm and qualify for our Free Perfect-Fit Reprint Guarantee.${qualityHint} Breakage under normal climbing load is already covered.`;
   }
 }
 
