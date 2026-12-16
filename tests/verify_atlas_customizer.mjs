@@ -14,9 +14,9 @@ import {
   saveCustomAtlasConfig,
 } from '../src/ui/atlasCustomizer.js';
 
-// 1. Default config matches All-Arounder preset and enforces 3-point mount
+// 1. Default config matches All-Arounder preset and enforces 4-point mount
 const def = createDefaultAtlasConfig();
-assert.equal(def.mount_hole_count, 3);
+assert.equal(def.mount_hole_count, 4);
 assert.equal(matchAtlasPresetId(def), 'all_arounder');
 assert.ok(ATLAS_TIER1_DEPTHS.includes(12));
 assert.ok(ATLAS_TIER1_DEPTHS.includes(10));
@@ -37,30 +37,31 @@ assert.equal(shallowT1.t2_right.depth, 10);
 const shallowSvg = renderAtlasBlueprintSvg(shallowT1, null, 't1_right', 'atlas-shallow');
 assert.ok(!shallowSvg.includes('NaN'), 'shallow Tier 1 SVG must never contain NaN');
 
-// 2. Single-digit Tier 2 depths (10..6 mm) & pockets normalize cleanly; invalid values fall back
+// 2. Single-digit Tier 2 depths (10..6 mm) & pockets normalize cleanly; invalid values (incl. 40 deg) fall back
 const custom = normalizeAtlasConfig({
-  top_left: { type: 'sloper', angle: 40 },
-  top_right: { type: 'invalid', angle: 99 },
+  top_left: { type: 'sloper', angle: 35 },
+  top_right: { type: 'invalid', angle: 40 },
   t1_left: { depth: 25, profile: 'pockets' },
   t2_left: { depth: 6, profile: 'rounded' },
   t2_right: { depth: 7, profile: 'flat' },
-  mount_hole_count: 4,
+  mount_hole_count: 3,
 });
 assert.equal(custom.top_left.type, 'sloper');
-assert.equal(custom.top_left.angle, 40);
+assert.equal(custom.top_left.angle, 35);
 assert.equal(custom.top_right.type, 'sloper'); // fallback to default top_right
+assert.equal(custom.top_right.angle, 24); // 40 deg rejected, falls back to 24 deg
 assert.equal(custom.t1_left.depth, 25);
 assert.equal(custom.t1_left.profile, 'pockets');
 assert.equal(custom.t2_left.depth, 6);
 assert.equal(custom.t2_right.depth, 7);
-assert.equal(custom.mount_hole_count, 3); // always locked to 3-point mount
+assert.equal(custom.mount_hole_count, 4); // always locked to 4-point mount
 assert.equal(matchAtlasPresetId(custom), null);
 
 // 3. Summary & SVG render cleanly with all 6 interactive slots, zero NaN, and unique idPrefix
 const summary = formatAtlasSummary(custom);
-assert.ok(summary.includes('40° Sloper'));
+assert.ok(summary.includes('35° Sloper'));
 assert.ok(summary.includes('6/7 mm'));
-assert.ok(!summary.includes('3-Point'));
+assert.ok(!summary.includes('4-Point'));
 
 const svg = renderAtlasBlueprintSvg(custom, null, 't1_left', 'atlas-test');
 for (const key of ['top_left', 'top_right', 't1_left', 't1_right', 't2_left', 't2_right']) {
@@ -83,7 +84,7 @@ const matrixConfigs = [
   ...ATLAS_PRESETS.map((p) => p.config),
   {
     top_left: { type: 'flat', angle: 24 },
-    top_right: { type: 'sloper', angle: 40 },
+    top_right: { type: 'sloper', angle: 35 },
     t1_left: { depth: 15, profile: 'stepped' },
     t1_right: { depth: 15, profile: 'pockets' },
     t2_left: { depth: 6, profile: 'flat' },
