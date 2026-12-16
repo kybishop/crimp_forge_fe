@@ -1,6 +1,7 @@
 import { initAnalytics, trackEvent } from './analytics.js';
 import { SITE_CONFIG } from './config.js';
 import { initSentry } from './sentry.js';
+import { formatAtlasSummary, mountAtlasCustomizer } from './ui/atlasCustomizer.js';
 import { formatBatchCountdown } from './ui/batchCountdown.js';
 
 function initLanding() {
@@ -62,6 +63,20 @@ function initLanding() {
       closeGuaranteeTips();
     }
   });
+
+  // Optional interactive Atlas 6-slot customizer on /atlas landing page
+  const atlasHeroEl = document.getElementById('atlas-hero-customizer');
+  const atlasSummaryEl = document.getElementById('atlas-hero-summary');
+  if (atlasHeroEl) {
+    const ctrl = mountAtlasCustomizer(atlasHeroEl, {
+      onChange: (cfg) => {
+        if (atlasSummaryEl) atlasSummaryEl.textContent = formatAtlasSummary(cfg);
+      },
+    });
+    if (ctrl && atlasSummaryEl) {
+      atlasSummaryEl.textContent = formatAtlasSummary(ctrl.getConfig());
+    }
+  }
 
   // Hero Product Gallery tabs (click + WAI-ARIA Arrow/Home/End keyboard navigation)
   const galleryTabs = Array.from(document.querySelectorAll('[data-gallery-tab]'));

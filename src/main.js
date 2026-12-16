@@ -11,6 +11,7 @@ import { renderSampleDemoCanvas } from './cv/sampleGenerator.js';
 import { CanvasEditor } from './ui/canvasEditor.js';
 import { CameraModal } from './ui/cameraModal.js';
 import { renderEdgePreviewSvg } from './ui/edgePreview.js';
+import { formatAtlasSummary, mountAtlasCustomizer } from './ui/atlasCustomizer.js';
 import { downloadSpecCardPng, formatSpecJson, formatVal } from './ui/exporter.js';
 import { formatBatchCountdown } from './ui/batchCountdown.js';
 import { renderQrCodeSvg } from './ui/qrCode.js';
@@ -115,6 +116,15 @@ const dom = {
   edgeDiagnosis: document.getElementById('edge-diagnosis'),
 
   orderCard: document.getElementById('order-card'),
+  orderTabAlpha: document.getElementById('order-tab-alpha'),
+  orderTabAtlas: document.getElementById('order-tab-atlas'),
+  orderAlphaMedia: document.getElementById('order-alpha-media'),
+  orderAtlasMedia: document.getElementById('order-atlas-media'),
+  scanAtlasCustomizer: document.getElementById('scan-atlas-customizer'),
+  orderAlphaCopy: document.getElementById('order-alpha-copy'),
+  orderAtlasCopy: document.getElementById('order-atlas-copy'),
+  orderAtlasSummary: document.getElementById('order-atlas-summary'),
+  orderInsertBump: document.getElementById('order-insert-bump'),
   orderCheckoutPane: document.getElementById('order-checkout-pane'),
   orderCheckoutFoot: document.getElementById('order-checkout-foot'),
   orderWaitlistPane: document.getElementById('order-waitlist-pane'),
@@ -179,9 +189,16 @@ function isDemoOnlySession() {
   return state.shots.length > 0 && state.shots.every((s) => s.isDemo) && !state.savedSpecSession;
 }
 
+let activeProduct = new URLSearchParams(window.location.search).get('product') === 'atlas' ? 'atlas' : 'alpha';
+let atlasController = null;
+
 function formatCheckoutBtnText() {
   if (isDemoOnlySession()) {
     return 'Scan My Own Hand Free (30s)';
+  }
+  if (activeProduct === 'atlas') {
+    const atlasPrice = SITE_CONFIG.ATLAS_PRICE_USD || 220;
+    return `Build My Custom Atlas ($${atlasPrice})`;
   }
   const includeKit = Boolean(dom.orderInsertKitCheck?.checked);
   const unitPrice = SITE_CONFIG.UNIT_PRICE_USD || 110;
@@ -189,6 +206,46 @@ function formatCheckoutBtnText() {
   const total = unitPrice + (includeKit ? insertKitPrice : 0);
 
   return includeKit ? `Build My Custom Block + Insert Kit ($${total})` : `Build My Custom Block ($${total})`;
+}
+
+function setActiveProduct(nextProduct) {
+  activeProduct = nextProduct === 'atlas' ? 'atlas' : 'alpha';
+  const isAtlas = activeProduct === 'atlas';
+
+  if (dom.orderTabAlpha) {
+    dom.orderTabAlpha.classList.toggle('order-product-tabs__btn--active', !isAtlas);
+    dom.orderTabAlpha.setAttribute('aria-selected', !isAtlas ? 'true' : 'false');
+  }
+  if (dom.orderTabAtlas) {
+    dom.orderTabAtlas.classList.toggle('order-product-tabs__btn--active', isAtlas);
+    dom.orderTabAtlas.setAttribute('aria-selected', isAtlas ? 'true' : 'false');
+  }
+  if (dom.orderAlphaMedia) dom.orderAlphaMedia.hidden = isAtlas;
+  if (dom.orderAtlasMedia) dom.orderAtlasMedia.hidden = !isAtlas;
+  if (dom.orderAlphaCopy) dom.orderAlphaCopy.hidden = isAtlas;
+  if (dom.orderAtlasCopy) dom.orderAtlasCopy.hidden = !isAtlas;
+  if (dom.orderInsertBump) dom.orderInsertBump.hidden = isAtlas;
+
+  if (isAtlas && !atlasController && dom.scanAtlasCustomizer) {
+    atlasController = mountAtlasCustomizer(dom.scanAtlasCustomizer, {
+      metrics: state.combinedMetrics,
+      onChange: (cfg) => {
+        if (dom.orderAtlasSummary) {
+          dom.orderAtlasSummary.textContent = formatAtlasSummary(cfg);
+        }
+      },
+    });
+    if (atlasController && dom.orderAtlasSummary) {
+      dom.orderAtlasSummary.textContent = formatAtlasSummary(atlasController.getConfig());
+    }
+  } else if (isAtlas && atlasController && state.combinedMetrics) {
+    atlasController.setMetrics(state.combinedMetrics);
+  }
+
+  setOrderCardNote('');
+  if (dom.orderCheckoutBtn && !checkoutInFlight) {
+    dom.orderCheckoutBtn.textContent = formatCheckoutBtnText();
+  }
 }
 
 let turnstileToken = null;
@@ -1689,10 +1746,29 @@ function bindControls() {
     }
   });
 
+  // Alpha <-> Atlas 2-tab product switcher on Step 3 Order Card
+  [dom.orderTabAlpha, dom.orderTabAtlas].forEach((tabEl) => {
+    tabEl?.addEventListener('click', () => {
+      const next = tabEl.dataset.orderProduct;
+      if (next && next !== activeProduct) {
+        setActiveProduct(next);
+        trackEvent('product_switched', { product: next });
+      }
+    });
+  });
+  setActiveProduct(activeProduct);
+
   dom.orderCheckoutBtn?.addEventListener('click', async () => {
     if (checkoutInFlight || !state.combinedMetrics) return;
     if (isDemoOnlySession()) {
       scrollToPhotoControls();
+      return;
+    }
+    if (activeProduct === 'atlas') {
+      const msg =
+        'Unlevel Atlas online checkout is launching soon. Your 6-slot layout is ready—click "Email me my spec sheet" below to save your scan for launch.';
+      setOrderCardNote(msg);
+      showToast('Atlas online checkout is launching soon.');
       return;
     }
     const blockReason = isCheckoutBlocked();
@@ -2781,6 +2857,9 @@ function renderResults() {
 
   // Live scaled SVG ergonomic edge profile & personalized biomechanical diagnosis
   renderEdgePreviewSvg(dom.edgePreviewContainer, m, hand);
+  if (atlasController) {
+    atlasController.setMetrics(m);
+  }
   renderEdgeDiagnosis(m, Boolean(ms ? ms.unreliable : shot?.qualityReport?.unreliable));
 
   // Photo Quality & Repeatability diagnostics
