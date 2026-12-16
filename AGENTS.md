@@ -33,7 +33,7 @@ npm run ci
 
 To auto-format with Prettier, run `npm run format` (or `mise run format`).
 
-When changing layout, interactions, or responsive styles, visually inspect the live local dev server (`http://localhost:8000`) and check for zero browser console errors.
+When changing layout, SVGs, interactions, or responsive styles, **always** spin up the local dev server (`http://localhost:8000`) and visually inspect screenshots of the affected pages in the Playwright/browser MCP (checking both visual craft and zero browser console errors) before finalizing.
 
 ---
 
