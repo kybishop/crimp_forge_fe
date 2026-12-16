@@ -1,5 +1,5 @@
 /**
- * Unlevel Atlas Hangboard — 6-Slot Modular Customizer & Live SVG Blueprint.
+ * Unlevel Atlas Hangboard — 6-Slot Modular Customizer & Realistic Front-Elevation SVG.
  * Pure client-side ES module, zero dependencies, 3-point inverted triangle mount.
  */
 
@@ -156,7 +156,7 @@ export function formatSlotBadge(slotKey, cfg) {
   const s = cfg[slotKey];
   if (slotKey === 'top_left' || slotKey === 'top_right') {
     if (s.type === 'sloper') return `${s.angle}° Sloper`;
-    if (s.type === 'flat') return 'Flat Top';
+    if (s.type === 'flat') return 'Flat Edge';
     return 'Bubble Jug';
   }
   const profLabel = ATLAS_INNER_PROFILES.find((p) => p.id === s.profile)?.label || s.profile;
@@ -174,11 +174,12 @@ function getHandGeometry(metrics) {
   const src = metrics?.byHand?.right || metrics?.byHand?.left || metrics;
   const offsets = src?.offsetsFromMiddleMm || DEFAULT_OFFSETS;
   const widths = src?.widthsMm || DEFAULT_WIDTHS;
+  // Right half-board anatomical order left-to-right: [Index, Middle, Ring, Pinky]
   const ordered = [
-    { id: 'index', off: Number(offsets.index ?? -8), w: Number(widths.index ?? 19), color: '#38bdf8' },
-    { id: 'middle', off: Number(offsets.middle ?? 0), w: Number(widths.middle ?? 20.5), color: '#22c55e' },
-    { id: 'ring', off: Number(offsets.ring ?? -5), w: Number(widths.ring ?? 19), color: '#f59e0b' },
-    { id: 'pinky', off: Number(offsets.pinky ?? -20), w: Number(widths.pinky ?? 16), color: '#f43f5e' },
+    { id: 'index', off: Number(offsets.index ?? -8), w: Number(widths.index ?? 19) },
+    { id: 'middle', off: Number(offsets.middle ?? 0), w: Number(widths.middle ?? 20.5) },
+    { id: 'ring', off: Number(offsets.ring ?? -5), w: Number(widths.ring ?? 19) },
+    { id: 'pinky', off: Number(offsets.pinky ?? -20), w: Number(widths.pinky ?? 16) },
   ];
   const maxOff = Math.max(...ordered.map((f) => f.off));
   const drops = ordered.map((f) => Math.max(0, maxOff - f.off));
@@ -187,47 +188,167 @@ function getHandGeometry(metrics) {
   return { ordered, drops, maxDrop, totalW };
 }
 
-function buildInnerSlotSvg(slotKey, x, y, w, h, slotCfg, handGeo, isSelected) {
-  const stroke = isSelected ? '#c4491f' : '#4a453e';
-  const strokeW = isSelected ? 2 : 1.1;
-  const bgFill = isSelected ? 'rgba(196, 73, 31, 0.14)' : '#23211e';
-  const labelText = formatSlotBadge(slotKey, { [slotKey]: slotCfg });
-
-  let innerArt = '';
-  if (slotCfg.profile === 'stepped') {
-    const padX = 5;
-    const innerW = w - padX * 2;
-    const shelfScale = Math.min(0.46, (h * 0.44) / handGeo.maxDrop);
-    let cx = x + padX;
-    const stepBars = handGeo.ordered.map((f, idx) => {
-      const fw = (f.w / handGeo.totalW) * innerW;
-      const prot = (handGeo.maxDrop - handGeo.drops[idx]) * shelfScale;
-      const barH = Math.max(5, 5 + prot);
-      const barY = y + h - 4 - barH;
-      const rect = `<rect x="${cx.toFixed(1)}" y="${barY.toFixed(1)}" width="${Math.max(2, fw - 1.2).toFixed(1)}" height="${barH.toFixed(1)}" rx="2" fill="${f.color}" fill-opacity="${isSelected ? '0.88' : '0.68'}" />`;
+/**
+ * Builds the exact continuous recessed pocket cavity path for a stepped, flat, or rounded slot.
+ */
+function buildRecessedCavityPath(x, y, w, h, profile, handGeo) {
+  const r = 4.5;
+  if (profile === 'stepped') {
+    const stepMax = h * 0.46;
+    const scale = stepMax / handGeo.maxDrop;
+    let cx = x;
+    const segs = handGeo.ordered.map((f, idx) => {
+      const fw = (f.w / handGeo.totalW) * w;
+      const prot = (handGeo.maxDrop - handGeo.drops[idx]) * scale;
+      const shelfY = y + h - prot;
+      const seg = { x0: cx, x1: cx + fw, y: shelfY };
       cx += fw;
-      return rect;
+      return seg;
     });
-    innerArt = stepBars.join('');
-  } else if (slotCfg.profile === 'flat') {
-    const shelfY = y + h - 13;
-    innerArt = `<rect x="${x + 6}" y="${shelfY}" width="${w - 12}" height="8" rx="2.5" fill="#9c9487" fill-opacity="${isSelected ? '0.75' : '0.5'}" />`;
-  } else if (slotCfg.profile === 'rounded') {
-    const x1 = x + 6;
-    const x2 = x + w - 6;
+
+    // Trace clockwise: top-left -> top-right -> down right wall -> along stepped bottom shelf -> up left wall
+    let d = `M ${(x + r).toFixed(1)} ${y.toFixed(1)} `;
+    d += `L ${(x + w - r).toFixed(1)} ${y.toFixed(1)} `;
+    d += `Q ${(x + w).toFixed(1)} ${y.toFixed(1)} ${(x + w).toFixed(1)} ${(y + r).toFixed(1)} `;
+    const last = segs[segs.length - 1];
+    d += `L ${(x + w).toFixed(1)} ${(last.y - 2).toFixed(1)} `;
+    d += `Q ${(x + w).toFixed(1)} ${last.y.toFixed(1)} ${(x + w - 2).toFixed(1)} ${last.y.toFixed(1)} `;
+
+    for (let i = segs.length - 1; i >= 0; i -= 1) {
+      const s = segs[i];
+      if (i < segs.length - 1) {
+        const prev = segs[i + 1];
+        d += `L ${s.x1.toFixed(1)} ${prev.y.toFixed(1)} `;
+        d += `L ${s.x1.toFixed(1)} ${s.y.toFixed(1)} `;
+      }
+      if (i === 0) {
+        d += `L ${(x + 2).toFixed(1)} ${s.y.toFixed(1)} `;
+        d += `Q ${x.toFixed(1)} ${s.y.toFixed(1)} ${x.toFixed(1)} ${(s.y - 2).toFixed(1)} `;
+      }
+    }
+    d += `L ${x.toFixed(1)} ${(y + r).toFixed(1)} `;
+    d += `Q ${x.toFixed(1)} ${y.toFixed(1)} ${(x + r).toFixed(1)} ${y.toFixed(1)} Z`;
+    return d;
+  }
+
+  if (profile === 'rounded') {
+    const shelfSideY = y + h - h * 0.24;
+    const shelfPeakY = y + h - h * 0.44;
     const xm = x + w / 2;
-    const yb = y + h - 5;
-    const ys = y + h - 12;
-    const yp = y + h - 22;
-    innerArt = `<path d="M ${x1} ${yb} L ${x1} ${ys} Q ${xm} ${yp} ${x2} ${ys} L ${x2} ${yb} Z" fill="#9c9487" fill-opacity="${isSelected ? '0.75' : '0.5'}" />`;
-  } else if (slotCfg.profile === 'pockets') {
-    const py = y + 18;
-    const ph = h - 25;
-    const twoW = Math.round((w - 22) * 0.62);
-    const monoW = w - 22 - twoW;
-    innerArt = `
-      <rect x="${x + 7}" y="${py}" width="${twoW}" height="${ph}" rx="7" fill="#141311" stroke="${isSelected ? '#c4491f' : '#6c655b'}" stroke-width="1.2" />
-      <rect x="${x + 15 + twoW}" y="${py}" width="${monoW}" height="${ph}" rx="9" fill="#141311" stroke="${isSelected ? '#c4491f' : '#6c655b'}" stroke-width="1.2" />
+    return [
+      `M ${(x + r).toFixed(1)} ${y.toFixed(1)}`,
+      `L ${(x + w - r).toFixed(1)} ${y.toFixed(1)}`,
+      `Q ${(x + w).toFixed(1)} ${y.toFixed(1)} ${(x + w).toFixed(1)} ${(y + r).toFixed(1)}`,
+      `L ${(x + w).toFixed(1)} ${(shelfSideY - 2).toFixed(1)}`,
+      `Q ${(x + w).toFixed(1)} ${shelfSideY.toFixed(1)} ${(x + w - 3).toFixed(1)} ${shelfSideY.toFixed(1)}`,
+      `Q ${xm.toFixed(1)} ${shelfPeakY.toFixed(1)} ${(x + 3).toFixed(1)} ${shelfSideY.toFixed(1)}`,
+      `Q ${x.toFixed(1)} ${shelfSideY.toFixed(1)} ${x.toFixed(1)} ${(shelfSideY - 2).toFixed(1)}`,
+      `L ${x.toFixed(1)} ${(y + r).toFixed(1)}`,
+      `Q ${x.toFixed(1)} ${y.toFixed(1)} ${(x + r).toFixed(1)} ${y.toFixed(1)} Z`,
+    ].join(' ');
+  }
+
+  // "flat"
+  const shelfY = y + h - h * 0.28;
+  return [
+    `M ${(x + r).toFixed(1)} ${y.toFixed(1)}`,
+    `L ${(x + w - r).toFixed(1)} ${y.toFixed(1)}`,
+    `Q ${(x + w).toFixed(1)} ${y.toFixed(1)} ${(x + w).toFixed(1)} ${(y + r).toFixed(1)}`,
+    `L ${(x + w).toFixed(1)} ${(shelfY - r).toFixed(1)}`,
+    `Q ${(x + w).toFixed(1)} ${shelfY.toFixed(1)} ${(x + w - r).toFixed(1)} ${shelfY.toFixed(1)}`,
+    `L ${(x + r).toFixed(1)} ${shelfY.toFixed(1)}`,
+    `Q ${x.toFixed(1)} ${shelfY.toFixed(1)} ${x.toFixed(1)} ${(shelfY - r).toFixed(1)}`,
+    `L ${x.toFixed(1)} ${(y + r).toFixed(1)}`,
+    `Q ${x.toFixed(1)} ${y.toFixed(1)} ${(x + r).toFixed(1)} ${y.toFixed(1)} Z`,
+  ].join(' ');
+}
+
+function buildInnerPocketSvg(slotKey, x, y, w, h, slotCfg, handGeo, isSelected) {
+  const labelText = formatSlotBadge(slotKey, { [slotKey]: slotCfg });
+  const rimStroke = isSelected ? '#e06338' : '#57524b';
+  const rimWidth = isSelected ? 2.1 : 1.1;
+  // Deeper holds have darker recessed floor shading
+  const floorFill = slotCfg.depth >= 20 ? '#0d0c0b' : slotCfg.depth >= 12 ? '#141311' : '#1b1a17';
+
+  let recessMarkup = '';
+  if (slotCfg.profile === 'pockets') {
+    const gap = 11;
+    const twoW = Math.round((w - gap) * 0.63);
+    const monoW = w - gap - twoW;
+    const ph = h * 0.68;
+    const rxTwo = 10;
+    const rxMono = Math.min(monoW / 2 - 1, 14);
+    recessMarkup = `
+      <rect x="${x}" y="${y}" width="${twoW}" height="${ph.toFixed(1)}" rx="${rxTwo}"
+            fill="url(#atlas-pocket-grad)" stroke="${rimStroke}" stroke-width="${rimWidth}" />
+      <rect x="${x + 2.2}" y="${y + 3.2}" width="${twoW - 4.4}" height="${(ph - 5.4).toFixed(1)}" rx="${Math.max(4, rxTwo - 2)}"
+            fill="${floorFill}" opacity="0.92" />
+      <rect x="${x + twoW + gap}" y="${y}" width="${monoW}" height="${ph.toFixed(1)}" rx="${rxMono.toFixed(1)}"
+            fill="url(#atlas-pocket-grad)" stroke="${rimStroke}" stroke-width="${rimWidth}" />
+      <rect x="${x + twoW + gap + 2.2}" y="${y + 3.2}" width="${monoW - 4.4}" height="${(ph - 5.4).toFixed(1)}" rx="${Math.max(4, rxMono - 2).toFixed(1)}"
+            fill="${floorFill}" opacity="0.92" />
+    `;
+  } else {
+    const cavityPath = buildRecessedCavityPath(x, y, w, h, slotCfg.profile, handGeo);
+    recessMarkup = `
+      <path d="${cavityPath}" fill="url(#atlas-pocket-grad)" stroke="${rimStroke}" stroke-width="${rimWidth}" stroke-linejoin="round" />
+      <path d="${cavityPath}" fill="${floorFill}" opacity="0.55" transform="translate(0, 3.2) scale(0.985 0.94)" transform-origin="${(x + w / 2).toFixed(1)} ${(y + h / 2).toFixed(1)}" />
+    `;
+  }
+
+  // Embossed depth label cleanly centered in the flat band below each pocket
+  const labelY = y + h + 12;
+
+  return `
+    <g class="atlas-svg-slot ${isSelected ? 'atlas-svg-slot--selected' : ''}"
+       data-atlas-slot="${slotKey}" role="button" tabindex="0"
+       aria-pressed="${isSelected ? 'true' : 'false'}"
+       aria-label="${SLOT_META[slotKey].label}: ${labelText}">
+      <!-- Invisible hit-box covering full slot + embossed label -->
+      <rect x="${x - 3}" y="${y - 3}" width="${w + 6}" height="${h + 20}" rx="6" fill="transparent" />
+      ${recessMarkup}
+      <text x="${x + w / 2}" y="${labelY}" text-anchor="middle"
+            fill="${isSelected ? '#e87a52' : '#7a7369'}"
+            font-size="9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="700"
+            letter-spacing="0.04em">
+        ${slotCfg.depth}mm
+      </text>
+    </g>
+  `;
+}
+
+function buildTopZoneSvg(slotKey, x, y, w, h, slotCfg, isSelected, isLeftSlot) {
+  const labelText = formatSlotBadge(slotKey, { [slotKey]: slotCfg });
+  const stroke = isSelected ? '#e06338' : 'rgba(255,255,255,0.12)';
+  const strokeW = isSelected ? 2 : 1;
+
+  // Sculpted top-surface shading to visually differentiate Bubble Jug vs Sloper vs Flat Edge
+  let shapeMarkup = '';
+  if (slotCfg.type === 'jug') {
+    const archPath = isLeftSlot
+      ? `M ${x} ${y + h} L ${x} ${y + 10} Q ${x + w * 0.52} ${y - 4} ${x + w} ${y + 8} L ${x + w} ${y + h} Z`
+      : `M ${x} ${y + h} L ${x} ${y + 8} Q ${x + w * 0.48} ${y - 4} ${x + w} ${y + 10} L ${x + w} ${y + h} Z`;
+    shapeMarkup = `
+      <path d="${archPath}" fill="url(#atlas-jug-grad)" stroke="${stroke}" stroke-width="${strokeW}" />
+      <path d="M ${x + 12} ${y + 12} Q ${x + w / 2} ${y + 4} ${x + w - 12} ${y + 12}"
+            fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.6" stroke-linecap="round" />
+    `;
+  } else if (slotCfg.type === 'sloper') {
+    const shadeOpacity = ((slotCfg.angle - 15) / 25) * 0.32 + 0.16;
+    shapeMarkup = `
+      <rect x="${x}" y="${y + 4}" width="${w}" height="${h - 4}" rx="4"
+            fill="url(#atlas-sloper-grad)" stroke="${stroke}" stroke-width="${strokeW}" />
+      <rect x="${x + 1}" y="${y + 5}" width="${w - 2}" height="${(h - 6) * 0.55}" rx="3"
+            fill="#0b0a09" opacity="${shadeOpacity.toFixed(2)}" />
+      <line x1="${x + 10}" y1="${y + h - 8}" x2="${x + w - 10}" y2="${y + h - 8}"
+            stroke="rgba(255,255,255,0.16)" stroke-width="1.2" />
+    `;
+  } else {
+    shapeMarkup = `
+      <rect x="${x}" y="${y + 4}" width="${w}" height="${h - 4}" rx="3"
+            fill="url(#atlas-flat-top-grad)" stroke="${stroke}" stroke-width="${strokeW}" />
+      <line x1="${x + 8}" y1="${y + 8}" x2="${x + w - 8}" y2="${y + 8}"
+            stroke="rgba(255,255,255,0.28)" stroke-width="1.5" stroke-linecap="round" />
     `;
   }
 
@@ -236,99 +357,132 @@ function buildInnerSlotSvg(slotKey, x, y, w, h, slotCfg, handGeo, isSelected) {
        data-atlas-slot="${slotKey}" role="button" tabindex="0"
        aria-pressed="${isSelected ? 'true' : 'false'}"
        aria-label="${SLOT_META[slotKey].label}: ${labelText}">
-      <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5" fill="${bgFill}" stroke="${stroke}" stroke-width="${strokeW}" />
-      ${innerArt}
-      <text x="${x + w / 2}" y="${y + 13}" text-anchor="middle" fill="${isSelected ? '#fcfaf6' : '#d9d1c3'}"
-            font-size="9.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="600">
-        ${labelText}
+      ${shapeMarkup}
+      <text x="${x + w / 2}" y="${y + h - 10}" text-anchor="middle"
+            fill="${isSelected ? '#fcfaf6' : '#c6bfb4'}"
+            font-size="8.8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="700"
+            letter-spacing="0.04em">
+        ${labelText.toUpperCase()}
       </text>
     </g>
   `;
 }
 
-function buildTopSlotSvg(slotKey, x, y, w, h, slotCfg, isSelected) {
-  const stroke = isSelected ? '#c4491f' : '#4a453e';
-  const strokeW = isSelected ? 2 : 1.1;
-  const bgFill = isSelected ? 'rgba(196, 73, 31, 0.16)' : '#252320';
-  const labelText = formatSlotBadge(slotKey, { [slotKey]: slotCfg });
-
-  let contour = '';
-  if (slotCfg.type === 'jug') {
-    contour = `<path d="M ${x + 8} ${y + h - 7} Q ${x + w / 2} ${y + 5} ${x + w - 8} ${y + h - 7}" fill="none" stroke="${isSelected ? '#f7f4ee' : '#9c9487'}" stroke-width="2" stroke-linecap="round" />`;
-  } else if (slotCfg.type === 'sloper') {
-    const drop = Math.round(((slotCfg.angle - 15) / 25) * 10 + 5);
-    contour = `<line x1="${x + 10}" y1="${y + 9}" x2="${x + w - 10}" y2="${y + 9 + drop}" stroke="${isSelected ? '#f7f4ee' : '#9c9487'}" stroke-width="2" stroke-linecap="round" />`;
-  } else {
-    contour = `<line x1="${x + 10}" y1="${y + 11}" x2="${x + w - 10}" y2="${y + 11}" stroke="${isSelected ? '#f7f4ee' : '#9c9487'}" stroke-width="2" stroke-linecap="round" />`;
-  }
-
-  return `
-    <g class="atlas-svg-slot ${isSelected ? 'atlas-svg-slot--selected' : ''}"
-       data-atlas-slot="${slotKey}" role="button" tabindex="0"
-       aria-pressed="${isSelected ? 'true' : 'false'}"
-       aria-label="${SLOT_META[slotKey].label}: ${labelText}">
-      <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5" fill="${bgFill}" stroke="${stroke}" stroke-width="${strokeW}" />
-      ${contour}
-      <text x="${x + w / 2}" y="${y + h - 8}" text-anchor="middle" fill="${isSelected ? '#fcfaf6' : '#d9d1c3'}"
-            font-size="9.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="600">
-        ${labelText}
-      </text>
-    </g>
-  `;
-}
-
-export function renderAtlasBlueprintSvg(cfg, metrics = null, selectedSlot = 'top_left') {
+export function renderAtlasBlueprintSvg(cfg, metrics = null, selectedSlot = 't1_left') {
   const handGeo = getHandGeometry(metrics);
-  const slotW = 136;
-  const leftX = 20;
-  const rightX = 184;
-  const topY = 18;
-  const topH = 42;
-  const t1Y = 92;
-  const t2Y = 174;
-  const tierH = 66;
+  // Board proportions mirroring unlevel_atlas.scad (189 W × 146.5 H -> scaled ~1.7× inside 360×290 viewBox)
+  const bx = 20;
+  const by = 14;
+  const bw = 320;
+  const bh = 258;
 
-  // 3-point triangle mount holes (2 upper + 1 lower under Tier 2 left index/shelf)
-  const boltUpperLeft = { cx: leftX + slotW / 2, cy: 76 };
-  const boltUpperRight = { cx: rightX + slotW / 2, cy: 76 };
-  const boltLower = {
-    cx: cfg.t2_left.profile === 'stepped' ? leftX + 22 : leftX + slotW / 2,
-    cy: t2Y + tierH + 10,
-  };
+  const padX = 18;
+  const dividerW = 22;
+  const slotW = (bw - padX * 2 - dividerW) / 2; // 131
+  const leftX = bx + padX;
+  const rightX = leftX + slotW + dividerW;
 
-  const boltsSvg = [boltUpperLeft, boltUpperRight, boltLower]
+  const topY = by + 4;
+  const topH = 38;
+  const boltUpperY = topY + topH + 19;
+
+  const t1Y = boltUpperY + 16;
+  const tierH = 58;
+
+  // Staggered depth ramp line between Tier 1 (38 mm) and Tier 2 (23 mm)
+  const rampY = t1Y + tierH + 20;
+  const t2Y = rampY + 8;
+
+  // 3-point triangle counterbore centers (2 upper + 1 lower nested below Tier 2 left index/shelf)
+  const boltUpperL = { cx: leftX + slotW / 2, cy: boltUpperY };
+  const boltUpperR = { cx: rightX + slotW / 2, cy: boltUpperY };
+  const boltLowerX =
+    cfg.t2_left.profile === 'stepped'
+      ? leftX + (handGeo.ordered[0].w / handGeo.totalW) * slotW * 0.5
+      : leftX + slotW * 0.5;
+  const boltLowerY = t2Y + tierH + 2;
+  const boltLower = { cx: boltLowerX, cy: boltLowerY };
+
+  const boltsSvg = [boltUpperL, boltUpperR, boltLower]
     .map(
       (b) => `
-      <circle cx="${b.cx}" cy="${b.cy}" r="6.2" fill="#121110" stroke="#5b544c" stroke-width="1" />
-      <circle cx="${b.cx}" cy="${b.cy}" r="2.4" fill="#322e2a" />
+      <g aria-hidden="true">
+        <circle cx="${b.cx.toFixed(1)}" cy="${b.cy.toFixed(1)}" r="8.2" fill="#171614" stroke="#47423b" stroke-width="1" />
+        <circle cx="${b.cx.toFixed(1)}" cy="${b.cy.toFixed(1)}" r="6.4" fill="#100f0e" />
+        <circle cx="${b.cx.toFixed(1)}" cy="${b.cy.toFixed(1)}" r="2.7" fill="#070606" stroke="#302d28" stroke-width="0.8" />
+      </g>
     `,
     )
     .join('');
 
   return `
-    <svg class="atlas-blueprint-svg" viewBox="0 0 340 270" role="img" aria-label="Interactive Unlevel Atlas 6-slot hangboard blueprint (half-board)">
-      <rect x="6" y="6" width="328" height="258" rx="10" fill="#181715" stroke="#3c3731" stroke-width="1.4" />
-      <!-- Subtle corner registration ticks -->
-      <path d="M 14 22 L 14 14 L 22 14 M 326 22 L 326 14 L 318 14 M 14 248 L 14 256 L 22 256 M 326 248 L 326 256 L 318 256"
-            fill="none" stroke="#4a453e" stroke-width="1" />
+    <svg class="atlas-blueprint-svg" viewBox="0 0 360 286" role="img" aria-label="Interactive Unlevel Atlas half-board front elevation">
+      <defs>
+        <linearGradient id="atlas-t1-face" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#35322e" />
+          <stop offset="100%" stop-color="#292724" />
+        </linearGradient>
+        <linearGradient id="atlas-t2-face" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#272522" />
+          <stop offset="100%" stop-color="#211f1d" />
+        </linearGradient>
+        <linearGradient id="atlas-ramp-grad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#191816" />
+          <stop offset="100%" stop-color="#2f2c28" />
+        </linearGradient>
+        <linearGradient id="atlas-pocket-grad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#0e0d0c" />
+          <stop offset="45%" stop-color="#171513" />
+          <stop offset="100%" stop-color="#24211e" />
+        </linearGradient>
+        <linearGradient id="atlas-jug-grad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#4a4640" />
+          <stop offset="55%" stop-color="#34312d" />
+          <stop offset="100%" stop-color="#272421" />
+        </linearGradient>
+        <linearGradient id="atlas-sloper-grad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#23211e" />
+          <stop offset="100%" stop-color="#383530" />
+        </linearGradient>
+        <linearGradient id="atlas-flat-top-grad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#44403a" />
+          <stop offset="100%" stop-color="#2e2b27" />
+        </linearGradient>
+        <filter id="atlas-drop-shadow" x="-6%" y="-6%" width="112%" height="116%">
+          <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#0f0e0c" flood-opacity="0.28" />
+        </filter>
+      </defs>
 
-      <!-- 3-Point Mount Counterbores -->
+      <!-- Physical PETG-CF Half-Board Body (38 mm upper tier -> 23 mm lower tier) -->
+      <g filter="url(#atlas-drop-shadow)">
+        <rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="15"
+              fill="url(#atlas-t1-face)" stroke="#4d4740" stroke-width="1.4" />
+        <!-- Lower staggered tier face (stepped back from 38 mm to 23 mm) -->
+        <path d="M ${bx + 1} ${rampY} L ${bx + bw - 1} ${rampY} L ${bx + bw - 1} ${by + bh - 14} Q ${bx + bw - 1} ${by + bh - 1} ${bx + bw - 15} ${by + bh - 1} L ${bx + 15} ${by + bh - 1} Q ${bx + 1} ${by + bh - 1} ${bx + 1} ${by + bh - 14} Z"
+              fill="url(#atlas-t2-face)" />
+        <!-- Subtle 45-deg outer chamfer highlight -->
+        <rect x="${bx + 3}" y="${by + 3}" width="${bw - 6}" height="${bh - 6}" rx="12.5"
+              fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="1" />
+        <!-- Staggered depth transition slope -->
+        <rect x="${bx + 2}" y="${rampY - 5}" width="${bw - 4}" height="6" fill="url(#atlas-ramp-grad)" opacity="0.85" />
+      </g>
+
+      <!-- Sculpted Top Rail (Left + Right slots) -->
+      ${buildTopZoneSvg('top_left', bx + 8, topY, bw / 2 - 12, topH, cfg.top_left, selectedSlot === 'top_left', true)}
+      ${buildTopZoneSvg('top_right', bx + bw / 2 + 4, topY, bw / 2 - 12, topH, cfg.top_right, selectedSlot === 'top_right', false)}
+
+      <!-- Recessed Center Hand Marker -->
+      <text x="${bx + bw / 2}" y="${boltUpperY + 4}" text-anchor="middle" fill="#635d55"
+            font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="800">R</text>
+
+      <!-- 4 Inner Carved Pockets -->
+      ${buildInnerPocketSvg('t1_left', leftX, t1Y, slotW, tierH, cfg.t1_left, handGeo, selectedSlot === 't1_left')}
+      ${buildInnerPocketSvg('t1_right', rightX, t1Y, slotW, tierH, cfg.t1_right, handGeo, selectedSlot === 't1_right')}
+      ${buildInnerPocketSvg('t2_left', leftX, t2Y, slotW, tierH, cfg.t2_left, handGeo, selectedSlot === 't2_left')}
+      ${buildInnerPocketSvg('t2_right', rightX, t2Y, slotW, tierH, cfg.t2_right, handGeo, selectedSlot === 't2_right')}
+
+      <!-- 3-Point Triangle Counterbored Bolt Holes -->
       ${boltsSvg}
-      <text x="170" y="79" text-anchor="middle" fill="#6f685e" font-size="8.5"
-            font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="700">L / R PAIR</text>
-
-      <!-- 6 Interactive Slots -->
-      ${buildTopSlotSvg('top_left', leftX, topY, slotW, topH, cfg.top_left, selectedSlot === 'top_left')}
-      ${buildTopSlotSvg('top_right', rightX, topY, slotW, topH, cfg.top_right, selectedSlot === 'top_right')}
-      ${buildInnerSlotSvg('t1_left', leftX, t1Y, slotW, tierH, cfg.t1_left, handGeo, selectedSlot === 't1_left')}
-      ${buildInnerSlotSvg('t1_right', rightX, t1Y, slotW, tierH, cfg.t1_right, handGeo, selectedSlot === 't1_right')}
-      ${buildInnerSlotSvg('t2_left', leftX, t2Y, slotW, tierH, cfg.t2_left, handGeo, selectedSlot === 't2_left')}
-      ${buildInnerSlotSvg('t2_right', rightX, t2Y, slotW, tierH, cfg.t2_right, handGeo, selectedSlot === 't2_right')}
-
-      <text x="170" y="256" text-anchor="middle" fill="#8b8378" font-size="8.5"
-            font-family="ui-monospace, SFMono-Regular, Menlo, monospace">
-        Tap any of the 6 slots to customize · 3-point triangle mount
-      </text>
     </svg>
   `;
 }
@@ -448,7 +602,7 @@ export function mountAtlasCustomizer(containerEl, { initialConfig = null, metric
     containerEl.innerHTML = `
       <div class="atlas-customizer">
         <div class="atlas-customizer__presets">
-          <span class="atlas-customizer__eyebrow">Quick Presets</span>
+          <span class="atlas-customizer__eyebrow">Click any slot to customize</span>
           <div class="atlas-preset-row">${presetBtns}</div>
         </div>
         <div class="atlas-customizer__stage">

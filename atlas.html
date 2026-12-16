@@ -19,10 +19,13 @@
       content="Two-piece split hangboard custom-stepped to your hand with 6 configurable slots (jug, sloper, flat, stepped, rounded, and custom-sized 2-finger + mono pockets)."
     />
 
+    <!-- Favicon & Scanner Prefetch -->
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="prefetch" href="./scan" />
-    <link rel="stylesheet" href="./styles.css?v=83" />
 
+    <link rel="stylesheet" href="./styles.css?v=84" />
+
+    <!-- Structured Data for Search Engines -->
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -118,20 +121,21 @@
     </header>
 
     <main class="main-content">
-      <!-- Product-First Hero with Live 6-Slot Customizer -->
+      <!-- Product-First Hero -->
       <section id="product-hero" class="band band--chalk product-hero">
         <div class="container">
           <div class="product-hero__grid">
             <div class="product-hero__copy">
               <h1>A hangboard molded to your exact fingers</h1>
               <p class="hero-lead">
-                <strong>The Unlevel Atlas</strong> is a two-piece split hangboard custom-stepped to your hand from a
-                30-second phone photo, with <strong>6 configurable hold slots</strong> you choose before we print it.
+                <strong>The Unlevel Atlas</strong> is a two-piece <strong>custom modular hangboard</strong> stepped to
+                your exact finger widths and lengths from one 30-second phone photo, with 6 slots you configure before
+                we print it.
               </p>
 
               <div class="hero-price-bar" role="group" aria-label="Pricing and included items">
                 <span class="hero-price-bar__price">$220</span>
-                <span class="hero-price-bar__meta">Pair (Left + Right) · Free US Shipping · 3-Point Mount</span>
+                <span class="hero-price-bar__meta">Pair (Left + Right) + Free US Shipping (3–5 days)</span>
               </div>
 
               <div class="hero-cta-row">
@@ -143,8 +147,6 @@
                     fill="none"
                     stroke="currentColor"
                     stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
                     aria-hidden="true"
                   >
                     <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
@@ -152,32 +154,47 @@
                   </svg>
                   Scan My Hand &amp; Build (30s)
                 </a>
-                <a id="hero-demo-btn" href="./scan?product=atlas&amp;demo=1" class="btn btn--ghost btn--lg">
-                  Try Interactive Demo
+                <a
+                  id="hero-demo-btn"
+                  href="./scan?product=atlas&amp;demo=1"
+                  class="btn btn--ghost btn--lg hero-demo-btn"
+                >
+                  See Example Scan
                 </a>
               </div>
+
               <p class="hero-click-trigger">
-                Free 1:1 spec sheet · 100% private (photos stay in your browser) · Switch to Unlevel Alpha anytime
+                Free 1:1 spec sheet straight from your browser · No signup, uploads, or email required
               </p>
 
-              <ul class="hero-trust" aria-label="Key product highlights">
+              <ul class="hero-trust-row" aria-label="Key guarantees and specs">
                 <li>
-                  <strong>6 customizable slots per half:</strong> Pick jugs, variable-angle slopers, flat edges,
-                  custom-stepped crimps, convex arches, or custom-sized 2-finger + mono pockets
+                  <span class="trust-check" aria-hidden="true">✓</span>
+                  <span
+                    ><strong>6 customizable slots per half</strong> (jug, slopers, stepped, flat, arched, or
+                    pockets)</span
+                  >
                 </li>
                 <li>
-                  <strong>Two-piece shoulder-width split:</strong> Mount Left and Right halves at your exact shoulder
-                  width with a clean 3-point inverted triangle bolt pattern
+                  <span class="trust-check" aria-hidden="true">✓</span>
+                  <span><strong>Two-piece shoulder-width split</strong> with a clean 3-point triangle mount</span>
                 </li>
                 <li>
-                  <strong>Carbon-reinforced PETG-CF:</strong> Matte chalk-friendly texture, staggered depth to keep
-                  wrists clear, backed by our Perfect-Fit Reprint and Breakage Guarantee
+                  <span class="trust-check" aria-hidden="true">✓</span>
+                  <span>
+                    <strong>Breakage &amp; Perfect-Fit Reprint Guarantee</strong> (free reprint with 3+ Good/Great
+                    photos)
+                  </span>
                 </li>
               </ul>
             </div>
 
-            <!-- Interactive Live 6-Slot Preview -->
-            <div class="hero-gallery atlas-hero-panel">
+            <!-- Interactive Realistic Unlevel Atlas Customizer -->
+            <div
+              class="hero-gallery atlas-hero-panel"
+              role="region"
+              aria-label="Unlevel Atlas interactive 6-slot customizer"
+            >
               <div id="atlas-hero-customizer"></div>
               <p id="atlas-hero-summary" class="atlas-hero-summary"></p>
             </div>
@@ -185,151 +202,281 @@
         </div>
       </section>
 
-      <!-- Why Custom-Stepped + 6-Slot Modular Positioning Ledger -->
-      <section class="band band--stone mechanism-section" aria-label="Why Unlevel Atlas beats standard hangboards">
+      <!-- Proof & Material Authority Strip -->
+      <section id="proof-section" class="band band--stone proof-section" aria-label="Built strong and climber proof">
         <div class="container">
-          <div class="mechanism-head">
-            <span class="section-eyebrow">Built Around Your Hand &amp; Your Training</span>
-            <h2>Every hold you use. Zero holds you skip.</h2>
-            <p class="mechanism-lead">
-              Off-the-shelf hangboards force uneven fingers onto flat bars and waste half the board on holds you never
-              touch. Atlas molds each stepped slot to your millimeter offsets and lets you dial in all 6 slots down to
-              single-millimeter micro-edges (10, 9, 8, 7, 6 mm).
+          <h2 class="sr-only">Built Strong and Climber Proof</h2>
+          <div id="proof-grid" class="proof-grid">
+            <article class="proof-card proof-card--material">
+              <div class="proof-card__top">
+                <span class="proof-card__kicker">Built to Last</span>
+              </div>
+              <h3>Carbon-Reinforced PETG-CF &amp; 3-Point Mount</h3>
+              <p>
+                Printed flat on its back mounting face with an 8 mm solid compression boss under every washer-head screw
+                and staggered tier depth so your wrists stay clear.
+              </p>
+              <p class="proof-card__stat">
+                <strong>Fits your exact shoulder width · Zero wood splintering</strong>
+              </p>
+            </article>
+
+            <article class="proof-card">
+              <div class="proof-card__top">
+                <span class="proof-card__kicker">Climber Proof #1</span>
+              </div>
+              <blockquote>
+                “[Placeholder: Real climber quote — e.g. Being able to put my custom-stepped 20 mm and 12 mm edges next
+                to a 2-finger pocket and 30° sloper means I actually use every single hold on my board.]”
+              </blockquote>
+              <p class="proof-card__author">— [Climber Name] · [V-Grade / 5.x] · [City]</p>
+            </article>
+
+            <article class="proof-card">
+              <div class="proof-card__top">
+                <span class="proof-card__kicker">Climber Proof #2</span>
+              </div>
+              <blockquote>
+                “[Placeholder: Real climber quote — e.g. Mounting the Left and Right halves at my real shoulder width
+                fixed my shoulder tweak, and the custom pinky step feels effortless in half-crimp.]”
+              </blockquote>
+              <p class="proof-card__author">— [Climber Name] · [V-Grade / 5.x] · [City]</p>
+            </article>
+          </div>
+          <div id="proof-dots" class="carousel-dots proof-dots" role="group" aria-label="Proof slides">
+            <button
+              type="button"
+              class="carousel-dots__btn carousel-dots__btn--active"
+              data-proof-dot="0"
+              aria-label="Show proof card 1 of 3"
+              aria-current="true"
+            ></button>
+            <button
+              type="button"
+              class="carousel-dots__btn"
+              data-proof-dot="1"
+              aria-label="Show proof card 2 of 3"
+              aria-current="false"
+            ></button>
+            <button
+              type="button"
+              class="carousel-dots__btn"
+              data-proof-dot="2"
+              aria-label="Show proof card 3 of 3"
+              aria-current="false"
+            ></button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Biomechanics & Competitive Comparison -->
+      <section id="why-stepped-section" class="band band--chalk why-stepped-section">
+        <div class="container">
+          <div class="why-stepped__head">
+            <span class="section-eyebrow">Biomechanics &amp; Comparison</span>
+            <h2>Every Hold You Train. Zero Holds You Skip.</h2>
+            <p class="compare-section__lead">
+              Off-the-shelf hangboards force uneven fingers onto flat horizontal bars and waste half the board on depths
+              you never use. <strong>The Unlevel Atlas</strong> steps each edge to your exact millimeter offsets and
+              lets you pick every slot down to single-millimeter micro-edges (10, 9, 8, 7, 6 mm).
             </p>
           </div>
 
-          <div class="compare-ledger" role="table" aria-label="Hangboard comparison">
-            <div class="compare-ledger__col" role="rowgroup">
-              <div class="compare-ledger__head">
-                <span class="compare-ledger__title">Flat Wood Hangboard</span>
-                <span class="compare-ledger__price">$130 – $179</span>
+          <div class="compare-grid">
+            <article class="compare-card">
+              <div class="compare-card__head">
+                <h3>Flat Wood Hangboard</h3>
+                <span class="compare-card__price">~$130–$179</span>
               </div>
-              <ul class="compare-ledger__list">
-                <li>Fixed flat bars force pinky drop-off or wrist roll</li>
-                <li>Fixed one-piece width (often too narrow for shoulders)</li>
-                <li>Locked into factory hold depths and sloper angles</li>
-                <li>Wood absorbs sweat and polishes over time</li>
+              <ul class="compare-list">
+                <li class="compare-list__item compare-list__item--no">
+                  <span class="compare-icon" aria-hidden="true">✕</span>
+                  <span>Flat bars force pinky drop-off or wrist roll on every hang</span>
+                </li>
+                <li class="compare-list__item compare-list__item--no">
+                  <span class="compare-icon" aria-hidden="true">✕</span>
+                  <span>Fixed one-piece width often forces shoulders inward</span>
+                </li>
+                <li class="compare-list__item compare-list__item--no">
+                  <span class="compare-icon" aria-hidden="true">✕</span>
+                  <span>Locked into factory depths, sloper angles, and generic pockets</span>
+                </li>
               </ul>
-            </div>
+            </article>
 
-            <div class="compare-ledger__col" role="rowgroup">
-              <div class="compare-ledger__head">
-                <span class="compare-ledger__title">Modular Swap Board</span>
-                <span class="compare-ledger__price">$175 – $245</span>
+            <article class="compare-card">
+              <div class="compare-card__head">
+                <h3>Modular Swap Board</h3>
+                <span class="compare-card__price">~$175–$245</span>
               </div>
-              <ul class="compare-ledger__list">
-                <li>Swappable flat plates still ignore finger-length asymmetry</li>
-                <li>Extra hold modules cost $35 – $60 each</li>
-                <li>Generic pocket widths don't match your fingers</li>
-                <li>Bulky mounting rail and hardware seams</li>
+              <ul class="compare-list">
+                <li class="compare-list__item compare-list__item--mid">
+                  <span class="compare-icon" aria-hidden="true">~</span>
+                  <span>Swappable flat plates still ignore finger-length asymmetry</span>
+                </li>
+                <li class="compare-list__item compare-list__item--no">
+                  <span class="compare-icon" aria-hidden="true">✕</span>
+                  <span>Extra hold modules add $35–$60 each on top of the base board</span>
+                </li>
+                <li class="compare-list__item compare-list__item--no">
+                  <span class="compare-icon" aria-hidden="true">✕</span>
+                  <span>Generic pocket widths don't match your middle &amp; ring fingers</span>
+                </li>
               </ul>
-            </div>
+            </article>
 
-            <div class="compare-ledger__col compare-ledger__col--featured" role="rowgroup">
-              <div class="compare-ledger__head">
-                <span class="compare-ledger__title">Unlevel Atlas</span>
-                <span class="compare-ledger__price">$220 all-in</span>
+            <article class="compare-card compare-card--featured">
+              <div class="compare-card__head">
+                <h3>The Unlevel Atlas</h3>
+                <span class="compare-card__price compare-card__price--accent">$220 + free US ship</span>
               </div>
-              <ul class="compare-ledger__list">
-                <li><strong>Stepped to your exact L + R offsets</strong> from one 30s phone photo</li>
-                <li><strong>6 custom slots:</strong> 30–15 mm upper, 15–6 mm lower, jug/sloper/flat top</li>
-                <li><strong>Custom-sized 2-finger + mono pockets</strong> matched to your middle &amp; ring widths</li>
-                <li><strong>Two-piece split + 3-point mount + Free US shipping</strong> included</li>
+              <ul class="compare-list">
+                <li class="compare-list__item compare-list__item--yes">
+                  <span class="compare-icon" aria-hidden="true">✓</span>
+                  <span><strong>Molded to your exact L + R offsets</strong> from one 30s phone photo</span>
+                </li>
+                <li class="compare-list__item compare-list__item--yes">
+                  <span class="compare-icon" aria-hidden="true">✓</span>
+                  <span><strong>6 custom slots:</strong> 30–15 mm upper, 15–6 mm lower, jug/sloper/flat top</span>
+                </li>
+                <li class="compare-list__item compare-list__item--yes">
+                  <span class="compare-icon" aria-hidden="true">✓</span>
+                  <span><strong>Custom-sized 2-finger + mono pockets</strong> matched to your finger widths</span>
+                </li>
+                <li class="compare-list__item compare-list__item--yes">
+                  <span class="compare-icon" aria-hidden="true">✓</span>
+                  <span><strong>Two-piece split, 3-point mount &amp; Free US Shipping</strong> included</span>
+                </li>
               </ul>
-            </div>
+            </article>
           </div>
 
-          <div class="atlas-alpha-callout">
-            <div>
-              <strong>Looking for a portable no-hang block instead?</strong>
-              <p>
-                The <strong>Unlevel Alpha ($110)</strong> uses the exact same 30-second hand scan in a compact
-                double-sided pull block with a 10 mm depth insert and 5 mm cord.
-              </p>
+          <div class="compare-cta-strip">
+            <div class="compare-cta-strip__copy">
+              <strong>Every $220 Pair Includes:</strong>
+              <span
+                >Custom Left + Right split halves · 6 configured slots · 3-point mount · Free US shipping (3–5
+                days)</span
+              >
             </div>
-            <a href="./" class="btn btn--secondary">Explore Unlevel Alpha →</a>
+            <a id="compare-scan-btn" href="./scan?product=atlas" class="btn btn--primary"
+              >Scan My Hand &amp; Build (30s)</a
+            >
           </div>
         </div>
       </section>
 
-      <!-- Concise Atlas FAQ -->
-      <section id="faq-section" class="band band--chalk faq-section">
+      <!-- Collapsible Buyer & Mounting FAQ -->
+      <section id="faq-section" class="band band--stone faq-section">
         <div class="container">
-          <div class="section-head">
-            <span class="section-eyebrow">Questions</span>
-            <h2>Unlevel Atlas FAQ</h2>
-          </div>
-
-          <div class="faq-list">
-            <details class="faq-item" open>
-              <summary>How does the 3-point triangle mount work?</summary>
-              <p>
-                Each half-board mounts to a plywood backboard or doorway header using 3 flat-bottom counterbored holes
-                (2 upper holes in the 38 mm beam to resist cantilever load + 1 lower anti-rotation hole). Use #10 or M5
-                washer-head structural wood screws (such as GRK Cabinet screws) or pan-head screws with 12 mm OD flat
-                washers. Avoid countersunk/bugle drywall screws, which wedge into carbon-filled composites.
-              </p>
-            </details>
-
-            <details class="faq-item">
-              <summary>Can I mix stepped edges, flat edges, and pockets on the same board?</summary>
-              <p>
-                Yes. Every one of the 4 inner slots can independently be set to <strong>Stepped</strong> (matched to
-                your scan), <strong>Flat</strong> (classic benchmark crimp), <strong>Rounded</strong> (gentle convex
-                arch), or <strong>Pockets</strong> (a custom-sized 2-finger + mono combo). Both Left and Right halves
-                keep identical left-to-right hold placement so your shoulder width stays constant on every depth.
-              </p>
-            </details>
-
-            <details class="faq-item">
-              <summary>How strong is carbon-reinforced PETG-CF for full bodyweight and weighted hangs?</summary>
-              <p>
-                Each half is printed flat on its back mounting face in carbon-reinforced PETG-CF with an 8 mm solid
-                compression boss under every mounting washer and continuous curved rim fillets. Unlike PLA, PETG-CF
-                resists heat warping, moisture, and brittle snapping under heavy load.
-              </p>
-            </details>
-
-            <details class="faq-item">
-              <summary>Should I get the Unlevel Alpha pull block or the Unlevel Atlas hangboard?</summary>
-              <p>
-                Choose the <strong>Unlevel Alpha ($110)</strong> if you want portable, measurable no-hang lifts on a
-                loading pin, kettlebell, or crag warm-up. Choose the <strong>Unlevel Atlas ($220)</strong> if you want a
-                permanent home training wall with two-hand bodyweight hangs, slopers, jugs, pockets, and micro-edges
-                down to 6 mm. Both use the exact same 30-second scan.
-              </p>
-            </details>
-
-            <details class="faq-item">
-              <summary>What is covered by the Perfect-Fit Reprint and Breakage Guarantee?</summary>
-              <p>
-                Breakage under normal climbing load is always covered. Snap 3 Good/Great photos during your scan (~15
-                seconds) to qualify for a free Perfect-Fit Reprint within 30 days if either half feels off.
-              </p>
-            </details>
+          <div class="faq-layout">
+            <div class="faq-layout__intro">
+              <span class="section-eyebrow">Before You Order</span>
+              <h2>Questions Climbers Ask</h2>
+              <p class="faq-layout__sub">Built in small weekly batches in Asheville, NC.</p>
+              <span id="faq-batch-countdown" class="batch-countdown faq-layout__countdown" aria-live="off">
+                <svg
+                  class="batch-countdown__icon"
+                  viewBox="0 0 24 24"
+                  width="14"
+                  height="14"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="9" />
+                  <polyline points="12 7 12 12 15.5 14" />
+                </svg>
+                <span id="faq-batch-countdown-text">Next batch ships Wednesday at 9 AM ET</span>
+              </span>
+            </div>
+            <div class="faq-list">
+              <details class="faq-accordion">
+                <summary>How does the 3-point triangle mount work?</summary>
+                <p>
+                  Each half-board mounts to a plywood backboard or doorway header using 3 flat-bottom counterbored holes
+                  (2 upper holes in the 38 mm beam to resist cantilever load + 1 lower anti-rotation hole). Use
+                  <strong>#10 or M5 washer-head structural wood screws</strong> (such as GRK Cabinet screws) or pan-head
+                  screws with 12 mm OD flat washers. Avoid countersunk/bugle drywall screws, which wedge into
+                  carbon-filled composites.
+                </p>
+              </details>
+              <details class="faq-accordion">
+                <summary>Can I mix stepped edges, flat edges, and pockets on the same board?</summary>
+                <p>
+                  Yes. Every one of the 4 inner slots can independently be set to <strong>Stepped</strong> (matched to
+                  your scan), <strong>Flat</strong> (classic benchmark crimp), <strong>Rounded</strong> (gentle convex
+                  arch), or <strong>Pockets</strong> (a custom-sized 2-finger + mono combo). Both Left and Right halves
+                  keep identical left-to-right hold placement so your shoulder width stays constant on every depth.
+                </p>
+              </details>
+              <details class="faq-accordion">
+                <summary>Should I get the Unlevel Alpha pull block or the Unlevel Atlas hangboard?</summary>
+                <p>
+                  Choose the <a href="./"><strong>Unlevel Alpha ($110)</strong></a> if you want a portable, double-sided
+                  no-hang block for loading pins, kettlebells, or crag warm-ups. Choose the
+                  <strong>Unlevel Atlas ($220)</strong> if you want a permanent home training wall with two-hand
+                  bodyweight hangs, slopers, jugs, pockets, and micro-edges down to 6 mm. Both use the exact same
+                  30-second scan and you can switch between them right on the scan page.
+                </p>
+              </details>
+              <details class="faq-accordion">
+                <summary>How strong is PETG-CF, and what if the fit feels off?</summary>
+                <p>
+                  Each half is printed flat on its back mounting face in stiff
+                  <strong>carbon-reinforced PETG-CF</strong> with an 8 mm solid compression boss under every mounting
+                  washer. Breakage under normal climbing load is always covered, and scans with
+                  <strong>3+ Good/Great photos</strong> include our
+                  <strong>Perfect-Fit Reprint Guarantee</strong> within 30 days.
+                </p>
+              </details>
+              <details class="faq-accordion">
+                <summary>Does my photo ever get uploaded anywhere?</summary>
+                <p>
+                  <strong>Never.</strong> Card detection, perspective correction, and finger measurement all run locally
+                  in your browser. When you check out or email yourself a spec sheet, only your millimeter measurements
+                  are sent.
+                </p>
+              </details>
+            </div>
           </div>
         </div>
       </section>
 
-      <!-- Final CTA Closer -->
-      <section class="band band--stone final-cta-section">
-        <div class="container">
-          <div class="final-cta-card">
-            <div>
-              <h2>Ready to configure your custom hangboard?</h2>
-              <p>
-                Scan your hand free in 30 seconds, customize all 6 slots live against your real measurements, and keep
-                your 1:1 spec sheet even if you don't order today.
-              </p>
-            </div>
-            <div class="final-cta-card__actions">
-              <a href="./scan?product=atlas" class="btn btn--primary btn--lg">Scan My Hand &amp; Build (30s)</a>
-              <span class="final-cta-card__meta">$220 pair · Free US shipping · Made in Asheville, NC</span>
-            </div>
+      <!-- Post-FAQ Final CTA Closer (Dark Carbon Bookend) -->
+      <section id="final-cta-section" class="band band--carbon final-cta-section" aria-labelledby="final-cta-heading">
+        <div class="container final-cta__inner">
+          <div class="final-cta__copy">
+            <h2 id="final-cta-heading">Measure your hand in 30 seconds</h2>
+            <p id="final-cta-body">
+              Snap one photo with any card to see your exact millimeter offsets and configure all 6 Atlas slots live
+              against your real hand. Custom split Unlevel Atlas pairs are
+              <strong>$220 with free US shipping</strong>.
+            </p>
+          </div>
+          <div class="final-cta__actions">
+            <a id="final-cta-scan-btn" href="./scan?product=atlas" class="btn btn--primary btn--lg">
+              Scan My Hand &amp; Build (30s)
+            </a>
+            <a id="final-cta-demo-btn" href="./scan?product=atlas&amp;demo=1" class="btn btn--ghost btn--sm">
+              See Example Scan
+            </a>
           </div>
         </div>
       </section>
     </main>
+
+    <!-- Sticky Mobile CTA Bar (appears once Hero scrolls out of view) -->
+    <div id="mobile-sticky-cta" class="mobile-sticky-cta" hidden>
+      <div class="mobile-sticky-cta__info">
+        <strong>The Unlevel Atlas</strong>
+        <span>$220 · Pair + Free Continental US Shipping</span>
+      </div>
+      <a id="mobile-sticky-cta-btn" href="./scan?product=atlas" class="btn btn--primary btn--sm">Scan &amp; Build</a>
+    </div>
 
     <footer class="site-footer">
       <div class="container footer-inner">
@@ -344,15 +491,6 @@
         </nav>
       </div>
     </footer>
-
-    <!-- Sticky Mobile CTA Bar -->
-    <div id="sticky-mobile-cta" class="sticky-mobile-cta" hidden>
-      <div class="sticky-mobile-cta__info">
-        <strong>Unlevel Atlas</strong>
-        <span>$220 · Pair + Free Shipping</span>
-      </div>
-      <a href="./scan?product=atlas" class="btn btn--primary btn--sm">Scan &amp; Build</a>
-    </div>
 
     <script type="module" src="./src/landing.js?v=4"></script>
   </body>
