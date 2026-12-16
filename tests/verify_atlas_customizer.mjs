@@ -3,6 +3,7 @@ import {
   ATLAS_PRESETS,
   ATLAS_TIER1_DEPTHS,
   ATLAS_TIER2_DEPTHS,
+  applyAtlasSlotDepth,
   createDefaultAtlasConfig,
   formatAtlasSummary,
   loadSavedAtlasConfig,
@@ -18,8 +19,34 @@ import {
 const def = createDefaultAtlasConfig();
 assert.equal(def.mount_hole_count, 3);
 assert.equal(matchAtlasPresetId(def), 'all_arounder');
+assert.ok(ATLAS_TIER1_DEPTHS.includes(12));
+assert.ok(ATLAS_TIER1_DEPTHS.includes(10));
 assert.ok(ATLAS_TIER1_DEPTHS.includes(def.t1_left.depth));
 assert.ok(ATLAS_TIER2_DEPTHS.includes(def.t2_right.depth));
+
+// 1b. Tier 1/Tier 2 depth ordering invariant & auto-fix in both directions
+const clamped = normalizeAtlasConfig({
+  t1_left: { depth: 30, profile: 'stepped' },
+  t1_right: { depth: 10, profile: 'flat' },
+  t2_left: { depth: 15, profile: 'stepped' },
+  t2_right: { depth: 12, profile: 'rounded' },
+});
+assert.equal(clamped.t1_right.depth, 10);
+assert.equal(clamped.t2_left.depth, 10);
+assert.equal(clamped.t2_right.depth, 10);
+
+const dropT1 = applyAtlasSlotDepth(def, 't1_right', 10);
+assert.equal(dropT1.config.t1_right.depth, 10);
+assert.equal(dropT1.config.t2_left.depth, 10);
+assert.equal(dropT1.config.t2_right.depth, 10);
+assert.deepEqual(dropT1.adjusted, ['Lower Left']);
+assert.ok(dropT1.notice.includes('Lower Left adjusted to 10 mm'));
+
+const raiseT2 = applyAtlasSlotDepth(dropT1.config, 't2_right', 15);
+assert.equal(raiseT2.config.t2_right.depth, 15);
+assert.equal(raiseT2.config.t1_right.depth, 15);
+assert.deepEqual(raiseT2.adjusted, ['Upper Right']);
+assert.ok(raiseT2.notice.includes('Upper Right raised to 15 mm'));
 
 // 2. Single-digit Tier 2 depths (10..6 mm) & pockets normalize cleanly; invalid values fall back
 const custom = normalizeAtlasConfig({

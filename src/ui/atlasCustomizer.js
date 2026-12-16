@@ -57,7 +57,7 @@ export const ATLAS_TOP_TYPES = [
 
 export const ATLAS_SLOPER_ANGLES = [20, 24, 30, 35, 40];
 
-export const ATLAS_TIER1_DEPTHS = [30, 25, 20, 15];
+export const ATLAS_TIER1_DEPTHS = [30, 25, 20, 15, 12, 10];
 export const ATLAS_TIER2_DEPTHS = [15, 12, 10, 9, 8, 7, 6];
 
 export const ATLAS_INNER_PROFILES = [
@@ -175,8 +175,53 @@ export function normalizeAtlasConfig(raw) {
     }
   }
 
+  // Enforce monolithic lower-tier invariant: both Tier 2 slots must be <= both Tier 1 slots
+  const minT1 = Math.min(base.t1_left.depth, base.t1_right.depth);
+  if (base.t2_left.depth > minT1) base.t2_left.depth = minT1;
+  if (base.t2_right.depth > minT1) base.t2_right.depth = minT1;
+
   base.mount_hole_count = 3;
   return base;
+}
+
+export function applyAtlasSlotDepth(rawCfg, slotKey, rawDepth) {
+  const next = normalizeAtlasConfig(rawCfg);
+  const meta = SLOT_META[slotKey];
+  const nextDepth = Number(rawDepth);
+  if (!meta || (meta.zone !== 'tier1' && meta.zone !== 'tier2')) {
+    return { config: next, adjusted: [], notice: '' };
+  }
+  const allowed = meta.zone === 'tier1' ? ATLAS_TIER1_DEPTHS : ATLAS_TIER2_DEPTHS;
+  if (!allowed.includes(nextDepth)) {
+    return { config: next, adjusted: [], notice: '' };
+  }
+
+  next[slotKey].depth = nextDepth;
+  const adjusted = [];
+
+  if (meta.zone === 'tier1') {
+    const minT1 = Math.min(next.t1_left.depth, next.t1_right.depth);
+    for (const k of ['t2_left', 't2_right']) {
+      if (next[k].depth > minT1) {
+        next[k].depth = minT1;
+        adjusted.push(SLOT_META[k].label);
+      }
+    }
+    const notice =
+      adjusted.length > 0 ? `${adjusted.join(' & ')} adjusted to ${minT1} mm so lower holds stay ≤ upper holds.` : '';
+    return { config: next, adjusted, notice };
+  }
+
+  const maxT2 = Math.max(next.t2_left.depth, next.t2_right.depth);
+  for (const k of ['t1_left', 't1_right']) {
+    if (next[k].depth < maxT2) {
+      next[k].depth = maxT2;
+      adjusted.push(SLOT_META[k].label);
+    }
+  }
+  const notice =
+    adjusted.length > 0 ? `${adjusted.join(' & ')} raised to ${maxT2} mm so upper holds stay ≥ lower holds.` : '';
+  return { config: next, adjusted, notice };
 }
 
 export function matchAtlasPresetId(cfg) {
@@ -800,6 +845,7 @@ export function mountAtlasCustomizer(
   let currentMetrics = metrics;
   let selectedSlot = 't1_left';
   let pendingPresetId = null;
+  let depthNotice = '';
 
   function emitChange({ fromSlotEdit = false } = {}) {
     pendingPresetId = null;
@@ -862,15 +908,19 @@ export function mountAtlasCustomizer(
     }
 
     const depths = meta.zone === 'tier1' ? ATLAS_TIER1_DEPTHS : ATLAS_TIER2_DEPTHS;
+    const minT1 = Math.min(config.t1_left.depth, config.t1_right.depth);
     const depthBtns = depths
-      .map(
-        (d) => `
-      <button type="button" class="atlas-chip ${slot.depth === d ? 'atlas-chip--active' : ''}"
-              data-atlas-depth="${d}" aria-pressed="${slot.depth === d ? 'true' : 'false'}">
+      .map((d) => {
+        const willRaiseUpper = meta.zone === 'tier2' && d > minT1;
+        const extraClass = willRaiseUpper ? ' atlas-chip--auto-adjust' : '';
+        const titleAttr = willRaiseUpper ? ` title="Also raises shallower upper hold(s) to ${d} mm"` : '';
+        return `
+      <button type="button" class="atlas-chip ${slot.depth === d ? 'atlas-chip--active' : ''}${extraClass}"
+              data-atlas-depth="${d}" aria-pressed="${slot.depth === d ? 'true' : 'false'}"${titleAttr}>
         ${d} mm
       </button>
-    `,
-      )
+    `;
+      })
       .join('');
 
     const profBtns = ATLAS_INNER_PROFILES.map(
@@ -882,6 +932,8 @@ export function mountAtlasCustomizer(
       </button>
     `,
     ).join('');
+
+    const noticeHtml = depthNotice ? `<p class="atlas-depth-notice" role="status">${depthNotice}</p>` : '';
 
     return `
       <div class="atlas-inspector__head">
@@ -896,6 +948,7 @@ export function mountAtlasCustomizer(
         <span class="atlas-inspector__label">Edge</span>
         <div class="atlas-chip-group">${profBtns}</div>
       </div>
+      ${noticeHtml}
     `;
   }
 
@@ -999,6 +1052,7 @@ export function mountAtlasCustomizer(
       if (preset) {
         config = cloneAtlasConfig(preset.config);
         pendingPresetId = null;
+        depthNotice = '';
         render(`[data-atlas-preset="${preset.id}"]`);
         emitChange();
       }
@@ -1019,6 +1073,7 @@ export function mountAtlasCustomizer(
         if (savedCustomConfig) {
           config = cloneAtlasConfig(savedCustomConfig);
           pendingPresetId = null;
+          depthNotice = '';
           render('[data-atlas-preset="custom"]');
           emitChange();
         }
@@ -1034,6 +1089,7 @@ export function mountAtlasCustomizer(
         }
         config = cloneAtlasConfig(preset.config);
         pendingPresetId = null;
+        depthNotice = '';
         render(`[data-atlas-preset="${preset.id}"]`);
         emitChange();
       }
@@ -1071,7 +1127,9 @@ export function mountAtlasCustomizer(
       const nextDepth = Number(depthBtn.dataset.atlasDepth);
       const allowedDepths = SLOT_META[selectedSlot].zone === 'tier1' ? ATLAS_TIER1_DEPTHS : ATLAS_TIER2_DEPTHS;
       if (!allowedDepths.includes(nextDepth)) return;
-      config[selectedSlot].depth = nextDepth;
+      const result = applyAtlasSlotDepth(config, selectedSlot, nextDepth);
+      config = result.config;
+      depthNotice = result.notice;
       emitChange({ fromSlotEdit: true });
       render(`[data-atlas-depth="${nextDepth}"]`);
       return;
