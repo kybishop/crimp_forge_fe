@@ -44,7 +44,7 @@ assert.equal(matchAtlasPresetId(custom), null);
 const summary = formatAtlasSummary(custom);
 assert.ok(summary.includes('40° Sloper'));
 assert.ok(summary.includes('6/7 mm'));
-assert.ok(summary.includes('3-Point Mount'));
+assert.ok(!summary.includes('3-Point'));
 
 const svg = renderAtlasBlueprintSvg(custom, null, 't1_left', 'atlas-test');
 for (const key of ['top_left', 'top_right', 't1_left', 't1_right', 't2_left', 't2_right']) {

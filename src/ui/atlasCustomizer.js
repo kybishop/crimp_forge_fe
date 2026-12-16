@@ -218,7 +218,7 @@ export function formatAtlasSummary(rawCfg) {
   const top = `${formatSlotBadge('top_left', cfg)} + ${formatSlotBadge('top_right', cfg)}`;
   const t1 = `${cfg.t1_left.depth}/${cfg.t1_right.depth} mm`;
   const t2 = `${cfg.t2_left.depth}/${cfg.t2_right.depth} mm`;
-  return `Top: ${top} · Upper: ${t1} · Lower: ${t2} · 3-Point Mount`;
+  return `Top: ${top} · Upper: ${t1} · Lower: ${t2}`;
 }
 
 function finiteOr(val, fallback) {
