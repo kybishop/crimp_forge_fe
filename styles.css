@@ -5416,32 +5416,6 @@ h3 {
   border-radius: var(--radius-sm);
 }
 
-.atlas-depth-confirm {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: 2px;
-  padding: 9px 11px;
-  font-size: 0.77rem;
-  line-height: 1.38;
-  color: var(--text);
-  background: var(--ochre-soft);
-  border: 1px solid rgba(150, 90, 20, 0.35);
-  border-radius: var(--radius-sm);
-}
-
-.atlas-depth-notice {
-  margin: 4px 0 0;
-  padding: 6px 9px;
-  font-size: 0.75rem;
-  line-height: 1.35;
-  color: var(--text-secondary);
-  background: var(--bg-stone);
-  border-left: 2px solid var(--accent);
-  border-radius: 2px;
-}
-
 .atlas-preset-confirm__actions {
   display: inline-flex;
   align-items: center;
@@ -5606,18 +5580,6 @@ h3 {
   background: var(--accent);
   border-color: var(--accent);
   color: #ffffff;
-}
-
-.atlas-chip--auto-adjust {
-  border-style: dashed;
-  color: var(--text-muted);
-}
-
-.atlas-chip--pending {
-  border-style: solid;
-  border-color: var(--ochre);
-  background: var(--ochre-soft);
-  color: var(--ochre);
 }
 
 .atlas-alpha-callout {

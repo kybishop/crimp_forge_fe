@@ -175,62 +175,8 @@ export function normalizeAtlasConfig(raw) {
     }
   }
 
-  // Enforce monolithic lower-tier invariant: both Tier 2 slots must be <= both Tier 1 slots
-  const minT1 = Math.min(base.t1_left.depth, base.t1_right.depth);
-  if (base.t2_left.depth > minT1) base.t2_left.depth = minT1;
-  if (base.t2_right.depth > minT1) base.t2_right.depth = minT1;
-
   base.mount_hole_count = 3;
   return base;
-}
-
-export function applyAtlasSlotDepth(rawCfg, slotKey, rawDepth) {
-  const next = normalizeAtlasConfig(rawCfg);
-  const meta = SLOT_META[slotKey];
-  const nextDepth = Number(rawDepth);
-  if (!meta || (meta.zone !== 'tier1' && meta.zone !== 'tier2')) {
-    return { config: next, adjusted: [], notice: '', confirmPrompt: '' };
-  }
-  const allowed = meta.zone === 'tier1' ? ATLAS_TIER1_DEPTHS : ATLAS_TIER2_DEPTHS;
-  if (!allowed.includes(nextDepth)) {
-    return { config: next, adjusted: [], notice: '', confirmPrompt: '' };
-  }
-
-  next[slotKey].depth = nextDepth;
-  const adjusted = [];
-
-  if (meta.zone === 'tier1') {
-    const minT1 = Math.min(next.t1_left.depth, next.t1_right.depth);
-    for (const k of ['t2_left', 't2_right']) {
-      if (next[k].depth > minT1) {
-        next[k].depth = minT1;
-        adjusted.push(SLOT_META[k].label);
-      }
-    }
-    const targetList = adjusted.join(' & ');
-    const notice =
-      adjusted.length > 0 ? `${targetList} adjusted to ${minT1} mm so lower holds stay ≤ upper holds.` : '';
-    const confirmPrompt =
-      adjusted.length > 0
-        ? `Setting ${meta.label} to ${nextDepth} mm will reduce ${targetList} to ${minT1} mm so lower holds stay ≤ upper holds.`
-        : '';
-    return { config: next, adjusted, notice, confirmPrompt };
-  }
-
-  const maxT2 = Math.max(next.t2_left.depth, next.t2_right.depth);
-  for (const k of ['t1_left', 't1_right']) {
-    if (next[k].depth < maxT2) {
-      next[k].depth = maxT2;
-      adjusted.push(SLOT_META[k].label);
-    }
-  }
-  const targetList = adjusted.join(' & ');
-  const notice = adjusted.length > 0 ? `${targetList} raised to ${maxT2} mm so upper holds stay ≥ lower holds.` : '';
-  const confirmPrompt =
-    adjusted.length > 0
-      ? `Setting ${meta.label} to ${nextDepth} mm will raise ${targetList} to ${maxT2} mm so upper holds stay ≥ lower holds.`
-      : '';
-  return { config: next, adjusted, notice, confirmPrompt };
 }
 
 export function matchAtlasPresetId(cfg) {
@@ -578,8 +524,8 @@ export function renderAtlasBlueprintSvg(rawCfg, metrics = null, selectedSlot = '
   const handGeo = getHandGeometry(metrics);
   const clipDefs = [];
 
-  // Real CAD Z-thicknesses (mm): backplate 8 mm + max tier depth
-  const t1Thick = 8 + Math.max(cfg.t1_left.depth, cfg.t1_right.depth); // 23..38 mm
+  // Real CAD Z-thicknesses (mm): Tier 1 floored at 30 mm for top-rail jug/sloper ergonomics & overhang
+  const t1Thick = Math.max(30, 8 + Math.max(cfg.t1_left.depth, cfg.t1_right.depth)); // 30..38 mm
   const t2Thick = 8 + Math.max(cfg.t2_left.depth, cfg.t2_right.depth); // 14..23 mm
 
   const t1dx = t1Thick * KX;
@@ -854,12 +800,9 @@ export function mountAtlasCustomizer(
   let currentMetrics = metrics;
   let selectedSlot = 't1_left';
   let pendingPresetId = null;
-  let pendingDepthChange = null;
-  let depthNotice = '';
 
   function emitChange({ fromSlotEdit = false } = {}) {
     pendingPresetId = null;
-    pendingDepthChange = null;
     if (fromSlotEdit && matchAtlasPresetId(config) === null) {
       savedCustomConfig = cloneAtlasConfig(config);
       if (persist) saveCustomAtlasConfig(savedCustomConfig);
@@ -919,27 +862,15 @@ export function mountAtlasCustomizer(
     }
 
     const depths = meta.zone === 'tier1' ? ATLAS_TIER1_DEPTHS : ATLAS_TIER2_DEPTHS;
-    const minT1 = Math.min(config.t1_left.depth, config.t1_right.depth);
-    const maxT2 = Math.max(config.t2_left.depth, config.t2_right.depth);
     const depthBtns = depths
-      .map((d) => {
-        const willReduceLower = meta.zone === 'tier1' && d < maxT2;
-        const willRaiseUpper = meta.zone === 'tier2' && d > minT1;
-        const isPending =
-          pendingDepthChange && pendingDepthChange.slotKey === selectedSlot && pendingDepthChange.depth === d;
-        const extraClass = `${willReduceLower || willRaiseUpper ? ' atlas-chip--auto-adjust' : ''}${isPending ? ' atlas-chip--pending' : ''}`;
-        const titleAttr = willReduceLower
-          ? ` title="Requires reducing deeper lower hold(s) to ${d} mm"`
-          : willRaiseUpper
-            ? ` title="Requires raising shallower upper hold(s) to ${d} mm"`
-            : '';
-        return `
-      <button type="button" class="atlas-chip ${slot.depth === d ? 'atlas-chip--active' : ''}${extraClass}"
-              data-atlas-depth="${d}" aria-pressed="${slot.depth === d ? 'true' : 'false'}"${titleAttr}>
+      .map(
+        (d) => `
+      <button type="button" class="atlas-chip ${slot.depth === d ? 'atlas-chip--active' : ''}"
+              data-atlas-depth="${d}" aria-pressed="${slot.depth === d ? 'true' : 'false'}">
         ${d} mm
       </button>
-    `;
-      })
+    `,
+      )
       .join('');
 
     const profBtns = ATLAS_INNER_PROFILES.map(
@@ -951,26 +882,6 @@ export function mountAtlasCustomizer(
       </button>
     `,
     ).join('');
-
-    const depthConfirmHtml =
-      pendingDepthChange && pendingDepthChange.slotKey === selectedSlot
-        ? `
-      <div class="atlas-depth-confirm" role="alert">
-        <span>${pendingDepthChange.result.confirmPrompt}</span>
-        <div class="atlas-preset-confirm__actions">
-          <button type="button" class="atlas-preset-confirm__yes" data-atlas-confirm-depth>
-            Apply
-          </button>
-          <button type="button" class="atlas-preset-confirm__no" data-atlas-cancel-depth>
-            Cancel
-          </button>
-        </div>
-      </div>
-    `
-        : '';
-
-    const noticeHtml =
-      !depthConfirmHtml && depthNotice ? `<p class="atlas-depth-notice" role="status">${depthNotice}</p>` : '';
 
     return `
       <div class="atlas-inspector__head">
@@ -985,8 +896,6 @@ export function mountAtlasCustomizer(
         <span class="atlas-inspector__label">Edge</span>
         <div class="atlas-chip-group">${profBtns}</div>
       </div>
-      ${depthConfirmHtml}
-      ${noticeHtml}
     `;
   }
 
@@ -1007,8 +916,6 @@ export function mountAtlasCustomizer(
       if (val !== null) return `[${attr}="${val}"]`;
     }
     if (active.hasAttribute('data-atlas-cancel-preset')) return '[data-atlas-cancel-preset]';
-    if (active.hasAttribute('data-atlas-confirm-depth')) return '[data-atlas-confirm-depth]';
-    if (active.hasAttribute('data-atlas-cancel-depth')) return '[data-atlas-cancel-depth]';
     return null;
   }
 
@@ -1079,7 +986,6 @@ export function mountAtlasCustomizer(
     if (!ATLAS_SLOT_KEYS.includes(slotKey)) return;
     selectedSlot = slotKey;
     pendingPresetId = null;
-    pendingDepthChange = null;
     render(`[data-atlas-slot="${slotKey}"]`);
   }
 
@@ -1087,33 +993,12 @@ export function mountAtlasCustomizer(
   const validProfiles = new Set(ATLAS_INNER_PROFILES.map((p) => p.id));
 
   function handleClick(e) {
-    if (e.target.closest('[data-atlas-confirm-depth]')) {
-      if (pendingDepthChange) {
-        const appliedDepth = pendingDepthChange.depth;
-        config = pendingDepthChange.result.config;
-        depthNotice = pendingDepthChange.result.notice;
-        pendingDepthChange = null;
-        emitChange({ fromSlotEdit: true });
-        render(`[data-atlas-depth="${appliedDepth}"]`);
-      }
-      return;
-    }
-
-    if (e.target.closest('[data-atlas-cancel-depth]')) {
-      const cancelledDepth = pendingDepthChange?.depth;
-      pendingDepthChange = null;
-      render(cancelledDepth !== undefined ? `[data-atlas-depth="${cancelledDepth}"]` : null);
-      return;
-    }
-
     const confirmBtn = e.target.closest('[data-atlas-confirm-preset]');
     if (confirmBtn) {
       const preset = ATLAS_PRESETS.find((p) => p.id === confirmBtn.dataset.atlasConfirmPreset);
       if (preset) {
         config = cloneAtlasConfig(preset.config);
         pendingPresetId = null;
-        pendingDepthChange = null;
-        depthNotice = '';
         render(`[data-atlas-preset="${preset.id}"]`);
         emitChange();
       }
@@ -1134,8 +1019,6 @@ export function mountAtlasCustomizer(
         if (savedCustomConfig) {
           config = cloneAtlasConfig(savedCustomConfig);
           pendingPresetId = null;
-          pendingDepthChange = null;
-          depthNotice = '';
           render('[data-atlas-preset="custom"]');
           emitChange();
         }
@@ -1146,14 +1029,11 @@ export function mountAtlasCustomizer(
       if (preset) {
         if (matchAtlasPresetId(config) === null) {
           pendingPresetId = preset.id;
-          pendingDepthChange = null;
           render('[data-atlas-confirm-preset]');
           return;
         }
         config = cloneAtlasConfig(preset.config);
         pendingPresetId = null;
-        pendingDepthChange = null;
-        depthNotice = '';
         render(`[data-atlas-preset="${preset.id}"]`);
         emitChange();
       }
@@ -1191,17 +1071,7 @@ export function mountAtlasCustomizer(
       const nextDepth = Number(depthBtn.dataset.atlasDepth);
       const allowedDepths = SLOT_META[selectedSlot].zone === 'tier1' ? ATLAS_TIER1_DEPTHS : ATLAS_TIER2_DEPTHS;
       if (!allowedDepths.includes(nextDepth)) return;
-      const result = applyAtlasSlotDepth(config, selectedSlot, nextDepth);
-      if (result.adjusted.length > 0) {
-        pendingPresetId = null;
-        pendingDepthChange = { slotKey: selectedSlot, depth: nextDepth, result };
-        depthNotice = '';
-        render('[data-atlas-confirm-depth]');
-        return;
-      }
-      config = result.config;
-      pendingDepthChange = null;
-      depthNotice = '';
+      config[selectedSlot].depth = nextDepth;
       emitChange({ fromSlotEdit: true });
       render(`[data-atlas-depth="${nextDepth}"]`);
       return;
@@ -1240,8 +1110,6 @@ export function mountAtlasCustomizer(
     setConfig: (nextConfig) => {
       config = normalizeAtlasConfig(nextConfig);
       pendingPresetId = null;
-      pendingDepthChange = null;
-      depthNotice = '';
       if (matchAtlasPresetId(config) === null) {
         savedCustomConfig = cloneAtlasConfig(config);
       }
