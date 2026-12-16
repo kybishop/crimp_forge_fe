@@ -40,29 +40,93 @@ assert.equal(custom.t2_right.depth, 7);
 assert.equal(custom.mount_hole_count, 3); // always locked to 3-point mount
 assert.equal(matchAtlasPresetId(custom), null);
 
-// 3. Summary & SVG render cleanly with all 6 interactive slots
+// 3. Summary & SVG render cleanly with all 6 interactive slots, zero NaN, and unique idPrefix
 const summary = formatAtlasSummary(custom);
 assert.ok(summary.includes('40° Sloper'));
 assert.ok(summary.includes('6/7 mm'));
 assert.ok(summary.includes('3-Point Mount'));
 
-const svg = renderAtlasBlueprintSvg(custom, null, 't1_left');
+const svg = renderAtlasBlueprintSvg(custom, null, 't1_left', 'atlas-test');
 for (const key of ['top_left', 'top_right', 't1_left', 't1_right', 't2_left', 't2_right']) {
   assert.ok(svg.includes(`data-atlas-slot="${key}"`), `missing slot ${key} in SVG`);
 }
+assert.ok(!svg.includes('NaN'), 'SVG must never contain NaN');
+assert.ok(svg.includes('id="atlas-test-t1-face"'), 'SVG must honor custom idPrefix');
 assert.equal(ATLAS_PRESETS.length, 3);
 
-// 4. Persistence roundtrip across /atlas -> /scan
-const memStore = new Map();
-globalThis.localStorage = {
-  getItem: (k) => (memStore.has(k) ? memStore.get(k) : null),
-  setItem: (k, v) => memStore.set(k, String(v)),
+// 4. Full profile/depth matrix + extreme/malformed metrics produce clean SVG with zero NaN
+const extremeMetrics = {
+  byHand: {
+    right: {
+      offsetsFromMiddleMm: { index: 12, middle: 0, ring: -6, pinky: -48 },
+      widthsMm: { index: NaN, middle: 0, ring: -5, pinky: 99 },
+    },
+  },
 };
-saveAtlasConfig(custom);
-const reloaded = loadSavedAtlasConfig();
-assert.deepEqual(reloaded, custom);
+const matrixConfigs = [
+  ...ATLAS_PRESETS.map((p) => p.config),
+  {
+    top_left: { type: 'flat', angle: 24 },
+    top_right: { type: 'sloper', angle: 40 },
+    t1_left: { depth: 15, profile: 'stepped' },
+    t1_right: { depth: 15, profile: 'pockets' },
+    t2_left: { depth: 6, profile: 'flat' },
+    t2_right: { depth: 8, profile: 'rounded' },
+  },
+  {
+    top_left: { type: 'jug', angle: 24 },
+    top_right: { type: 'flat', angle: 24 },
+    t1_left: { depth: 30, profile: 'stepped' },
+    t1_right: { depth: 25, profile: 'rounded' },
+    t2_left: { depth: 15, profile: 'pockets' },
+    t2_right: { depth: 12, profile: 'stepped' },
+  },
+];
+for (const cfg of matrixConfigs) {
+  for (const metrics of [null, extremeMetrics]) {
+    const out = renderAtlasBlueprintSvg(cfg, metrics, 'top_left');
+    assert.ok(!out.includes('NaN'), 'matrix SVG must never contain NaN');
+    assert.ok(!out.includes('Infinity'), 'matrix SVG must never contain Infinity');
+  }
+}
 
-saveCustomAtlasConfig(custom);
-assert.deepEqual(loadSavedCustomAtlasConfig(), custom);
+// 5. Persistence roundtrip & malformed localStorage handling (restore globalThis.localStorage in finally)
+const origStorage = globalThis.localStorage;
+try {
+  const memStore = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (memStore.has(k) ? memStore.get(k) : null),
+    setItem: (k, v) => memStore.set(k, String(v)),
+  };
+  saveAtlasConfig(custom);
+  const reloaded = loadSavedAtlasConfig();
+  assert.deepEqual(reloaded, custom);
+
+  saveCustomAtlasConfig(custom);
+  assert.deepEqual(loadSavedCustomAtlasConfig(), custom);
+
+  // Corrupt JSON falls back cleanly to null (and normalizes to default)
+  memStore.set('crimpforge_atlas_config_v1', '{not valid json');
+  memStore.set('crimpforge_atlas_custom_v1', 'null');
+  assert.equal(loadSavedAtlasConfig(), null);
+  assert.deepEqual(normalizeAtlasConfig(loadSavedAtlasConfig()), createDefaultAtlasConfig());
+  assert.equal(loadSavedCustomAtlasConfig(), null);
+
+  // Throwing storage fails gracefully without throwing
+  globalThis.localStorage = {
+    getItem: () => {
+      throw new Error('blocked');
+    },
+    setItem: () => {
+      throw new Error('blocked');
+    },
+  };
+  assert.equal(loadSavedAtlasConfig(), null);
+  assert.equal(loadSavedCustomAtlasConfig(), null);
+  saveAtlasConfig(custom);
+  saveCustomAtlasConfig(custom);
+} finally {
+  globalThis.localStorage = origStorage;
+}
 
 console.log('verify_atlas_customizer: all assertions passed');

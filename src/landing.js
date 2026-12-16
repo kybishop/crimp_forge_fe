@@ -1,7 +1,7 @@
 import { initAnalytics, trackEvent } from './analytics.js';
 import { SITE_CONFIG } from './config.js';
 import { initSentry } from './sentry.js';
-import { formatAtlasSummary, mountAtlasCustomizer } from './ui/atlasCustomizer.js';
+import { formatAtlasSummary, loadSavedAtlasConfig, mountAtlasCustomizer } from './ui/atlasCustomizer.js';
 import { formatBatchCountdown } from './ui/batchCountdown.js';
 
 function initLanding() {
@@ -76,6 +76,15 @@ function initLanding() {
     if (ctrl && atlasSummaryEl) {
       atlasSummaryEl.textContent = formatAtlasSummary(ctrl.getConfig());
     }
+    window.addEventListener('pageshow', (e) => {
+      if (e.persisted && ctrl) {
+        const latest = loadSavedAtlasConfig();
+        if (latest) {
+          ctrl.setConfig(latest);
+          if (atlasSummaryEl) atlasSummaryEl.textContent = formatAtlasSummary(ctrl.getConfig());
+        }
+      }
+    });
   }
 
   // Hero Product Gallery tabs (click + WAI-ARIA Arrow/Home/End keyboard navigation)

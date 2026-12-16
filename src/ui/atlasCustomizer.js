@@ -11,7 +11,9 @@ export function loadSavedAtlasConfig() {
   try {
     const raw = globalThis.localStorage?.getItem(ATLAS_STORAGE_KEY);
     if (!raw) return null;
-    return normalizeAtlasConfig(JSON.parse(raw));
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    return normalizeAtlasConfig(parsed);
   } catch {
     return null;
   }
@@ -29,7 +31,9 @@ export function loadSavedCustomAtlasConfig() {
   try {
     const raw = globalThis.localStorage?.getItem(ATLAS_CUSTOM_STORAGE_KEY);
     if (!raw) return null;
-    return normalizeAtlasConfig(JSON.parse(raw));
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    return normalizeAtlasConfig(parsed);
   } catch {
     return null;
   }
@@ -196,8 +200,10 @@ export function matchAtlasPresetId(cfg) {
   return null;
 }
 
-export function formatSlotBadge(slotKey, cfg) {
+export function formatSlotBadge(slotKey, rawCfg) {
+  const cfg = normalizeAtlasConfig(rawCfg);
   const s = cfg[slotKey];
+  if (!s) return '';
   if (slotKey === 'top_left' || slotKey === 'top_right') {
     if (s.type === 'sloper') return `${s.angle}° Sloper`;
     if (s.type === 'flat') return 'Flat Edge';
@@ -207,11 +213,21 @@ export function formatSlotBadge(slotKey, cfg) {
   return `${s.depth} mm · ${profLabel}`;
 }
 
-export function formatAtlasSummary(cfg) {
+export function formatAtlasSummary(rawCfg) {
+  const cfg = normalizeAtlasConfig(rawCfg);
   const top = `${formatSlotBadge('top_left', cfg)} + ${formatSlotBadge('top_right', cfg)}`;
   const t1 = `${cfg.t1_left.depth}/${cfg.t1_right.depth} mm`;
   const t2 = `${cfg.t2_left.depth}/${cfg.t2_right.depth} mm`;
   return `Top: ${top} · Upper: ${t1} · Lower: ${t2} · 3-Point Mount`;
+}
+
+function finiteOr(val, fallback) {
+  const n = Number(val);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function clamp(val, min, max) {
+  return Math.max(min, Math.min(max, val));
 }
 
 function getHandGeometry(metrics) {
@@ -219,14 +235,14 @@ function getHandGeometry(metrics) {
   const offsets = src?.offsetsFromMiddleMm || DEFAULT_OFFSETS;
   const widths = src?.widthsMm || DEFAULT_WIDTHS;
   const ordered = [
-    { id: 'index', off: Number(offsets.index ?? -8), w: Number(widths.index ?? 19) },
-    { id: 'middle', off: Number(offsets.middle ?? 0), w: Number(widths.middle ?? 20.5) },
-    { id: 'ring', off: Number(offsets.ring ?? -5), w: Number(widths.ring ?? 19) },
-    { id: 'pinky', off: Number(offsets.pinky ?? -20), w: Number(widths.pinky ?? 16) },
+    { id: 'index', off: finiteOr(offsets.index, -8), w: clamp(finiteOr(widths.index, 19), 8, 35) },
+    { id: 'middle', off: finiteOr(offsets.middle, 0), w: clamp(finiteOr(widths.middle, 20.5), 8, 35) },
+    { id: 'ring', off: finiteOr(offsets.ring, -5), w: clamp(finiteOr(widths.ring, 19), 8, 35) },
+    { id: 'pinky', off: finiteOr(offsets.pinky, -20), w: clamp(finiteOr(widths.pinky, 16), 8, 35) },
   ];
   const maxOff = Math.max(...ordered.map((f) => f.off));
-  const drops = ordered.map((f) => Math.max(0, maxOff - f.off));
-  const maxDrop = Math.max(12, Math.min(34, Math.max(...drops)));
+  const drops = ordered.map((f) => clamp(maxOff - f.off, 0, 34));
+  const maxDrop = Math.max(12, Math.max(...drops));
   const totalW = ordered.reduce((acc, f) => acc + f.w, 0) || 74.5;
   return { ordered, drops, maxDrop, totalW };
 }
@@ -304,7 +320,7 @@ function buildRecessedCavityPath(x, y, w, h, profile, handGeo) {
   ].join(' ');
 }
 
-function buildInnerPocket3DSvg(slotKey, x, y, w, h, slotCfg, handGeo, isSelected, clipDefs) {
+function buildInnerPocket3DSvg(slotKey, x, y, w, h, slotCfg, handGeo, isSelected, clipDefs, idPrefix) {
   const labelText = formatSlotBadge(slotKey, { [slotKey]: slotCfg });
   const rimStroke = isSelected ? '#e06338' : '#57524b';
   const rimWidth = isSelected ? 2.1 : 1.1;
@@ -322,8 +338,8 @@ function buildInnerPocket3DSvg(slotKey, x, y, w, h, slotCfg, handGeo, isSelected
     const ph = h * 0.72;
     const rxTwo = 8;
     const rxMono = Math.min(monoW / 2 - 2, 10.5);
-    const clipTwoId = `atlas-clip-${slotKey}-two`;
-    const clipMonoId = `atlas-clip-${slotKey}-mono`;
+    const clipTwoId = `${idPrefix}-clip-${slotKey}-two`;
+    const clipMonoId = `${idPrefix}-clip-${slotKey}-mono`;
 
     clipDefs.push(
       `<clipPath id="${clipTwoId}"><rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${twoW}" height="${ph.toFixed(1)}" rx="${rxTwo}" /></clipPath>`,
@@ -340,7 +356,7 @@ function buildInnerPocket3DSvg(slotKey, x, y, w, h, slotCfg, handGeo, isSelected
         <rect x="${px.toFixed(1)}" y="${y.toFixed(1)}" width="${pw}" height="${ph.toFixed(1)}" fill="#1b1917" />
         <!-- Lit bottom finger-resting floor receding UP-LEFT along the true 3D corner crease -->
         <polygon points="${px.toFixed(1)},${(y + ph).toFixed(1)} ${(px + pw).toFixed(1)},${(y + ph).toFixed(1)} ${crX.toFixed(1)},${crY.toFixed(1)} ${(crX + dx).toFixed(1)},${(crY + dy).toFixed(1)} ${(px + dx).toFixed(1)},${(y + ph + dy).toFixed(1)}"
-                 fill="url(#atlas-shelf-lit)" />
+                 fill="url(#${idPrefix}-shelf-lit)" />
         <!-- Subtle 3D crease where bottom shelf curves up into right inner wall -->
         <line x1="${crX.toFixed(1)}" y1="${crY.toFixed(1)}" x2="${(crX + dx).toFixed(1)}" y2="${(crY + dy).toFixed(1)}"
               stroke="#3b3630" stroke-width="0.65" />
@@ -356,7 +372,7 @@ function buildInnerPocket3DSvg(slotKey, x, y, w, h, slotCfg, handGeo, isSelected
     recessMarkup =
       drawMiniPocket(x, twoW, rxTwo, clipTwoId) + drawMiniPocket(x + twoW + gap, monoW, rxMono, clipMonoId);
   } else {
-    const clipId = `atlas-clip-${slotKey}`;
+    const clipId = `${idPrefix}-clip-${slotKey}`;
     const cavityPath = buildRecessedCavityPath(x, y, w, h, slotCfg.profile, handGeo);
     clipDefs.push(`<clipPath id="${clipId}"><path d="${cavityPath}" /></clipPath>`);
 
@@ -368,7 +384,7 @@ function buildInnerPocket3DSvg(slotKey, x, y, w, h, slotCfg, handGeo, isSelected
       // steps naturally occlude shorter neighbors' back-left corners at 25mm/30mm depths.
       const ordered = segs.map((s, idx) => ({ s, idx })).sort((a, b) => b.s.y - a.s.y || a.idx - b.idx);
       const quads = ordered.map(({ s, idx }) => {
-        const quad = `<polygon points="${s.x0.toFixed(1)},${s.y.toFixed(1)} ${s.x1.toFixed(1)},${s.y.toFixed(1)} ${(s.x1 + dx).toFixed(1)},${(s.y + dy).toFixed(1)} ${(s.x0 + dx).toFixed(1)},${(s.y + dy).toFixed(1)}" fill="url(#atlas-shelf-lit)" stroke="#4c4740" stroke-width="0.6" />`;
+        const quad = `<polygon points="${s.x0.toFixed(1)},${s.y.toFixed(1)} ${s.x1.toFixed(1)},${s.y.toFixed(1)} ${(s.x1 + dx).toFixed(1)},${(s.y + dy).toFixed(1)} ${(s.x0 + dx).toFixed(1)},${(s.y + dy).toFixed(1)}" fill="url(#${idPrefix}-shelf-lit)" stroke="#4c4740" stroke-width="0.6" />`;
         // Left-facing vertical riser wall is visible when the left neighbor is lower
         let riser = '';
         if (idx > 0 && segs[idx - 1].y > s.y) {
@@ -382,10 +398,10 @@ function buildInnerPocket3DSvg(slotKey, x, y, w, h, slotCfg, handGeo, isSelected
       const shelfSideY = y + h - h * 0.24;
       const shelfPeakY = y + h - h * 0.44;
       const xm = x + w / 2;
-      shelfFaces = `<path d="M ${x.toFixed(1)} ${shelfSideY.toFixed(1)} Q ${xm.toFixed(1)} ${shelfPeakY.toFixed(1)} ${(x + w).toFixed(1)} ${shelfSideY.toFixed(1)} L ${(x + w + dx).toFixed(1)} ${(shelfSideY + dy).toFixed(1)} Q ${(xm + dx).toFixed(1)} ${(shelfPeakY + dy).toFixed(1)} ${(x + dx).toFixed(1)} ${(shelfSideY + dy).toFixed(1)} Z" fill="url(#atlas-shelf-lit)" stroke="#4c4740" stroke-width="0.6" />`;
+      shelfFaces = `<path d="M ${x.toFixed(1)} ${shelfSideY.toFixed(1)} Q ${xm.toFixed(1)} ${shelfPeakY.toFixed(1)} ${(x + w).toFixed(1)} ${shelfSideY.toFixed(1)} L ${(x + w + dx).toFixed(1)} ${(shelfSideY + dy).toFixed(1)} Q ${(xm + dx).toFixed(1)} ${(shelfPeakY + dy).toFixed(1)} ${(x + dx).toFixed(1)} ${(shelfSideY + dy).toFixed(1)} Z" fill="url(#${idPrefix}-shelf-lit)" stroke="#4c4740" stroke-width="0.6" />`;
     } else {
       const shelfY = y + h - h * 0.28;
-      shelfFaces = `<polygon points="${x.toFixed(1)},${shelfY.toFixed(1)} ${(x + w).toFixed(1)},${shelfY.toFixed(1)} ${(x + w + dx).toFixed(1)},${(shelfY + dy).toFixed(1)} ${(x + dx).toFixed(1)},${(shelfY + dy).toFixed(1)}" fill="url(#atlas-shelf-lit)" stroke="#4c4740" stroke-width="0.6" />`;
+      shelfFaces = `<polygon points="${x.toFixed(1)},${shelfY.toFixed(1)} ${(x + w).toFixed(1)},${shelfY.toFixed(1)} ${(x + w + dx).toFixed(1)},${(shelfY + dy).toFixed(1)} ${(x + dx).toFixed(1)},${(shelfY + dy).toFixed(1)}" fill="url(#${idPrefix}-shelf-lit)" stroke="#4c4740" stroke-width="0.6" />`;
     }
 
     recessMarkup = `
@@ -447,7 +463,7 @@ function topSlotProfileY(slotCfg, wyBase, t1dy) {
   };
 }
 
-function buildTopZone3DSvg(slotKey, wx0, wyBase, w, slotCfg, t1dx, t1dy, isSelected) {
+function buildTopZone3DSvg(slotKey, wx0, wyBase, w, slotCfg, t1dx, t1dy, isSelected, idPrefix) {
   const labelText = formatSlotBadge(slotKey, { [slotKey]: slotCfg });
   const topStroke = isSelected ? '#e06338' : '#4a453e';
   const topStrokeW = isSelected ? 2.1 : 0.9;
@@ -457,42 +473,45 @@ function buildTopZone3DSvg(slotKey, wx0, wyBase, w, slotCfg, t1dx, t1dy, isSelec
   const { backY, frontY } = topSlotProfileY(slotCfg, wyBase, t1dy);
   const frontBotY = wyBase + t1dy + 2;
 
+  const crownLift = slotCfg.type === 'jug' ? -6 : 0;
   let shapeMarkup = '';
   if (slotCfg.type === 'jug') {
-    const crownLift = -6;
     shapeMarkup = `
       <path d="M ${fx0.toFixed(1)} ${frontY.toFixed(1)} Q ${(fx0 + w / 2).toFixed(1)} ${(frontY + crownLift).toFixed(1)} ${fx1.toFixed(1)} ${frontY.toFixed(1)} L ${fx1.toFixed(1)} ${frontBotY.toFixed(1)} L ${fx0.toFixed(1)} ${frontBotY.toFixed(1)} Z"
-            fill="url(#atlas-jug-front)" stroke="none" />
+            fill="url(#${idPrefix}-jug-front)" stroke="none" />
       <path d="M ${wx0.toFixed(1)} ${backY.toFixed(1)} Q ${(wx0 + w / 2).toFixed(1)} ${(backY + crownLift).toFixed(1)} ${(wx0 + w).toFixed(1)} ${backY.toFixed(1)} L ${fx1.toFixed(1)} ${frontY.toFixed(1)} Q ${(fx0 + w / 2).toFixed(1)} ${(frontY + crownLift).toFixed(1)} ${fx0.toFixed(1)} ${frontY.toFixed(1)} Z"
-            fill="url(#atlas-jug-top)" stroke="${topStroke}" stroke-width="${topStrokeW}" stroke-linejoin="round" />
+            fill="url(#${idPrefix}-jug-top)" stroke="${topStroke}" stroke-width="${topStrokeW}" stroke-linejoin="round" />
     `;
   } else if (slotCfg.type === 'sloper') {
     shapeMarkup = `
       <polygon points="${fx0.toFixed(1)},${frontY.toFixed(1)} ${fx1.toFixed(1)},${frontY.toFixed(1)} ${fx1.toFixed(1)},${frontBotY.toFixed(1)} ${fx0.toFixed(1)},${frontBotY.toFixed(1)}"
-               fill="url(#atlas-t1-face)" stroke="none" />
+               fill="url(#${idPrefix}-t1-face)" stroke="none" />
       <polygon points="${wx0.toFixed(1)},${backY.toFixed(1)} ${(wx0 + w).toFixed(1)},${backY.toFixed(1)} ${fx1.toFixed(1)},${frontY.toFixed(1)} ${fx0.toFixed(1)},${frontY.toFixed(1)}"
-               fill="url(#atlas-sloper-top)" stroke="${topStroke}" stroke-width="${topStrokeW}" stroke-linejoin="round" />
+               fill="url(#${idPrefix}-sloper-top)" stroke="${topStroke}" stroke-width="${topStrokeW}" stroke-linejoin="round" />
     `;
   } else {
     shapeMarkup = `
       <polygon points="${fx0.toFixed(1)},${frontY.toFixed(1)} ${fx1.toFixed(1)},${frontY.toFixed(1)} ${fx1.toFixed(1)},${frontBotY.toFixed(1)} ${fx0.toFixed(1)},${frontBotY.toFixed(1)}"
-               fill="url(#atlas-t1-face)" stroke="none" />
+               fill="url(#${idPrefix}-t1-face)" stroke="none" />
       <polygon points="${wx0.toFixed(1)},${backY.toFixed(1)} ${(wx0 + w).toFixed(1)},${backY.toFixed(1)} ${fx1.toFixed(1)},${frontY.toFixed(1)} ${fx0.toFixed(1)},${frontY.toFixed(1)}"
-               fill="url(#atlas-flat-top)" stroke="${topStroke}" stroke-width="${topStrokeW}" stroke-linejoin="round" />
+               fill="url(#${idPrefix}-flat-top)" stroke="${topStroke}" stroke-width="${topStrokeW}" stroke-linejoin="round" />
     `;
   }
 
-  const labelY = (backY + frontY) / 2 + 2.5;
+  const labelY = (backY + frontY) / 2 + crownLift * 0.5 + 2.4;
+  const hitTop = Math.min(backY, frontY) + crownLift * 0.5 - 3;
+  const hitHeight = frontBotY - hitTop + 2;
 
   return `
     <g class="atlas-svg-slot ${isSelected ? 'atlas-svg-slot--selected' : ''}"
        data-atlas-slot="${slotKey}" role="button" tabindex="0"
        aria-pressed="${isSelected ? 'true' : 'false'}"
        aria-label="${SLOT_META[slotKey].label}: ${labelText}">
+      <rect x="${(wx0 - 2).toFixed(1)}" y="${hitTop.toFixed(1)}" width="${(w + t1dx + 4).toFixed(1)}" height="${hitHeight.toFixed(1)}" rx="5" fill="transparent" />
       ${shapeMarkup}
       <text x="${(wx0 + w / 2 + t1dx * 0.5).toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="middle"
             fill="${isSelected ? '#fcfaf6' : '#d2cbc0'}"
-            font-size="8.4" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="700"
+            font-size="7.9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="700"
             letter-spacing="0.04em">
         ${labelText.toUpperCase()}
       </text>
@@ -500,7 +519,8 @@ function buildTopZone3DSvg(slotKey, wx0, wyBase, w, slotCfg, t1dx, t1dy, isSelec
   `;
 }
 
-export function renderAtlasBlueprintSvg(cfg, metrics = null, selectedSlot = 't1_left') {
+export function renderAtlasBlueprintSvg(rawCfg, metrics = null, selectedSlot = 't1_left', idPrefix = 'atlas') {
+  const cfg = normalizeAtlasConfig(rawCfg);
   const handGeo = getHandGeometry(metrics);
   const clipDefs = [];
 
@@ -555,24 +575,19 @@ export function renderAtlasBlueprintSvg(cfg, metrics = null, selectedSlot = 't1_
   // Single continuous watertight LEFT outer side wall matching top_left's exact minimal-filament height
   const leftSideWall = `
     <path d="M ${wx.toFixed(1)} ${leftTopProf.backY.toFixed(1)} L ${f1x.toFixed(1)} ${leftTopProf.frontY.toFixed(1)} L ${f1x.toFixed(1)} ${f1RampY.toFixed(1)} L ${f2x.toFixed(1)} ${f2TopY.toFixed(1)} L ${f2x.toFixed(1)} ${(f2BotY - 12).toFixed(1)} Q ${f2x.toFixed(1)} ${(f2BotY - 2).toFixed(1)} ${(f2x + 8).toFixed(1)} ${f2BotY.toFixed(1)} L ${(wx + 8).toFixed(1)} ${(wyBase + bh).toFixed(1)} Q ${wx.toFixed(1)} ${(wyBase + bh - 2).toFixed(1)} ${wx.toFixed(1)} ${(wyBase + bh - 12).toFixed(1)} Z"
-          fill="url(#atlas-side-wall)" stroke="#4a443d" stroke-width="1.0" stroke-linejoin="round" />
+          fill="url(#${idPrefix}-side-wall)" stroke="#4a443d" stroke-width="1.0" stroke-linejoin="round" />
   `;
 
   // Watertight sloped ramp quad connecting Tier 1 front bottom to Tier 2 front top
   const stepRampFace = `
     <polygon points="${f1x.toFixed(1)},${f1RampY.toFixed(1)} ${(f1x + bw).toFixed(1)},${f1RampY.toFixed(1)} ${(f2x + bw).toFixed(1)},${f2TopY.toFixed(1)} ${f2x.toFixed(1)},${f2TopY.toFixed(1)}"
-             fill="url(#atlas-ramp-grad)" stroke="#3e3933" stroke-width="0.9" stroke-linejoin="round" />
+             fill="url(#${idPrefix}-ramp-grad)" stroke="#3e3933" stroke-width="0.9" stroke-linejoin="round" />
   `;
 
-  // 3-point triangle counterbored bolt holes (receding UP-LEFT)
+  // Symmetric isosceles 3-point triangle counterbored bolt holes (matching unlevel_atlas.scad)
   const boltUpperL = { cx: t1LeftX + slotW / 2, cy: f1y + boltUpperYRel, dz: t1Thick - 8 };
   const boltUpperR = { cx: t1RightX + slotW / 2, cy: f1y + boltUpperYRel, dz: t1Thick - 8 };
-  const boltLowerX =
-    cfg.t2_left.profile === 'stepped'
-      ? t2LeftX + (handGeo.ordered[0].w / handGeo.totalW) * slotW * 0.5
-      : t2LeftX + slotW * 0.5;
-  const boltLowerY = t2Y + tierH + 2;
-  const boltLower = { cx: boltLowerX, cy: boltLowerY, dz: Math.max(4, t2Thick - 8) };
+  const boltLower = { cx: f2x + bw / 2, cy: t2Y + tierH + 20, dz: Math.max(4, t2Thick - 8) };
 
   const boltsSvg = [boltUpperL, boltUpperR, boltLower]
     .map((b) => {
@@ -599,7 +614,7 @@ export function renderAtlasBlueprintSvg(cfg, metrics = null, selectedSlot = 't1_
   const brY = rightTopProf.backY;
   const topCenterBlend = `
     <polygon points="${(wlEnd + t1dx).toFixed(1)},${flY.toFixed(1)} ${(wrStart + t1dx).toFixed(1)},${frY.toFixed(1)} ${(wrStart + t1dx).toFixed(1)},${(f1y + 2).toFixed(1)} ${(wlEnd + t1dx).toFixed(1)},${(f1y + 2).toFixed(1)}"
-             fill="url(#atlas-t1-face)" stroke="none" />
+             fill="url(#${idPrefix}-t1-face)" stroke="none" />
     <polygon points="${wlEnd.toFixed(1)},${blY.toFixed(1)} ${wrStart.toFixed(1)},${brY.toFixed(1)} ${(wrStart + t1dx).toFixed(1)},${frY.toFixed(1)} ${(wlEnd + t1dx).toFixed(1)},${flY.toFixed(1)}"
              fill="#35322d" stroke="#47423b" stroke-width="0.7" stroke-linejoin="round" />
   `;
@@ -612,6 +627,7 @@ export function renderAtlasBlueprintSvg(cfg, metrics = null, selectedSlot = 't1_
     t1dx,
     t1dy,
     selectedSlot === 'top_left',
+    idPrefix,
   );
   const topRightSvg = buildTopZone3DSvg(
     'top_right',
@@ -622,6 +638,7 @@ export function renderAtlasBlueprintSvg(cfg, metrics = null, selectedSlot = 't1_
     t1dx,
     t1dy,
     selectedSlot === 'top_right',
+    idPrefix,
   );
   const topRailSvg =
     selectedSlot === 'top_left'
@@ -639,6 +656,7 @@ export function renderAtlasBlueprintSvg(cfg, metrics = null, selectedSlot = 't1_
     handGeo,
     selectedSlot === 't1_left',
     clipDefs,
+    idPrefix,
   );
   const p1R = buildInnerPocket3DSvg(
     't1_right',
@@ -650,6 +668,7 @@ export function renderAtlasBlueprintSvg(cfg, metrics = null, selectedSlot = 't1_
     handGeo,
     selectedSlot === 't1_right',
     clipDefs,
+    idPrefix,
   );
   const p2L = buildInnerPocket3DSvg(
     't2_left',
@@ -661,6 +680,7 @@ export function renderAtlasBlueprintSvg(cfg, metrics = null, selectedSlot = 't1_
     handGeo,
     selectedSlot === 't2_left',
     clipDefs,
+    idPrefix,
   );
   const p2R = buildInnerPocket3DSvg(
     't2_right',
@@ -672,68 +692,69 @@ export function renderAtlasBlueprintSvg(cfg, metrics = null, selectedSlot = 't1_
     handGeo,
     selectedSlot === 't2_right',
     clipDefs,
+    idPrefix,
   );
 
   return `
     <svg class="atlas-blueprint-svg" viewBox="0 0 364 292" role="img" aria-label="Interactive 3/4 view of the Atlas Hangboard facing right">
       <defs>
-        <linearGradient id="atlas-t1-face" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id="${idPrefix}-t1-face" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="#36332f" />
           <stop offset="100%" stop-color="#2a2824" />
         </linearGradient>
-        <linearGradient id="atlas-t2-face" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id="${idPrefix}-t2-face" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="#292724" />
           <stop offset="100%" stop-color="#22201d" />
         </linearGradient>
-        <linearGradient id="atlas-side-wall" x1="0" y1="0" x2="1" y2="0">
+        <linearGradient id="${idPrefix}-side-wall" x1="0" y1="0" x2="1" y2="0">
           <stop offset="0%" stop-color="#191816" />
           <stop offset="100%" stop-color="#252320" />
         </linearGradient>
-        <linearGradient id="atlas-ramp-grad" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id="${idPrefix}-ramp-grad" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="#161513" />
           <stop offset="100%" stop-color="#262320" />
         </linearGradient>
-        <linearGradient id="atlas-shelf-lit" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id="${idPrefix}-shelf-lit" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="#403c36" />
           <stop offset="100%" stop-color="#2c2925" />
         </linearGradient>
-        <linearGradient id="atlas-jug-top" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id="${idPrefix}-jug-top" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="#524d46" />
           <stop offset="100%" stop-color="#3a3631" />
         </linearGradient>
-        <linearGradient id="atlas-jug-front" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id="${idPrefix}-jug-front" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="#413d38" />
           <stop offset="100%" stop-color="#2e2b27" />
         </linearGradient>
-        <linearGradient id="atlas-sloper-top" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id="${idPrefix}-sloper-top" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="#282522" />
           <stop offset="100%" stop-color="#433f39" />
         </linearGradient>
-        <linearGradient id="atlas-flat-top" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id="${idPrefix}-flat-top" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="#4e4942" />
           <stop offset="100%" stop-color="#3d3933" />
         </linearGradient>
-        <filter id="atlas-drop-shadow" x="-8%" y="-8%" width="120%" height="120%">
+        <filter id="${idPrefix}-drop-shadow" x="-8%" y="-8%" width="120%" height="120%">
           <feDropShadow dx="-4" dy="8" stdDeviation="6" flood-color="#100f0d" flood-opacity="0.28" />
         </filter>
         ${clipDefs.join('\n        ')}
       </defs>
 
-      <!-- Watertight 3D Staggered PETG-CF Half-Board Body -->
-      <g filter="url(#atlas-drop-shadow)">
+      <!-- Watertight 3D Staggered Carbon-Reinforced Composite Half-Board Body -->
+      <g filter="url(#${idPrefix}-drop-shadow)">
         <!-- Continuous left side profile (38 mm upper -> ramp -> 23 mm lower) -->
         ${leftSideWall}
 
         <!-- Lower staggered Tier 2 front face -->
         <path d="M ${f2x.toFixed(1)} ${f2TopY.toFixed(1)} L ${(f2x + bw).toFixed(1)} ${f2TopY.toFixed(1)} L ${(f2x + bw).toFixed(1)} ${(f2BotY - 12).toFixed(1)} Q ${(f2x + bw).toFixed(1)} ${f2BotY.toFixed(1)} ${(f2x + bw - 12).toFixed(1)} ${f2BotY.toFixed(1)} L ${(f2x + 12).toFixed(1)} ${f2BotY.toFixed(1)} Q ${f2x.toFixed(1)} ${f2BotY.toFixed(1)} ${f2x.toFixed(1)} ${(f2BotY - 12).toFixed(1)} Z"
-              fill="url(#atlas-t2-face)" stroke="#4c463f" stroke-width="1.2" />
+              fill="url(#${idPrefix}-t2-face)" stroke="#4c463f" stroke-width="1.2" />
 
         <!-- Sloped transition ramp between Tier 1 & Tier 2 -->
         ${stepRampFace}
 
         <!-- Upper Tier 1 front face (continuous with top rail front face) -->
         <path d="M ${f1x.toFixed(1)} ${(f1y + topH).toFixed(1)} L ${(f1x + bw).toFixed(1)} ${(f1y + topH).toFixed(1)} L ${(f1x + bw).toFixed(1)} ${f1RampY.toFixed(1)} L ${f1x.toFixed(1)} ${f1RampY.toFixed(1)} Z"
-              fill="url(#atlas-t1-face)" stroke="#4e4841" stroke-width="1.0" />
+              fill="url(#${idPrefix}-t1-face)" stroke="#4e4841" stroke-width="1.0" />
       </g>
 
       <!-- Sculpted 3D Top Rail (smooth center blend, selected slot rendered cleanly on top) -->
@@ -755,15 +776,20 @@ export function renderAtlasBlueprintSvg(cfg, metrics = null, selectedSlot = 't1_
   `;
 }
 
+let atlasSvgInstanceCounter = 0;
+
 /**
  * Mounts the interactive 6-slot Atlas customizer into a container element.
- * Returns a small controller `{ getConfig, setMetrics, setConfig }`.
+ * Returns a small controller `{ getConfig, setMetrics, setConfig, destroy }`.
  */
 export function mountAtlasCustomizer(
   containerEl,
   { initialConfig = null, metrics = null, onChange = null, persist = true } = {},
 ) {
   if (!containerEl) return null;
+
+  atlasSvgInstanceCounter += 1;
+  const svgIdPrefix = `atlas-${atlasSvgInstanceCounter}`;
 
   let config = normalizeAtlasConfig(initialConfig || (persist ? loadSavedAtlasConfig() : null));
   let savedCustomConfig = persist ? loadSavedCustomAtlasConfig() : null;
@@ -873,7 +899,28 @@ export function mountAtlasCustomizer(
     `;
   }
 
-  function render() {
+  function captureFocusSelector() {
+    const active = typeof document !== 'undefined' ? document.activeElement : null;
+    if (!active || !containerEl.contains(active)) return null;
+    const attrs = [
+      'data-atlas-slot',
+      'data-atlas-top-type',
+      'data-atlas-sloper-angle',
+      'data-atlas-depth',
+      'data-atlas-profile',
+      'data-atlas-preset',
+      'data-atlas-confirm-preset',
+    ];
+    for (const attr of attrs) {
+      const val = active.getAttribute(attr);
+      if (val !== null) return `[${attr}="${val}"]`;
+    }
+    if (active.hasAttribute('data-atlas-cancel-preset')) return '[data-atlas-cancel-preset]';
+    return null;
+  }
+
+  function render(focusSelectorOverride = null) {
+    const restoreSelector = focusSelectorOverride || captureFocusSelector();
     const activePreset = matchAtlasPresetId(config);
     const isCustomActive = activePreset === null;
     const presetBtns = ATLAS_PRESETS.map(
@@ -914,7 +961,7 @@ export function mountAtlasCustomizer(
     containerEl.innerHTML = `
       <div class="atlas-customizer">
         <div class="atlas-customizer__stage">
-          ${renderAtlasBlueprintSvg(config, currentMetrics, selectedSlot)}
+          ${renderAtlasBlueprintSvg(config, currentMetrics, selectedSlot, svgIdPrefix)}
         </div>
         <div class="atlas-inspector" role="region" aria-label="Selected slot controls">
           ${renderInspectorHtml()}
@@ -926,31 +973,42 @@ export function mountAtlasCustomizer(
         ${confirmBar}
       </div>
     `;
+
+    if (restoreSelector) {
+      const nextEl = containerEl.querySelector(restoreSelector);
+      if (nextEl && typeof nextEl.focus === 'function') {
+        nextEl.focus({ preventScroll: true });
+      }
+    }
   }
 
   function handleSlotSelect(slotKey) {
     if (!ATLAS_SLOT_KEYS.includes(slotKey)) return;
     selectedSlot = slotKey;
     pendingPresetId = null;
-    render();
+    render(`[data-atlas-slot="${slotKey}"]`);
   }
 
-  containerEl.addEventListener('click', (e) => {
+  const validTopTypes = new Set(ATLAS_TOP_TYPES.map((t) => t.id));
+  const validProfiles = new Set(ATLAS_INNER_PROFILES.map((p) => p.id));
+
+  function handleClick(e) {
     const confirmBtn = e.target.closest('[data-atlas-confirm-preset]');
     if (confirmBtn) {
       const preset = ATLAS_PRESETS.find((p) => p.id === confirmBtn.dataset.atlasConfirmPreset);
       if (preset) {
         config = cloneAtlasConfig(preset.config);
         pendingPresetId = null;
-        render();
+        render(`[data-atlas-preset="${preset.id}"]`);
         emitChange();
       }
       return;
     }
 
     if (e.target.closest('[data-atlas-cancel-preset]')) {
+      const cancelledId = pendingPresetId;
       pendingPresetId = null;
-      render();
+      render(cancelledId ? `[data-atlas-preset="${cancelledId}"]` : null);
       return;
     }
 
@@ -961,7 +1019,7 @@ export function mountAtlasCustomizer(
         if (savedCustomConfig) {
           config = cloneAtlasConfig(savedCustomConfig);
           pendingPresetId = null;
-          render();
+          render('[data-atlas-preset="custom"]');
           emitChange();
         }
         return;
@@ -971,12 +1029,12 @@ export function mountAtlasCustomizer(
       if (preset) {
         if (matchAtlasPresetId(config) === null) {
           pendingPresetId = preset.id;
-          render();
+          render('[data-atlas-confirm-preset]');
           return;
         }
         config = cloneAtlasConfig(preset.config);
         pendingPresetId = null;
-        render();
+        render(`[data-atlas-preset="${preset.id}"]`);
         emitChange();
       }
       return;
@@ -990,44 +1048,56 @@ export function mountAtlasCustomizer(
 
     const topTypeBtn = e.target.closest('[data-atlas-top-type]');
     if (topTypeBtn && (selectedSlot === 'top_left' || selectedSlot === 'top_right')) {
-      config[selectedSlot].type = topTypeBtn.dataset.atlasTopType;
+      const nextType = topTypeBtn.dataset.atlasTopType;
+      if (!validTopTypes.has(nextType)) return;
+      config[selectedSlot].type = nextType;
       emitChange({ fromSlotEdit: true });
-      render();
+      render(`[data-atlas-top-type="${nextType}"]`);
       return;
     }
 
     const angleBtn = e.target.closest('[data-atlas-sloper-angle]');
     if (angleBtn && (selectedSlot === 'top_left' || selectedSlot === 'top_right')) {
-      config[selectedSlot].angle = Number(angleBtn.dataset.atlasSloperAngle);
+      const nextAngle = Number(angleBtn.dataset.atlasSloperAngle);
+      if (!ATLAS_SLOPER_ANGLES.includes(nextAngle)) return;
+      config[selectedSlot].angle = nextAngle;
       emitChange({ fromSlotEdit: true });
-      render();
+      render(`[data-atlas-sloper-angle="${nextAngle}"]`);
       return;
     }
 
     const depthBtn = e.target.closest('[data-atlas-depth]');
     if (depthBtn && selectedSlot !== 'top_left' && selectedSlot !== 'top_right') {
-      config[selectedSlot].depth = Number(depthBtn.dataset.atlasDepth);
+      const nextDepth = Number(depthBtn.dataset.atlasDepth);
+      const allowedDepths = SLOT_META[selectedSlot].zone === 'tier1' ? ATLAS_TIER1_DEPTHS : ATLAS_TIER2_DEPTHS;
+      if (!allowedDepths.includes(nextDepth)) return;
+      config[selectedSlot].depth = nextDepth;
       emitChange({ fromSlotEdit: true });
-      render();
+      render(`[data-atlas-depth="${nextDepth}"]`);
       return;
     }
 
     const profBtn = e.target.closest('[data-atlas-profile]');
     if (profBtn && selectedSlot !== 'top_left' && selectedSlot !== 'top_right') {
-      config[selectedSlot].profile = profBtn.dataset.atlasProfile;
+      const nextProfile = profBtn.dataset.atlasProfile;
+      if (!validProfiles.has(nextProfile)) return;
+      config[selectedSlot].profile = nextProfile;
       emitChange({ fromSlotEdit: true });
-      render();
+      render(`[data-atlas-profile="${nextProfile}"]`);
     }
-  });
+  }
 
-  containerEl.addEventListener('keydown', (e) => {
+  function handleKeydown(e) {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     const slotEl = e.target.closest('[data-atlas-slot]');
     if (slotEl) {
       e.preventDefault();
       handleSlotSelect(slotEl.dataset.atlasSlot);
     }
-  });
+  }
+
+  containerEl.addEventListener('click', handleClick);
+  containerEl.addEventListener('keydown', handleKeydown);
 
   render();
 
@@ -1039,7 +1109,15 @@ export function mountAtlasCustomizer(
     },
     setConfig: (nextConfig) => {
       config = normalizeAtlasConfig(nextConfig);
+      pendingPresetId = null;
+      if (matchAtlasPresetId(config) === null) {
+        savedCustomConfig = cloneAtlasConfig(config);
+      }
       render();
+    },
+    destroy: () => {
+      containerEl.removeEventListener('click', handleClick);
+      containerEl.removeEventListener('keydown', handleKeydown);
     },
   };
 }

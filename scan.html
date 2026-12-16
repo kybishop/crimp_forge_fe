@@ -606,6 +606,8 @@
                 class="order-product-tabs__btn order-product-tabs__btn--active"
                 data-order-product="alpha"
                 aria-selected="true"
+                aria-controls="order-alpha-copy"
+                tabindex="0"
               >
                 <span class="order-product-tabs__name">Unlevel Alpha</span>
                 <span class="order-product-tabs__meta">Portable Pull Block · <strong>$110</strong></span>
@@ -617,6 +619,8 @@
                 class="order-product-tabs__btn"
                 data-order-product="atlas"
                 aria-selected="false"
+                aria-controls="order-atlas-copy"
+                tabindex="-1"
               >
                 <span class="order-product-tabs__name">Atlas Hangboard</span>
                 <span class="order-product-tabs__meta">6-Slot Modular Hangboard · <strong>$249</strong></span>
@@ -673,7 +677,7 @@
                 </div>
               </div>
 
-              <!-- Unlevel Atlas Interactive 6-Slot Customizer -->
+              <!-- Atlas Hangboard Interactive 6-Slot Customizer -->
               <div id="order-atlas-media" class="order-atlas-media" hidden>
                 <div id="scan-atlas-customizer"></div>
               </div>
@@ -715,7 +719,7 @@
                     <div>
                       <h3>Your Custom Atlas Hangboard - <span class="order-card__price">$249</span></h3>
                       <p id="order-atlas-summary" class="panel-sub">
-                        Custom Left + Right split hangboard in carbon-reinforced PETG-CF.
+                        Custom Left + Right split hangboard in carbon-reinforced composite.
                       </p>
                     </div>
                   </div>
@@ -730,7 +734,7 @@
                     <li>
                       <span class="order-stack__check" aria-hidden="true">✓</span>
                       <span
-                        ><strong>6 Configurable Hold Slots:</strong> jug, sloper, flat, stepped, arched, or
+                        ><strong>6 Configurable Hold Slots:</strong> jug, sloper, flat, stepped, rounded, or
                         pockets</span
                       >
                     </li>
@@ -1042,6 +1046,6 @@
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <script type="module" src="./src/main.js?v=83"></script>
+    <script type="module" src="./src/main.js?v=84"></script>
   </body>
 </html>

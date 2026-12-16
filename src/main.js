@@ -133,7 +133,6 @@ const dom = {
   waitlistStatus: document.getElementById('order-waitlist-status'),
   waitlistSubmitBtn: document.getElementById('order-waitlist-submit-btn'),
   turnstileWidget: document.getElementById('turnstile-widget'),
-  orderInsertBump: document.getElementById('order-insert-bump'),
   orderInsertKitCheck: document.getElementById('order-insert-kit-check'),
   orderCheckoutBtn: document.getElementById('order-checkout-btn'),
   orderCardNote: document.getElementById('order-card-note'),
@@ -218,10 +217,12 @@ function setActiveProduct(nextProduct) {
   if (dom.orderTabAlpha) {
     dom.orderTabAlpha.classList.toggle('order-product-tabs__btn--active', !isAtlas);
     dom.orderTabAlpha.setAttribute('aria-selected', !isAtlas ? 'true' : 'false');
+    dom.orderTabAlpha.tabIndex = !isAtlas ? 0 : -1;
   }
   if (dom.orderTabAtlas) {
     dom.orderTabAtlas.classList.toggle('order-product-tabs__btn--active', isAtlas);
     dom.orderTabAtlas.setAttribute('aria-selected', isAtlas ? 'true' : 'false');
+    dom.orderTabAtlas.tabIndex = isAtlas ? 0 : -1;
   }
   if (dom.orderAlphaMedia) dom.orderAlphaMedia.hidden = isAtlas;
   if (dom.orderAtlasMedia) dom.orderAtlasMedia.hidden = !isAtlas;
@@ -248,6 +249,9 @@ function setActiveProduct(nextProduct) {
   setOrderCardNote('');
   if (dom.orderCheckoutBtn && !checkoutInFlight) {
     dom.orderCheckoutBtn.textContent = formatCheckoutBtnText();
+  }
+  if (typeof renderGuaranteeStatus === 'function' && state?.combinedMetrics) {
+    renderGuaranteeStatus(state.combinedMetrics.multiShot);
   }
 }
 
@@ -1140,11 +1144,11 @@ function bindControls() {
 
   // Desktop-to-Phone QR handoff toggle & copy link
   const getPhoneScanUrl = () => {
-    const { origin } = window.location;
-    if (origin && origin !== 'null') {
-      return `${origin}/scan`;
-    }
-    return 'https://crimpforge.com/scan';
+    const base =
+      window.location.origin && window.location.origin !== 'null'
+        ? `${window.location.origin}/scan`
+        : 'https://crimpforge.com/scan';
+    return activeProduct === 'atlas' ? `${base}?product=atlas` : base;
   };
 
   if (dom.phoneHandoffToggle && dom.phoneHandoffPanel) {
@@ -1749,13 +1753,36 @@ function bindControls() {
     }
   });
 
-  // Alpha <-> Atlas 2-tab product switcher on Step 3 Order Card
-  [dom.orderTabAlpha, dom.orderTabAtlas].forEach((tabEl) => {
-    tabEl?.addEventListener('click', () => {
+  // Alpha <-> Atlas 2-tab product switcher on Step 3 Order Card (click + WAI-ARIA Arrow/Home/End)
+  const orderProductTabs = [dom.orderTabAlpha, dom.orderTabAtlas].filter(Boolean);
+  orderProductTabs.forEach((tabEl, idx) => {
+    tabEl.addEventListener('click', () => {
       const next = tabEl.dataset.orderProduct;
       if (next && next !== activeProduct) {
         setActiveProduct(next);
         trackEvent('product_switched', { product: next });
+      }
+    });
+    tabEl.addEventListener('keydown', (e) => {
+      let nextIdx = null;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+        nextIdx = (idx + 1) % orderProductTabs.length;
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+        nextIdx = (idx - 1 + orderProductTabs.length) % orderProductTabs.length;
+      } else if (e.key === 'Home') {
+        nextIdx = 0;
+      } else if (e.key === 'End') {
+        nextIdx = orderProductTabs.length - 1;
+      }
+      if (nextIdx !== null) {
+        e.preventDefault();
+        const target = orderProductTabs[nextIdx];
+        const next = target.dataset.orderProduct;
+        if (next && next !== activeProduct) {
+          setActiveProduct(next);
+          trackEvent('product_switched', { product: next });
+        }
+        target.focus();
       }
     });
   });
@@ -1769,7 +1796,7 @@ function bindControls() {
     }
     if (activeProduct === 'atlas') {
       const msg =
-        'Atlas Hangboard online checkout is launching soon. Your 6-slot layout is saved—click "Email me my spec sheet" below to save your scan for launch.';
+        'Atlas Hangboard online checkout is launching soon. Your 6-slot layout is saved in this browser; click "Email me my spec sheet" below to save your hand scan for launch.';
       setOrderCardNote(msg);
       showToast('Atlas Hangboard online checkout is launching soon.');
       return;
@@ -2974,7 +3001,9 @@ function renderGuaranteeStatus(ms) {
     }
     dom.orderGuaranteePill.textContent = `✓ Qualified (${highQualityCount} High-Quality Photos)`;
     dom.orderGuaranteeText.textContent =
-      "If your custom Unlevel Alpha doesn't feel quite right within 30 days, send us a quick photo of your hand on the block and we'll adjust your profile for one free reprint (matching Insert Kits included if ordered). If it ever breaks under normal climbing load, we'll replace it.";
+      activeProduct === 'atlas'
+        ? "If your custom Atlas Hangboard doesn't feel quite right within 30 days, send us a quick photo of your hand on the stepped holds and we'll adjust your profile for one free reprint. If it ever breaks under normal climbing load, we'll replace it."
+        : "If your custom Unlevel Alpha doesn't feel quite right within 30 days, send us a quick photo of your hand on the block and we'll adjust your profile for one free reprint (matching Insert Kits included if ordered). If it ever breaks under normal climbing load, we'll replace it.";
     return;
   }
 
