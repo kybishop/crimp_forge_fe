@@ -5,9 +5,11 @@ import {
   ATLAS_TIER2_DEPTHS,
   createDefaultAtlasConfig,
   formatAtlasSummary,
+  loadSavedAtlasConfig,
   matchAtlasPresetId,
   normalizeAtlasConfig,
   renderAtlasBlueprintSvg,
+  saveAtlasConfig,
 } from '../src/ui/atlasCustomizer.js';
 
 // 1. Default config matches All-Arounder preset and enforces 3-point mount
@@ -47,5 +49,15 @@ for (const key of ['top_left', 'top_right', 't1_left', 't1_right', 't2_left', 't
   assert.ok(svg.includes(`data-atlas-slot="${key}"`), `missing slot ${key} in SVG`);
 }
 assert.equal(ATLAS_PRESETS.length, 3);
+
+// 4. Persistence roundtrip across /atlas -> /scan
+const memStore = new Map();
+globalThis.localStorage = {
+  getItem: (k) => (memStore.has(k) ? memStore.get(k) : null),
+  setItem: (k, v) => memStore.set(k, String(v)),
+};
+saveAtlasConfig(custom);
+const reloaded = loadSavedAtlasConfig();
+assert.deepEqual(reloaded, custom);
 
 console.log('verify_atlas_customizer: all assertions passed');

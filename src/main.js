@@ -197,8 +197,8 @@ function formatCheckoutBtnText() {
     return 'Scan My Own Hand Free (30s)';
   }
   if (activeProduct === 'atlas') {
-    const atlasPrice = SITE_CONFIG.ATLAS_PRICE_USD || 220;
-    return `Build My Custom Atlas ($${atlasPrice})`;
+    const atlasPrice = SITE_CONFIG.ATLAS_PRICE_USD || 249;
+    return `Build My Atlas Hangboard ($${atlasPrice})`;
   }
   const includeKit = Boolean(dom.orderInsertKitCheck?.checked);
   const unitPrice = SITE_CONFIG.UNIT_PRICE_USD || 110;
@@ -212,6 +212,9 @@ function setActiveProduct(nextProduct) {
   activeProduct = nextProduct === 'atlas' ? 'atlas' : 'alpha';
   const isAtlas = activeProduct === 'atlas';
 
+  if (dom.orderCard) {
+    dom.orderCard.classList.toggle('order-card--atlas', isAtlas);
+  }
   if (dom.orderTabAlpha) {
     dom.orderTabAlpha.classList.toggle('order-product-tabs__btn--active', !isAtlas);
     dom.orderTabAlpha.setAttribute('aria-selected', !isAtlas ? 'true' : 'false');
@@ -1766,9 +1769,9 @@ function bindControls() {
     }
     if (activeProduct === 'atlas') {
       const msg =
-        'Unlevel Atlas online checkout is launching soon. Your 6-slot layout is ready—click "Email me my spec sheet" below to save your scan for launch.';
+        'Atlas Hangboard online checkout is launching soon. Your 6-slot layout is saved—click "Email me my spec sheet" below to save your scan for launch.';
       setOrderCardNote(msg);
-      showToast('Atlas online checkout is launching soon.');
+      showToast('Atlas Hangboard online checkout is launching soon.');
       return;
     }
     const blockReason = isCheckoutBlocked();

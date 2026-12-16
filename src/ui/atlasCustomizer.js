@@ -1,8 +1,28 @@
 /**
- * Unlevel Atlas Hangboard — 6-Slot Modular Customizer & 3/4 Oblique 3D SVG Renderer.
+ * Atlas Hangboard — 6-Slot Modular Customizer & 3/4 Oblique 3D SVG Renderer.
  * Front faces down-right from the mounting wall (left side profile + top rail + pocket depths visible).
  * Pure client-side ES module, zero dependencies, 3-point inverted triangle mount.
  */
+
+const ATLAS_STORAGE_KEY = 'crimpforge_atlas_config_v1';
+
+export function loadSavedAtlasConfig() {
+  try {
+    const raw = globalThis.localStorage?.getItem(ATLAS_STORAGE_KEY);
+    if (!raw) return null;
+    return normalizeAtlasConfig(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
+export function saveAtlasConfig(cfg) {
+  try {
+    globalThis.localStorage?.setItem(ATLAS_STORAGE_KEY, JSON.stringify(normalizeAtlasConfig(cfg)));
+  } catch {
+    // Ignore storage errors in restricted browsing modes
+  }
+}
 
 export const ATLAS_SLOT_KEYS = ['top_left', 'top_right', 't1_left', 't1_right', 't2_left', 't2_right'];
 
@@ -561,7 +581,7 @@ export function renderAtlasBlueprintSvg(cfg, metrics = null, selectedSlot = 't1_
   );
 
   return `
-    <svg class="atlas-blueprint-svg" viewBox="0 0 364 292" role="img" aria-label="Interactive 3/4 view of the Unlevel Atlas hangboard facing right">
+    <svg class="atlas-blueprint-svg" viewBox="0 0 364 292" role="img" aria-label="Interactive 3/4 view of the Atlas Hangboard facing right">
       <defs>
         <linearGradient id="atlas-t1-face" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="#36332f" />
@@ -646,14 +666,20 @@ export function renderAtlasBlueprintSvg(cfg, metrics = null, selectedSlot = 't1_
  * Mounts the interactive 6-slot Atlas customizer into a container element.
  * Returns a small controller `{ getConfig, setMetrics, setConfig }`.
  */
-export function mountAtlasCustomizer(containerEl, { initialConfig = null, metrics = null, onChange = null } = {}) {
+export function mountAtlasCustomizer(
+  containerEl,
+  { initialConfig = null, metrics = null, onChange = null, persist = true } = {},
+) {
   if (!containerEl) return null;
 
-  let config = normalizeAtlasConfig(initialConfig);
+  let config = normalizeAtlasConfig(initialConfig || (persist ? loadSavedAtlasConfig() : null));
   let currentMetrics = metrics;
   let selectedSlot = 't1_left';
 
   function emitChange() {
+    if (persist) {
+      saveAtlasConfig(config);
+    }
     if (typeof onChange === 'function') {
       onChange(cloneAtlasConfig(config));
     }
