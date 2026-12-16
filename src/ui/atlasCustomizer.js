@@ -407,56 +407,68 @@ function buildInnerPocket3DSvg(slotKey, x, y, w, h, slotCfg, handGeo, isSelected
   `;
 }
 
-function topSlotFrontY(slotCfg, fyBase) {
+// Exact minimal-filament top-slot wall & front Y coordinates (mirroring unlevel_atlas.scad!)
+// wyBase is the common base line right above the upper mounting beam.
+// - Flat Edge: low horizontal shelf (minimal filament, back == front height)
+// - Bubble Jug: compact pillowed crown rising modestly above front rim
+// - Sloper: front nose stays low above the bolts while ONLY the back wall rises for the angle!
+function topSlotProfileY(slotCfg, wyBase, t1dy) {
   if (slotCfg.type === 'sloper') {
-    return fyBase + 5 + ((slotCfg.angle - 15) / 20) * 11;
+    const wallRise = 9 + ((slotCfg.angle - 15) / 25) * 14;
+    return {
+      backY: wyBase - wallRise,
+      frontY: wyBase + t1dy - 7,
+    };
   }
-  return fyBase + 2;
+  if (slotCfg.type === 'jug') {
+    return {
+      backY: wyBase - 11,
+      frontY: wyBase + t1dy - 11,
+    };
+  }
+  // "flat": lowest minimal-filament shelf
+  return {
+    backY: wyBase - 7,
+    frontY: wyBase + t1dy - 7,
+  };
 }
 
-function buildTopZone3DSvg(slotKey, wx0, wy, w, topH, slotCfg, t1dx, t1dy, isSelected) {
+function buildTopZone3DSvg(slotKey, wx0, wyBase, w, slotCfg, t1dx, t1dy, isSelected) {
   const labelText = formatSlotBadge(slotKey, { [slotKey]: slotCfg });
   const topStroke = isSelected ? '#e06338' : '#4a453e';
   const topStrokeW = isSelected ? 2.1 : 0.9;
 
   const fx0 = wx0 + t1dx;
   const fx1 = wx0 + w + t1dx;
-  const fyBase = wy + t1dy;
-  const fY = topSlotFrontY(slotCfg, fyBase);
+  const { backY, frontY } = topSlotProfileY(slotCfg, wyBase, t1dy);
+  const frontBotY = wyBase + t1dy + 2;
 
   let shapeMarkup = '';
   if (slotCfg.type === 'jug') {
     const crownLift = -6;
-    const bY = wy + 2;
     shapeMarkup = `
-      <!-- Front jug face blending seamlessly into upper beam -->
-      <path d="M ${fx0.toFixed(1)} ${fY.toFixed(1)} Q ${(fx0 + w / 2).toFixed(1)} ${(fY + crownLift).toFixed(1)} ${fx1.toFixed(1)} ${fY.toFixed(1)} L ${fx1.toFixed(1)} ${(fyBase + topH + 1).toFixed(1)} L ${fx0.toFixed(1)} ${(fyBase + topH + 1).toFixed(1)} Z"
+      <path d="M ${fx0.toFixed(1)} ${frontY.toFixed(1)} Q ${(fx0 + w / 2).toFixed(1)} ${(frontY + crownLift).toFixed(1)} ${fx1.toFixed(1)} ${frontY.toFixed(1)} L ${fx1.toFixed(1)} ${frontBotY.toFixed(1)} L ${fx0.toFixed(1)} ${frontBotY.toFixed(1)} Z"
             fill="url(#atlas-jug-front)" stroke="none" />
-      <!-- 3D pillowed top dome from wall out to front rim -->
-      <path d="M ${wx0.toFixed(1)} ${bY.toFixed(1)} Q ${(wx0 + w / 2).toFixed(1)} ${(bY + crownLift).toFixed(1)} ${(wx0 + w).toFixed(1)} ${bY.toFixed(1)} L ${fx1.toFixed(1)} ${fY.toFixed(1)} Q ${(fx0 + w / 2).toFixed(1)} ${(fY + crownLift).toFixed(1)} ${fx0.toFixed(1)} ${fY.toFixed(1)} Z"
+      <path d="M ${wx0.toFixed(1)} ${backY.toFixed(1)} Q ${(wx0 + w / 2).toFixed(1)} ${(backY + crownLift).toFixed(1)} ${(wx0 + w).toFixed(1)} ${backY.toFixed(1)} L ${fx1.toFixed(1)} ${frontY.toFixed(1)} Q ${(fx0 + w / 2).toFixed(1)} ${(frontY + crownLift).toFixed(1)} ${fx0.toFixed(1)} ${frontY.toFixed(1)} Z"
             fill="url(#atlas-jug-top)" stroke="${topStroke}" stroke-width="${topStrokeW}" stroke-linejoin="round" />
     `;
   } else if (slotCfg.type === 'sloper') {
     shapeMarkup = `
-      <!-- Front nose below sloper blending seamlessly into upper beam -->
-      <polygon points="${fx0.toFixed(1)},${fY.toFixed(1)} ${fx1.toFixed(1)},${fY.toFixed(1)} ${fx1.toFixed(1)},${(fyBase + topH + 1).toFixed(1)} ${fx0.toFixed(1)},${(fyBase + topH + 1).toFixed(1)}"
+      <polygon points="${fx0.toFixed(1)},${frontY.toFixed(1)} ${fx1.toFixed(1)},${frontY.toFixed(1)} ${fx1.toFixed(1)},${frontBotY.toFixed(1)} ${fx0.toFixed(1)},${frontBotY.toFixed(1)}"
                fill="url(#atlas-t1-face)" stroke="none" />
-      <!-- Angled 3D sloper plane -->
-      <polygon points="${wx0.toFixed(1)},${(wy + 1).toFixed(1)} ${(wx0 + w).toFixed(1)},${(wy + 1).toFixed(1)} ${fx1.toFixed(1)},${fY.toFixed(1)} ${fx0.toFixed(1)},${fY.toFixed(1)}"
+      <polygon points="${wx0.toFixed(1)},${backY.toFixed(1)} ${(wx0 + w).toFixed(1)},${backY.toFixed(1)} ${fx1.toFixed(1)},${frontY.toFixed(1)} ${fx0.toFixed(1)},${frontY.toFixed(1)}"
                fill="url(#atlas-sloper-top)" stroke="${topStroke}" stroke-width="${topStrokeW}" stroke-linejoin="round" />
     `;
   } else {
     shapeMarkup = `
-      <!-- Front face below flat top edge blending seamlessly into upper beam -->
-      <polygon points="${fx0.toFixed(1)},${fY.toFixed(1)} ${fx1.toFixed(1)},${fY.toFixed(1)} ${fx1.toFixed(1)},${(fyBase + topH + 1).toFixed(1)} ${fx0.toFixed(1)},${(fyBase + topH + 1).toFixed(1)}"
+      <polygon points="${fx0.toFixed(1)},${frontY.toFixed(1)} ${fx1.toFixed(1)},${frontY.toFixed(1)} ${fx1.toFixed(1)},${frontBotY.toFixed(1)} ${fx0.toFixed(1)},${frontBotY.toFixed(1)}"
                fill="url(#atlas-t1-face)" stroke="none" />
-      <!-- Flat 3D top shelf -->
-      <polygon points="${wx0.toFixed(1)},${(wy + 2).toFixed(1)} ${(wx0 + w).toFixed(1)},${(wy + 2).toFixed(1)} ${fx1.toFixed(1)},${fY.toFixed(1)} ${fx0.toFixed(1)},${fY.toFixed(1)}"
+      <polygon points="${wx0.toFixed(1)},${backY.toFixed(1)} ${(wx0 + w).toFixed(1)},${backY.toFixed(1)} ${fx1.toFixed(1)},${frontY.toFixed(1)} ${fx0.toFixed(1)},${frontY.toFixed(1)}"
                fill="url(#atlas-flat-top)" stroke="${topStroke}" stroke-width="${topStrokeW}" stroke-linejoin="round" />
     `;
   }
 
-  const labelY = slotCfg.type === 'sloper' ? (wy + 1 + fY) / 2 + 2 : wy + t1dy * 0.52 + 4;
+  const labelY = (backY + frontY) / 2 + 2.5;
 
   return `
     <g class="atlas-svg-slot ${isSelected ? 'atlas-svg-slot--selected' : ''}"
@@ -489,13 +501,13 @@ export function renderAtlasBlueprintSvg(cfg, metrics = null, selectedSlot = 't1_
 
   // Mounting wall (z = 0) origin & board dimensions
   const wx = 18;
-  const wy = 16;
+  const wyBase = 40; // Common base line right above the upper mounting beam
   const bw = 304;
-  const bh = 248;
+  const bh = 224;
 
-  // Vertical layout along wall coordinates (y relative to wy)
-  const topH = 26;
-  const boltUpperYRel = topH + 17;
+  // Vertical layout along wall coordinates (y relative to wyBase)
+  const topH = 0;
+  const boltUpperYRel = 17;
   const t1YRel = boltUpperYRel + 15;
   const tierH = 56;
   const rampStartRel = t1YRel + tierH + 20;
@@ -504,7 +516,7 @@ export function renderAtlasBlueprintSvg(cfg, metrics = null, selectedSlot = 't1_
 
   // Tier 1 front face coordinates (projected by +t1dx, +t1dy)
   const f1x = wx + t1dx;
-  const f1y = wy + t1dy;
+  const f1y = wyBase + t1dy;
   const padX = 16;
   const dividerW = 20;
   const slotW = (bw - padX * 2 - dividerW) / 2; // 126
@@ -516,16 +528,19 @@ export function renderAtlasBlueprintSvg(cfg, metrics = null, selectedSlot = 't1_
 
   // Tier 2 front face coordinates (projected by +t2dx, +t2dy)
   const f2x = wx + t2dx;
-  const f2y = wy + t2dy;
+  const f2y = wyBase + t2dy;
   const t2LeftX = f2x + padX;
   const t2RightX = t2LeftX + slotW + dividerW;
   const f2TopY = f2y + rampStartRel + rampH;
   const t2Y = f2y + t2YRel;
   const f2BotY = f2y + bh;
 
-  // Single continuous watertight LEFT outer side wall polygon with rounded bottom return
+  const leftTopProf = topSlotProfileY(cfg.top_left, wyBase, t1dy);
+  const rightTopProf = topSlotProfileY(cfg.top_right, wyBase, t1dy);
+
+  // Single continuous watertight LEFT outer side wall matching top_left's exact minimal-filament height
   const leftSideWall = `
-    <path d="M ${wx.toFixed(1)} ${(wy + 2).toFixed(1)} L ${f1x.toFixed(1)} ${(f1y + 2).toFixed(1)} L ${f1x.toFixed(1)} ${f1RampY.toFixed(1)} L ${f2x.toFixed(1)} ${f2TopY.toFixed(1)} L ${f2x.toFixed(1)} ${(f2BotY - 12).toFixed(1)} Q ${f2x.toFixed(1)} ${(f2BotY - 2).toFixed(1)} ${(f2x + 8).toFixed(1)} ${f2BotY.toFixed(1)} L ${(wx + 8).toFixed(1)} ${(wy + bh).toFixed(1)} Q ${wx.toFixed(1)} ${(wy + bh - 2).toFixed(1)} ${wx.toFixed(1)} ${(wy + bh - 12).toFixed(1)} Z"
+    <path d="M ${wx.toFixed(1)} ${leftTopProf.backY.toFixed(1)} L ${f1x.toFixed(1)} ${leftTopProf.frontY.toFixed(1)} L ${f1x.toFixed(1)} ${f1RampY.toFixed(1)} L ${f2x.toFixed(1)} ${f2TopY.toFixed(1)} L ${f2x.toFixed(1)} ${(f2BotY - 12).toFixed(1)} Q ${f2x.toFixed(1)} ${(f2BotY - 2).toFixed(1)} ${(f2x + 8).toFixed(1)} ${f2BotY.toFixed(1)} L ${(wx + 8).toFixed(1)} ${(wyBase + bh).toFixed(1)} Q ${wx.toFixed(1)} ${(wyBase + bh - 2).toFixed(1)} ${wx.toFixed(1)} ${(wyBase + bh - 12).toFixed(1)} Z"
           fill="url(#atlas-side-wall)" stroke="#4a443d" stroke-width="1.0" stroke-linejoin="round" />
   `;
 
@@ -560,16 +575,16 @@ export function renderAtlasBlueprintSvg(cfg, metrics = null, selectedSlot = 't1_
     .join('');
 
   // Sculpted 3D Top Rail with smooth center blend quad + selected slot rendered on top
-  const blendW = 14;
+  const blendW = 16;
   const topSlotW = (bw - blendW) / 2;
   const wlEnd = wx + topSlotW;
   const wrStart = wlEnd + blendW;
-  const flY = topSlotFrontY(cfg.top_left, f1y);
-  const frY = topSlotFrontY(cfg.top_right, f1y);
-  const blY = cfg.top_left.type === 'sloper' ? wy + 1 : wy + 2;
-  const brY = cfg.top_right.type === 'sloper' ? wy + 1 : wy + 2;
+  const flY = leftTopProf.frontY;
+  const frY = rightTopProf.frontY;
+  const blY = leftTopProf.backY;
+  const brY = rightTopProf.backY;
   const topCenterBlend = `
-    <polygon points="${(wlEnd + t1dx).toFixed(1)},${flY.toFixed(1)} ${(wrStart + t1dx).toFixed(1)},${frY.toFixed(1)} ${(wrStart + t1dx).toFixed(1)},${(f1y + topH + 1).toFixed(1)} ${(wlEnd + t1dx).toFixed(1)},${(f1y + topH + 1).toFixed(1)}"
+    <polygon points="${(wlEnd + t1dx).toFixed(1)},${flY.toFixed(1)} ${(wrStart + t1dx).toFixed(1)},${frY.toFixed(1)} ${(wrStart + t1dx).toFixed(1)},${(f1y + 2).toFixed(1)} ${(wlEnd + t1dx).toFixed(1)},${(f1y + 2).toFixed(1)}"
              fill="url(#atlas-t1-face)" stroke="none" />
     <polygon points="${wlEnd.toFixed(1)},${blY.toFixed(1)} ${wrStart.toFixed(1)},${brY.toFixed(1)} ${(wrStart + t1dx).toFixed(1)},${frY.toFixed(1)} ${(wlEnd + t1dx).toFixed(1)},${flY.toFixed(1)}"
              fill="#35322d" stroke="#47423b" stroke-width="0.7" stroke-linejoin="round" />
@@ -577,9 +592,8 @@ export function renderAtlasBlueprintSvg(cfg, metrics = null, selectedSlot = 't1_
   const topLeftSvg = buildTopZone3DSvg(
     'top_left',
     wx,
-    wy,
+    wyBase,
     topSlotW,
-    topH,
     cfg.top_left,
     t1dx,
     t1dy,
@@ -588,9 +602,8 @@ export function renderAtlasBlueprintSvg(cfg, metrics = null, selectedSlot = 't1_
   const topRightSvg = buildTopZone3DSvg(
     'top_right',
     wrStart,
-    wy,
+    wyBase,
     topSlotW,
-    topH,
     cfg.top_right,
     t1dx,
     t1dy,
