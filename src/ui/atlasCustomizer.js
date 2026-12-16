@@ -388,50 +388,56 @@ function buildInnerPocket3DSvg(slotKey, x, y, w, h, slotCfg, handGeo, isSelected
   `;
 }
 
+function topSlotFrontY(slotCfg, fyBase) {
+  if (slotCfg.type === 'sloper') {
+    return fyBase + 5 + ((slotCfg.angle - 15) / 20) * 11;
+  }
+  return fyBase + 2;
+}
+
 function buildTopZone3DSvg(slotKey, wx0, wy, w, topH, slotCfg, t1dx, t1dy, isSelected) {
   const labelText = formatSlotBadge(slotKey, { [slotKey]: slotCfg });
-  const stroke = isSelected ? '#e06338' : '#4a453e';
-  const strokeW = isSelected ? 2 : 0.9;
-  const frontStroke = isSelected ? '#e06338' : 'none';
+  const topStroke = isSelected ? '#e06338' : '#4a453e';
+  const topStrokeW = isSelected ? 2.1 : 0.9;
 
-  // Wall edge (z = 0): (wx0, wy) -> (wx0 + w, wy)
-  // Front edge (z = t1Thick): (wx0 + t1dx, wy + t1dy + drop) -> (wx0 + w + t1dx, wy + t1dy + drop)
   const fx0 = wx0 + t1dx;
   const fx1 = wx0 + w + t1dx;
   const fyBase = wy + t1dy;
+  const fY = topSlotFrontY(slotCfg, fyBase);
 
   let shapeMarkup = '';
   if (slotCfg.type === 'jug') {
     const crownLift = -6;
-    const fY = fyBase + 2;
     const bY = wy + 2;
     shapeMarkup = `
-      <!-- 3D pillowed top dome from wall out to front rim -->
-      <path d="M ${wx0.toFixed(1)} ${bY.toFixed(1)} Q ${(wx0 + w / 2).toFixed(1)} ${(bY + crownLift).toFixed(1)} ${(wx0 + w).toFixed(1)} ${bY.toFixed(1)} L ${fx1.toFixed(1)} ${fY.toFixed(1)} Q ${(fx0 + w / 2).toFixed(1)} ${(fY + crownLift).toFixed(1)} ${fx0.toFixed(1)} ${fY.toFixed(1)} Z"
-            fill="url(#atlas-jug-top)" stroke="${stroke}" stroke-width="${strokeW}" stroke-linejoin="round" />
       <!-- Front jug face blending seamlessly into upper beam -->
       <path d="M ${fx0.toFixed(1)} ${fY.toFixed(1)} Q ${(fx0 + w / 2).toFixed(1)} ${(fY + crownLift).toFixed(1)} ${fx1.toFixed(1)} ${fY.toFixed(1)} L ${fx1.toFixed(1)} ${(fyBase + topH + 1).toFixed(1)} L ${fx0.toFixed(1)} ${(fyBase + topH + 1).toFixed(1)} Z"
-            fill="url(#atlas-jug-front)" stroke="${frontStroke}" stroke-width="${isSelected ? 1.6 : 0}" stroke-linejoin="round" />
+            fill="url(#atlas-jug-front)" stroke="none" />
+      <!-- 3D pillowed top dome from wall out to front rim -->
+      <path d="M ${wx0.toFixed(1)} ${bY.toFixed(1)} Q ${(wx0 + w / 2).toFixed(1)} ${(bY + crownLift).toFixed(1)} ${(wx0 + w).toFixed(1)} ${bY.toFixed(1)} L ${fx1.toFixed(1)} ${fY.toFixed(1)} Q ${(fx0 + w / 2).toFixed(1)} ${(fY + crownLift).toFixed(1)} ${fx0.toFixed(1)} ${fY.toFixed(1)} Z"
+            fill="url(#atlas-jug-top)" stroke="${topStroke}" stroke-width="${topStrokeW}" stroke-linejoin="round" />
     `;
   } else if (slotCfg.type === 'sloper') {
-    // Steeper sloper angle visibly tilts the front nose lower relative to the back wall
-    const frontDrop = 5 + ((slotCfg.angle - 15) / 20) * 11;
-    const fY = fyBase + frontDrop;
     shapeMarkup = `
-      <polygon points="${wx0.toFixed(1)},${(wy + 1).toFixed(1)} ${(wx0 + w).toFixed(1)},${(wy + 1).toFixed(1)} ${fx1.toFixed(1)},${fY.toFixed(1)} ${fx0.toFixed(1)},${fY.toFixed(1)}"
-               fill="url(#atlas-sloper-top)" stroke="${stroke}" stroke-width="${strokeW}" stroke-linejoin="round" />
+      <!-- Front nose below sloper blending seamlessly into upper beam -->
       <polygon points="${fx0.toFixed(1)},${fY.toFixed(1)} ${fx1.toFixed(1)},${fY.toFixed(1)} ${fx1.toFixed(1)},${(fyBase + topH + 1).toFixed(1)} ${fx0.toFixed(1)},${(fyBase + topH + 1).toFixed(1)}"
-               fill="url(#atlas-t1-face)" stroke="${frontStroke}" stroke-width="${isSelected ? 1.6 : 0}" stroke-linejoin="round" />
+               fill="url(#atlas-t1-face)" stroke="none" />
+      <!-- Angled 3D sloper plane -->
+      <polygon points="${wx0.toFixed(1)},${(wy + 1).toFixed(1)} ${(wx0 + w).toFixed(1)},${(wy + 1).toFixed(1)} ${fx1.toFixed(1)},${fY.toFixed(1)} ${fx0.toFixed(1)},${fY.toFixed(1)}"
+               fill="url(#atlas-sloper-top)" stroke="${topStroke}" stroke-width="${topStrokeW}" stroke-linejoin="round" />
     `;
   } else {
-    const fY = fyBase + 2;
     shapeMarkup = `
-      <polygon points="${wx0.toFixed(1)},${(wy + 2).toFixed(1)} ${(wx0 + w).toFixed(1)},${(wy + 2).toFixed(1)} ${fx1.toFixed(1)},${fY.toFixed(1)} ${fx0.toFixed(1)},${fY.toFixed(1)}"
-               fill="url(#atlas-flat-top)" stroke="${stroke}" stroke-width="${strokeW}" stroke-linejoin="round" />
+      <!-- Front face below flat top edge blending seamlessly into upper beam -->
       <polygon points="${fx0.toFixed(1)},${fY.toFixed(1)} ${fx1.toFixed(1)},${fY.toFixed(1)} ${fx1.toFixed(1)},${(fyBase + topH + 1).toFixed(1)} ${fx0.toFixed(1)},${(fyBase + topH + 1).toFixed(1)}"
-               fill="url(#atlas-t1-face)" stroke="${frontStroke}" stroke-width="${isSelected ? 1.6 : 0}" stroke-linejoin="round" />
+               fill="url(#atlas-t1-face)" stroke="none" />
+      <!-- Flat 3D top shelf -->
+      <polygon points="${wx0.toFixed(1)},${(wy + 2).toFixed(1)} ${(wx0 + w).toFixed(1)},${(wy + 2).toFixed(1)} ${fx1.toFixed(1)},${fY.toFixed(1)} ${fx0.toFixed(1)},${fY.toFixed(1)}"
+               fill="url(#atlas-flat-top)" stroke="${topStroke}" stroke-width="${topStrokeW}" stroke-linejoin="round" />
     `;
   }
+
+  const labelY = slotCfg.type === 'sloper' ? (wy + 1 + fY) / 2 + 2 : wy + t1dy * 0.52 + 4;
 
   return `
     <g class="atlas-svg-slot ${isSelected ? 'atlas-svg-slot--selected' : ''}"
@@ -439,7 +445,7 @@ function buildTopZone3DSvg(slotKey, wx0, wy, w, topH, slotCfg, t1dx, t1dy, isSel
        aria-pressed="${isSelected ? 'true' : 'false'}"
        aria-label="${SLOT_META[slotKey].label}: ${labelText}">
       ${shapeMarkup}
-      <text x="${(wx0 + w / 2 + t1dx * 0.5).toFixed(1)}" y="${(wy + t1dy * 0.52 + 4).toFixed(1)}" text-anchor="middle"
+      <text x="${(wx0 + w / 2 + t1dx * 0.5).toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="middle"
             fill="${isSelected ? '#fcfaf6' : '#d2cbc0'}"
             font-size="8.4" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="700"
             letter-spacing="0.04em">
@@ -533,6 +539,48 @@ export function renderAtlasBlueprintSvg(cfg, metrics = null, selectedSlot = 't1_
       `;
     })
     .join('');
+
+  // Sculpted 3D Top Rail with smooth center blend quad + selected slot rendered on top
+  const blendW = 14;
+  const topSlotW = (bw - blendW) / 2;
+  const wlEnd = wx + topSlotW;
+  const wrStart = wlEnd + blendW;
+  const flY = topSlotFrontY(cfg.top_left, f1y);
+  const frY = topSlotFrontY(cfg.top_right, f1y);
+  const blY = cfg.top_left.type === 'sloper' ? wy + 1 : wy + 2;
+  const brY = cfg.top_right.type === 'sloper' ? wy + 1 : wy + 2;
+  const topCenterBlend = `
+    <polygon points="${(wlEnd + t1dx).toFixed(1)},${flY.toFixed(1)} ${(wrStart + t1dx).toFixed(1)},${frY.toFixed(1)} ${(wrStart + t1dx).toFixed(1)},${(f1y + topH + 1).toFixed(1)} ${(wlEnd + t1dx).toFixed(1)},${(f1y + topH + 1).toFixed(1)}"
+             fill="url(#atlas-t1-face)" stroke="none" />
+    <polygon points="${wlEnd.toFixed(1)},${blY.toFixed(1)} ${wrStart.toFixed(1)},${brY.toFixed(1)} ${(wrStart + t1dx).toFixed(1)},${frY.toFixed(1)} ${(wlEnd + t1dx).toFixed(1)},${flY.toFixed(1)}"
+             fill="#35322d" stroke="#47423b" stroke-width="0.7" stroke-linejoin="round" />
+  `;
+  const topLeftSvg = buildTopZone3DSvg(
+    'top_left',
+    wx,
+    wy,
+    topSlotW,
+    topH,
+    cfg.top_left,
+    t1dx,
+    t1dy,
+    selectedSlot === 'top_left',
+  );
+  const topRightSvg = buildTopZone3DSvg(
+    'top_right',
+    wrStart,
+    wy,
+    topSlotW,
+    topH,
+    cfg.top_right,
+    t1dx,
+    t1dy,
+    selectedSlot === 'top_right',
+  );
+  const topRailSvg =
+    selectedSlot === 'top_left'
+      ? `${topCenterBlend}${topRightSvg}${topLeftSvg}`
+      : `${topCenterBlend}${topLeftSvg}${topRightSvg}`;
 
   // Build 4 recessed 3D carved pockets
   const p1L = buildInnerPocket3DSvg(
@@ -642,9 +690,8 @@ export function renderAtlasBlueprintSvg(cfg, metrics = null, selectedSlot = 't1_
               fill="url(#atlas-t1-face)" stroke="#4e4841" stroke-width="1.0" />
       </g>
 
-      <!-- Sculpted 3D Top Rail (seamless Left + Right halves meeting cleanly at center) -->
-      ${buildTopZone3DSvg('top_left', wx, wy, bw / 2, topH, cfg.top_left, t1dx, t1dy, selectedSlot === 'top_left')}
-      ${buildTopZone3DSvg('top_right', wx + bw / 2, wy, bw / 2, topH, cfg.top_right, t1dx, t1dy, selectedSlot === 'top_right')}
+      <!-- Sculpted 3D Top Rail (smooth center blend, selected slot rendered cleanly on top) -->
+      ${topRailSvg}
 
       <!-- Recessed Center Hand Marker -->
       <text x="${(f1x + bw / 2).toFixed(1)}" y="${(f1y + boltUpperYRel + 4).toFixed(1)}" text-anchor="middle" fill="#686158"
