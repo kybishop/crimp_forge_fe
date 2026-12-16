@@ -319,9 +319,9 @@ function buildInnerPocket3DSvg(slotKey, x, y, w, h, slotCfg, handGeo, isSelected
     const gap = 10;
     const twoW = Math.round((w - gap) * 0.63);
     const monoW = w - gap - twoW;
-    const ph = h * 0.7;
-    const rxTwo = 9.5;
-    const rxMono = Math.min(monoW / 2 - 1, 13.5);
+    const ph = h * 0.72;
+    const rxTwo = 8;
+    const rxMono = Math.min(monoW / 2 - 2, 10.5);
     const clipTwoId = `atlas-clip-${slotKey}-two`;
     const clipMonoId = `atlas-clip-${slotKey}-mono`;
 
@@ -330,21 +330,31 @@ function buildInnerPocket3DSvg(slotKey, x, y, w, h, slotCfg, handGeo, isSelected
       `<clipPath id="${clipMonoId}"><rect x="${(x + twoW + gap).toFixed(1)}" y="${y.toFixed(1)}" width="${monoW}" height="${ph.toFixed(1)}" rx="${rxMono.toFixed(1)}" /></clipPath>`,
     );
 
-    const drawMiniPocket = (px, pw, prx, clipId) => `
-      <rect x="${px.toFixed(1)}" y="${y.toFixed(1)}" width="${pw}" height="${ph.toFixed(1)}" rx="${prx}" fill="url(#atlas-shelf-lit)" />
+    const drawMiniPocket = (px, pw, prx, clipId) => {
+      // 45-deg tangent point on the bottom-right rounded corner where the lit floor meets the dark right wall
+      const crX = px + pw - prx * 0.293;
+      const crY = y + ph - prx * 0.293;
+      return `
       <g clip-path="url(#${clipId})">
-        <!-- Visible right inner vertical wall -->
-        <rect x="${(px + pw + dx - 1).toFixed(1)}" y="${y.toFixed(1)}" width="${(-dx + 3).toFixed(1)}" height="${ph.toFixed(1)}" fill="#1c1a18" />
-        <!-- Recessed back floor shifted UP-LEFT by real depth -->
+        <!-- Shaded inner right vertical wall -->
+        <rect x="${px.toFixed(1)}" y="${y.toFixed(1)}" width="${pw}" height="${ph.toFixed(1)}" fill="#1b1917" />
+        <!-- Lit bottom finger-resting floor receding UP-LEFT along the true 3D corner crease -->
+        <polygon points="${px.toFixed(1)},${(y + ph).toFixed(1)} ${(px + pw).toFixed(1)},${(y + ph).toFixed(1)} ${crX.toFixed(1)},${crY.toFixed(1)} ${(crX + dx).toFixed(1)},${(crY + dy).toFixed(1)} ${(px + dx).toFixed(1)},${(y + ph + dy).toFixed(1)}"
+                 fill="url(#atlas-shelf-lit)" />
+        <!-- Subtle 3D crease where bottom shelf curves up into right inner wall -->
+        <line x1="${crX.toFixed(1)}" y1="${crY.toFixed(1)}" x2="${(crX + dx).toFixed(1)}" y2="${(crY + dy).toFixed(1)}"
+              stroke="#3b3630" stroke-width="0.65" />
+        <!-- Recessed back wall shifted UP-LEFT by real depth -->
         <rect x="${(px + dx).toFixed(1)}" y="${(y + dy).toFixed(1)}" width="${pw}" height="${ph.toFixed(1)}" rx="${prx}"
-              fill="#0d0c0b" stroke="#2c2824" stroke-width="0.9" />
+              fill="#0c0b0a" stroke="#2c2824" stroke-width="0.9" />
       </g>
       <rect x="${px.toFixed(1)}" y="${y.toFixed(1)}" width="${pw}" height="${ph.toFixed(1)}" rx="${prx}"
             fill="none" stroke="${rimStroke}" stroke-width="${rimWidth}" />
     `;
+    };
 
     recessMarkup =
-      drawMiniPocket(x, twoW, rxTwo, clipTwoId) + drawMiniPocket(x + twoW + gap, monoW, rxMono.toFixed(1), clipMonoId);
+      drawMiniPocket(x, twoW, rxTwo, clipTwoId) + drawMiniPocket(x + twoW + gap, monoW, rxMono, clipMonoId);
   } else {
     const clipId = `atlas-clip-${slotKey}`;
     const cavityPath = buildRecessedCavityPath(x, y, w, h, slotCfg.profile, handGeo);
@@ -353,13 +363,17 @@ function buildInnerPocket3DSvg(slotKey, x, y, w, h, slotCfg, handGeo, isSelected
     let shelfFaces = '';
     if (slotCfg.profile === 'stepped') {
       const segs = computeSteppedSegments(x, y, w, h, handGeo);
-      const quads = segs.map((s, idx) => {
+      // Painter's order for UP-LEFT oblique depth (-dx, -dy):
+      // Draw lowest steps (largest SVG y) first, tallest steps (smallest SVG y) last so taller
+      // steps naturally occlude shorter neighbors' back-left corners at 25mm/30mm depths.
+      const ordered = segs.map((s, idx) => ({ s, idx })).sort((a, b) => b.s.y - a.s.y || a.idx - b.idx);
+      const quads = ordered.map(({ s, idx }) => {
         const quad = `<polygon points="${s.x0.toFixed(1)},${s.y.toFixed(1)} ${s.x1.toFixed(1)},${s.y.toFixed(1)} ${(s.x1 + dx).toFixed(1)},${(s.y + dy).toFixed(1)} ${(s.x0 + dx).toFixed(1)},${(s.y + dy).toFixed(1)}" fill="url(#atlas-shelf-lit)" stroke="#4c4740" stroke-width="0.6" />`;
-        // Vertical step side wall facing RIGHT (visible when right neighbor is lower)
+        // Left-facing vertical riser wall is visible when the left neighbor is lower
         let riser = '';
-        if (idx < segs.length - 1 && segs[idx + 1].y > s.y) {
-          const yLow = segs[idx + 1].y;
-          riser = `<polygon points="${s.x1.toFixed(1)},${s.y.toFixed(1)} ${s.x1.toFixed(1)},${yLow.toFixed(1)} ${(s.x1 + dx).toFixed(1)},${(yLow + dy).toFixed(1)} ${(s.x1 + dx).toFixed(1)},${(s.y + dy).toFixed(1)}" fill="#1d1b18" stroke="#36322d" stroke-width="0.5" />`;
+        if (idx > 0 && segs[idx - 1].y > s.y) {
+          const yLow = segs[idx - 1].y;
+          riser = `<polygon points="${s.x0.toFixed(1)},${s.y.toFixed(1)} ${s.x0.toFixed(1)},${yLow.toFixed(1)} ${(s.x0 + dx).toFixed(1)},${(yLow + dy).toFixed(1)} ${(s.x0 + dx).toFixed(1)},${(s.y + dy).toFixed(1)}" fill="#1d1b18" stroke="#36322d" stroke-width="0.5" />`;
         }
         return riser + quad;
       });
