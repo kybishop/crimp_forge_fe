@@ -19,7 +19,7 @@ assert.ok(ATLAS_TIER2_DEPTHS.includes(def.t2_right.depth));
 
 // 2. Single-digit Tier 2 depths (10..6 mm) & pockets normalize cleanly; invalid values fall back
 const custom = normalizeAtlasConfig({
-  top_left: { type: 'sloper', angle: 35 },
+  top_left: { type: 'sloper', angle: 40 },
   top_right: { type: 'invalid', angle: 99 },
   t1_left: { depth: 25, profile: 'pockets' },
   t2_left: { depth: 6, profile: 'rounded' },
@@ -27,7 +27,7 @@ const custom = normalizeAtlasConfig({
   mount_hole_count: 4,
 });
 assert.equal(custom.top_left.type, 'sloper');
-assert.equal(custom.top_left.angle, 35);
+assert.equal(custom.top_left.angle, 40);
 assert.equal(custom.top_right.type, 'sloper'); // fallback to default top_right
 assert.equal(custom.t1_left.depth, 25);
 assert.equal(custom.t1_left.profile, 'pockets');
@@ -38,7 +38,7 @@ assert.equal(matchAtlasPresetId(custom), null);
 
 // 3. Summary & SVG render cleanly with all 6 interactive slots
 const summary = formatAtlasSummary(custom);
-assert.ok(summary.includes('35° Sloper'));
+assert.ok(summary.includes('40° Sloper'));
 assert.ok(summary.includes('6/7 mm'));
 assert.ok(summary.includes('3-Point Mount'));
 

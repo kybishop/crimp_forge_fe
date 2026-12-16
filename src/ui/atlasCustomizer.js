@@ -12,7 +12,7 @@ export const ATLAS_TOP_TYPES = [
   { id: 'flat', label: 'Flat Edge' },
 ];
 
-export const ATLAS_SLOPER_ANGLES = [20, 24, 30, 35];
+export const ATLAS_SLOPER_ANGLES = [20, 24, 30, 35, 40];
 
 export const ATLAS_TIER1_DEPTHS = [30, 25, 20, 15];
 export const ATLAS_TIER2_DEPTHS = [15, 12, 10, 9, 8, 7, 6];
