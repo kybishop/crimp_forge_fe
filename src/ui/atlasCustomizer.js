@@ -5,6 +5,7 @@
  */
 
 const ATLAS_STORAGE_KEY = 'crimpforge_atlas_config_v1';
+const ATLAS_CUSTOM_STORAGE_KEY = 'crimpforge_atlas_custom_v1';
 
 export function loadSavedAtlasConfig() {
   try {
@@ -19,6 +20,24 @@ export function loadSavedAtlasConfig() {
 export function saveAtlasConfig(cfg) {
   try {
     globalThis.localStorage?.setItem(ATLAS_STORAGE_KEY, JSON.stringify(normalizeAtlasConfig(cfg)));
+  } catch {
+    // Ignore storage errors in restricted browsing modes
+  }
+}
+
+export function loadSavedCustomAtlasConfig() {
+  try {
+    const raw = globalThis.localStorage?.getItem(ATLAS_CUSTOM_STORAGE_KEY);
+    if (!raw) return null;
+    return normalizeAtlasConfig(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
+export function saveCustomAtlasConfig(cfg) {
+  try {
+    globalThis.localStorage?.setItem(ATLAS_CUSTOM_STORAGE_KEY, JSON.stringify(normalizeAtlasConfig(cfg)));
   } catch {
     // Ignore storage errors in restricted browsing modes
   }
@@ -720,10 +739,21 @@ export function mountAtlasCustomizer(
   if (!containerEl) return null;
 
   let config = normalizeAtlasConfig(initialConfig || (persist ? loadSavedAtlasConfig() : null));
+  let savedCustomConfig = persist ? loadSavedCustomAtlasConfig() : null;
+  if (matchAtlasPresetId(config) === null) {
+    savedCustomConfig = cloneAtlasConfig(config);
+    if (persist) saveCustomAtlasConfig(savedCustomConfig);
+  }
   let currentMetrics = metrics;
   let selectedSlot = 't1_left';
+  let pendingPresetId = null;
 
-  function emitChange() {
+  function emitChange({ fromSlotEdit = false } = {}) {
+    pendingPresetId = null;
+    if (fromSlotEdit && matchAtlasPresetId(config) === null) {
+      savedCustomConfig = cloneAtlasConfig(config);
+      if (persist) saveCustomAtlasConfig(savedCustomConfig);
+    }
     if (persist) {
       saveAtlasConfig(config);
     }
@@ -818,6 +848,7 @@ export function mountAtlasCustomizer(
 
   function render() {
     const activePreset = matchAtlasPresetId(config);
+    const isCustomActive = activePreset === null;
     const presetBtns = ATLAS_PRESETS.map(
       (p) => `
       <button type="button" class="atlas-preset-btn ${activePreset === p.id ? 'atlas-preset-btn--active' : ''}"
@@ -827,18 +858,45 @@ export function mountAtlasCustomizer(
     `,
     ).join('');
 
+    const customBtn = savedCustomConfig
+      ? `
+      <button type="button" class="atlas-preset-btn ${isCustomActive ? 'atlas-preset-btn--active' : ''}"
+              data-atlas-preset="custom" aria-pressed="${isCustomActive ? 'true' : 'false'}">
+        Custom
+      </button>
+    `
+      : '';
+
+    const pendingPreset = pendingPresetId ? ATLAS_PRESETS.find((p) => p.id === pendingPresetId) : null;
+    const confirmBar = pendingPreset
+      ? `
+      <div class="atlas-preset-confirm" role="alert">
+        <span>Switch to <strong>${pendingPreset.label}</strong>? Your edits will be replaced (still saved under Custom).</span>
+        <div class="atlas-preset-confirm__actions">
+          <button type="button" class="atlas-preset-confirm__yes" data-atlas-confirm-preset="${pendingPreset.id}">
+            Switch
+          </button>
+          <button type="button" class="atlas-preset-confirm__no" data-atlas-cancel-preset>
+            Cancel
+          </button>
+        </div>
+      </div>
+    `
+      : '';
+
     containerEl.innerHTML = `
       <div class="atlas-customizer">
-        <div class="atlas-customizer__presets">
-          <span class="atlas-customizer__eyebrow">Click any slot to customize</span>
-          <div class="atlas-preset-row">${presetBtns}</div>
-        </div>
         <div class="atlas-customizer__stage">
           ${renderAtlasBlueprintSvg(config, currentMetrics, selectedSlot)}
         </div>
         <div class="atlas-inspector" role="region" aria-label="Selected slot controls">
           ${renderInspectorHtml()}
         </div>
+        <div class="atlas-customizer__presets">
+          <span class="atlas-inspector__label">Presets</span>
+          <div class="atlas-preset-row">${presetBtns}${customBtn}</div>
+        </div>
+        ${confirmBar}
       </div>
     `;
   }
@@ -846,15 +904,51 @@ export function mountAtlasCustomizer(
   function handleSlotSelect(slotKey) {
     if (!ATLAS_SLOT_KEYS.includes(slotKey)) return;
     selectedSlot = slotKey;
+    pendingPresetId = null;
     render();
   }
 
   containerEl.addEventListener('click', (e) => {
-    const presetBtn = e.target.closest('[data-atlas-preset]');
-    if (presetBtn) {
-      const preset = ATLAS_PRESETS.find((p) => p.id === presetBtn.dataset.atlasPreset);
+    const confirmBtn = e.target.closest('[data-atlas-confirm-preset]');
+    if (confirmBtn) {
+      const preset = ATLAS_PRESETS.find((p) => p.id === confirmBtn.dataset.atlasConfirmPreset);
       if (preset) {
         config = cloneAtlasConfig(preset.config);
+        pendingPresetId = null;
+        render();
+        emitChange();
+      }
+      return;
+    }
+
+    if (e.target.closest('[data-atlas-cancel-preset]')) {
+      pendingPresetId = null;
+      render();
+      return;
+    }
+
+    const presetBtn = e.target.closest('[data-atlas-preset]');
+    if (presetBtn) {
+      const targetId = presetBtn.dataset.atlasPreset;
+      if (targetId === 'custom') {
+        if (savedCustomConfig) {
+          config = cloneAtlasConfig(savedCustomConfig);
+          pendingPresetId = null;
+          render();
+          emitChange();
+        }
+        return;
+      }
+
+      const preset = ATLAS_PRESETS.find((p) => p.id === targetId);
+      if (preset) {
+        if (matchAtlasPresetId(config) === null) {
+          pendingPresetId = preset.id;
+          render();
+          return;
+        }
+        config = cloneAtlasConfig(preset.config);
+        pendingPresetId = null;
         render();
         emitChange();
       }
@@ -870,32 +964,32 @@ export function mountAtlasCustomizer(
     const topTypeBtn = e.target.closest('[data-atlas-top-type]');
     if (topTypeBtn && (selectedSlot === 'top_left' || selectedSlot === 'top_right')) {
       config[selectedSlot].type = topTypeBtn.dataset.atlasTopType;
+      emitChange({ fromSlotEdit: true });
       render();
-      emitChange();
       return;
     }
 
     const angleBtn = e.target.closest('[data-atlas-sloper-angle]');
     if (angleBtn && (selectedSlot === 'top_left' || selectedSlot === 'top_right')) {
       config[selectedSlot].angle = Number(angleBtn.dataset.atlasSloperAngle);
+      emitChange({ fromSlotEdit: true });
       render();
-      emitChange();
       return;
     }
 
     const depthBtn = e.target.closest('[data-atlas-depth]');
     if (depthBtn && selectedSlot !== 'top_left' && selectedSlot !== 'top_right') {
       config[selectedSlot].depth = Number(depthBtn.dataset.atlasDepth);
+      emitChange({ fromSlotEdit: true });
       render();
-      emitChange();
       return;
     }
 
     const profBtn = e.target.closest('[data-atlas-profile]');
     if (profBtn && selectedSlot !== 'top_left' && selectedSlot !== 'top_right') {
       config[selectedSlot].profile = profBtn.dataset.atlasProfile;
+      emitChange({ fromSlotEdit: true });
       render();
-      emitChange();
     }
   });
 

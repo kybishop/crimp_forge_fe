@@ -6,10 +6,12 @@ import {
   createDefaultAtlasConfig,
   formatAtlasSummary,
   loadSavedAtlasConfig,
+  loadSavedCustomAtlasConfig,
   matchAtlasPresetId,
   normalizeAtlasConfig,
   renderAtlasBlueprintSvg,
   saveAtlasConfig,
+  saveCustomAtlasConfig,
 } from '../src/ui/atlasCustomizer.js';
 
 // 1. Default config matches All-Arounder preset and enforces 3-point mount
@@ -59,5 +61,8 @@ globalThis.localStorage = {
 saveAtlasConfig(custom);
 const reloaded = loadSavedAtlasConfig();
 assert.deepEqual(reloaded, custom);
+
+saveCustomAtlasConfig(custom);
+assert.deepEqual(loadSavedCustomAtlasConfig(), custom);
 
 console.log('verify_atlas_customizer: all assertions passed');
