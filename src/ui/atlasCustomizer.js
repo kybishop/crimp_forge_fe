@@ -98,7 +98,7 @@ export const ATLAS_PRESETS = [
     id: 'stepped_and_flat',
     label: 'Stepped + Classic',
     config: {
-      top_left: { type: 'flat', angle: 24 },
+      top_left: { type: 'jug', angle: 24 },
       top_right: { type: 'sloper', angle: 24 },
       t1_left: { depth: 25, profile: 'stepped' },
       t1_right: { depth: 20, profile: 'flat' },
@@ -200,13 +200,21 @@ export function matchAtlasPresetId(cfg) {
   return null;
 }
 
+export function getTopSlotDepthMm(slotKey, rawCfg, typeOverride = null) {
+  const cfg = normalizeAtlasConfig(rawCfg);
+  const t1Key = slotKey === 'top_left' ? 't1_left' : 't1_right';
+  const colT1Z = Math.max(30, 8 + cfg[t1Key].depth);
+  const type = typeOverride || cfg[slotKey]?.type || 'jug';
+  return type === 'flat' ? colT1Z : Math.max(colT1Z, 45);
+}
+
 export function formatSlotBadge(slotKey, rawCfg) {
   const cfg = normalizeAtlasConfig(rawCfg);
   const s = cfg[slotKey];
   if (!s) return '';
   if (slotKey === 'top_left' || slotKey === 'top_right') {
-    if (s.type === 'sloper') return `${s.angle}° Sloper`;
-    if (s.type === 'flat') return 'Flat Edge';
+    if (s.type === 'sloper') return `${s.angle}° Sloper (${getTopSlotDepthMm(slotKey, cfg, 'sloper')}mm)`;
+    if (s.type === 'flat') return `Flat Edge (${getTopSlotDepthMm(slotKey, cfg, 'flat')}mm)`;
     return 'Bubble Jug';
   }
   const profLabel = ATLAS_INNER_PROFILES.find((p) => p.id === s.profile)?.label || s.profile;
@@ -463,8 +471,9 @@ function topSlotProfileY(slotCfg, wyBase, t1dy) {
   };
 }
 
-function buildTopZone3DSvg(slotKey, wx0, wyBase, w, slotCfg, topDx, topDy, t1dx, t1dy, isSelected, idPrefix) {
-  const labelText = formatSlotBadge(slotKey, { [slotKey]: slotCfg });
+function buildTopZone3DSvg(slotKey, wx0, wyBase, w, cfg, topDx, topDy, t1dx, t1dy, isSelected, idPrefix) {
+  const slotCfg = cfg[slotKey];
+  const labelText = formatSlotBadge(slotKey, cfg);
   const topStroke = isSelected ? '#e06338' : '#4a453e';
   const topStrokeW = isSelected ? 2.1 : 0.9;
 
@@ -652,7 +661,7 @@ export function renderAtlasBlueprintSvg(rawCfg, metrics = null, selectedSlot = '
     wx,
     wyBase,
     topSlotW,
-    cfg.top_left,
+    cfg,
     topLdx,
     topLdy,
     t1dx,
@@ -665,7 +674,7 @@ export function renderAtlasBlueprintSvg(rawCfg, metrics = null, selectedSlot = '
     wrStart,
     wyBase,
     topSlotW,
-    cfg.top_right,
+    cfg,
     topRdx,
     topRdy,
     t1dx,
@@ -803,7 +812,7 @@ export function renderAtlasBlueprintSvg(rawCfg, metrics = null, selectedSlot = '
       ${p2L}
       ${p2R}
 
-      <!-- 3-Point Triangle Counterbored Bolt Holes -->
+      <!-- 4-Point Counterbored Bolt Holes -->
       ${boltsSvg}
     </svg>
   `;
@@ -853,14 +862,18 @@ export function mountAtlasCustomizer(
     const slot = config[selectedSlot];
 
     if (meta.zone === 'top') {
-      const typeBtns = ATLAS_TOP_TYPES.map(
-        (t) => `
+      const typeBtns = ATLAS_TOP_TYPES.map((t) => {
+        const chipLabel =
+          t.id === 'flat' || t.id === 'sloper'
+            ? `${t.label} (${getTopSlotDepthMm(selectedSlot, config, t.id)}mm)`
+            : t.label;
+        return `
         <button type="button" class="atlas-chip ${slot.type === t.id ? 'atlas-chip--active' : ''}"
                 data-atlas-top-type="${t.id}" aria-pressed="${slot.type === t.id ? 'true' : 'false'}">
-          ${t.label}
+          ${chipLabel}
         </button>
-      `,
-      ).join('');
+      `;
+      }).join('');
 
       const angleRow =
         slot.type === 'sloper'

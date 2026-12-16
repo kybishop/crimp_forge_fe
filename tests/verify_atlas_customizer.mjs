@@ -5,6 +5,8 @@ import {
   ATLAS_TIER2_DEPTHS,
   createDefaultAtlasConfig,
   formatAtlasSummary,
+  formatSlotBadge,
+  getTopSlotDepthMm,
   loadSavedAtlasConfig,
   loadSavedCustomAtlasConfig,
   matchAtlasPresetId,
@@ -37,6 +39,21 @@ assert.equal(shallowT1.t2_right.depth, 10);
 const shallowSvg = renderAtlasBlueprintSvg(shallowT1, null, 't1_right', 'atlas-shallow');
 assert.ok(!shallowSvg.includes('NaN'), 'shallow Tier 1 SVG must never contain NaN');
 
+// 1c. Dynamic top-slot depths (Flat Edge tracks column Tier 1 Z floored at 30 mm; Sloper/Jug use 45 mm hood)
+assert.equal(getTopSlotDepthMm('top_left', def, 'flat'), 38); // 8 + 30
+assert.equal(getTopSlotDepthMm('top_right', def, 'flat'), 30); // max(30, 8 + 20)
+assert.equal(getTopSlotDepthMm('top_right', def, 'sloper'), 45);
+assert.equal(formatSlotBadge('top_right', def), '24° Sloper (45mm)');
+assert.equal(
+  formatSlotBadge('top_left', {
+    ...def,
+    top_left: { type: 'flat', angle: 24 },
+    t1_left: { depth: 25, profile: 'stepped' },
+  }),
+  'Flat Edge (33mm)',
+);
+assert.equal(ATLAS_PRESETS.find((p) => p.id === 'stepped_and_flat')?.config.top_left.type, 'jug');
+
 // 2. Single-digit Tier 2 depths (10..6 mm) & pockets normalize cleanly; invalid values (incl. 40 deg) fall back
 const custom = normalizeAtlasConfig({
   top_left: { type: 'sloper', angle: 35 },
@@ -59,7 +76,7 @@ assert.equal(matchAtlasPresetId(custom), null);
 
 // 3. Summary & SVG render cleanly with all 6 interactive slots, zero NaN, and unique idPrefix
 const summary = formatAtlasSummary(custom);
-assert.ok(summary.includes('35° Sloper'));
+assert.ok(summary.includes('35° Sloper (45mm)'));
 assert.ok(summary.includes('6/7 mm'));
 assert.ok(!summary.includes('4-Point'));
 
