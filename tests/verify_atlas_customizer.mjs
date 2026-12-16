@@ -35,17 +35,25 @@ assert.equal(clamped.t1_right.depth, 10);
 assert.equal(clamped.t2_left.depth, 10);
 assert.equal(clamped.t2_right.depth, 10);
 
+const noAdjust = applyAtlasSlotDepth(def, 't1_left', 25);
+assert.equal(noAdjust.config.t1_left.depth, 25);
+assert.deepEqual(noAdjust.adjusted, []);
+assert.equal(noAdjust.confirmPrompt, '');
+assert.equal(noAdjust.notice, '');
+
 const dropT1 = applyAtlasSlotDepth(def, 't1_right', 10);
 assert.equal(dropT1.config.t1_right.depth, 10);
 assert.equal(dropT1.config.t2_left.depth, 10);
 assert.equal(dropT1.config.t2_right.depth, 10);
 assert.deepEqual(dropT1.adjusted, ['Lower Left']);
+assert.ok(dropT1.confirmPrompt.includes('Setting Upper Right to 10 mm will reduce Lower Left to 10 mm'));
 assert.ok(dropT1.notice.includes('Lower Left adjusted to 10 mm'));
 
 const raiseT2 = applyAtlasSlotDepth(dropT1.config, 't2_right', 15);
 assert.equal(raiseT2.config.t2_right.depth, 15);
 assert.equal(raiseT2.config.t1_right.depth, 15);
 assert.deepEqual(raiseT2.adjusted, ['Upper Right']);
+assert.ok(raiseT2.confirmPrompt.includes('Setting Lower Right to 15 mm will raise Upper Right to 15 mm'));
 assert.ok(raiseT2.notice.includes('Upper Right raised to 15 mm'));
 
 // 2. Single-digit Tier 2 depths (10..6 mm) & pockets normalize cleanly; invalid values fall back

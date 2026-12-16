@@ -5416,9 +5416,19 @@ h3 {
   border-radius: var(--radius-sm);
 }
 
-.atlas-chip--auto-adjust {
-  border-style: dashed;
-  color: var(--text-muted);
+.atlas-depth-confirm {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 2px;
+  padding: 9px 11px;
+  font-size: 0.77rem;
+  line-height: 1.38;
+  color: var(--text);
+  background: var(--ochre-soft);
+  border: 1px solid rgba(150, 90, 20, 0.35);
+  border-radius: var(--radius-sm);
 }
 
 .atlas-depth-notice {
@@ -5596,6 +5606,18 @@ h3 {
   background: var(--accent);
   border-color: var(--accent);
   color: #ffffff;
+}
+
+.atlas-chip--auto-adjust {
+  border-style: dashed;
+  color: var(--text-muted);
+}
+
+.atlas-chip--pending {
+  border-style: solid;
+  border-color: var(--ochre);
+  background: var(--ochre-soft);
+  color: var(--ochre);
 }
 
 .atlas-alpha-callout {
