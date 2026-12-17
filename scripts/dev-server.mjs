@@ -149,6 +149,7 @@ function resolveFilePath(urlPath) {
   if (decoded.includes('\0')) return null;
 
   if (decoded === '/' || decoded === '') decoded = '/index.html';
+  if (decoded === '/atlas' || decoded === '/atlas/') decoded = '/atlas.html';
   if (decoded === '/scan' || decoded === '/scan/') decoded = '/scan.html';
   if (decoded === '/order' || decoded === '/order/') decoded = '/order.html';
   if (decoded === '/inserts' || decoded === '/inserts/') decoded = '/inserts.html';

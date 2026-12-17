@@ -22,7 +22,7 @@
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
 
-    <link rel="stylesheet" href="./styles.css?v=82" />
+    <link rel="stylesheet" href="./styles.css?v=87" />
   </head>
   <body>
     <header class="site-header">
@@ -54,8 +54,11 @@
             <span class="brand__name">CrimpForge</span>
           </div>
         </a>
+        <nav class="header-product-nav" aria-label="Products">
+          <a href="./" class="header-product-nav__link">Unlevel Alpha</a>
+          <a href="./atlas" class="header-product-nav__link">Atlas Hangboard</a>
+        </nav>
         <div class="header-right">
-          <a href="./" class="btn btn--ghost btn--sm">Product Overview</a>
           <div class="header-origin header-origin--visible">
             <span class="header-origin__label">Made in Asheville, NC</span>
             <button type="button" class="header-origin__flag-btn" aria-label="Made with love in Asheville, NC">
@@ -593,11 +596,41 @@
             </div>
           </div>
 
-          <!-- Custom Block Order Card -->
+          <!-- Custom Hardware Order Card (Alpha <-> Atlas Switcher) -->
           <div id="order-card" class="order-card">
+            <div class="order-product-tabs" role="tablist" aria-label="Choose custom hardware">
+              <button
+                id="order-tab-alpha"
+                type="button"
+                role="tab"
+                class="order-product-tabs__btn order-product-tabs__btn--active"
+                data-order-product="alpha"
+                aria-selected="true"
+                aria-controls="order-alpha-copy"
+                tabindex="0"
+              >
+                <span class="order-product-tabs__name">Unlevel Alpha</span>
+                <span class="order-product-tabs__meta">Portable Pull Block · <strong>$110</strong></span>
+              </button>
+              <button
+                id="order-tab-atlas"
+                type="button"
+                role="tab"
+                class="order-product-tabs__btn"
+                data-order-product="atlas"
+                aria-selected="false"
+                aria-controls="order-atlas-copy"
+                tabindex="-1"
+              >
+                <span class="order-product-tabs__name">Atlas Hangboard</span>
+                <span class="order-product-tabs__meta">6-Slot Modular Hangboard · <strong>$249</strong></span>
+              </button>
+            </div>
+
             <div class="order-card__layout">
               <!-- Unlevel Alpha Product Photo Carousel Placeholder -->
               <div
+                id="order-alpha-media"
                 class="order-carousel-placeholder"
                 role="region"
                 aria-label="Unlevel Alpha product gallery placeholder"
@@ -644,8 +677,13 @@
                 </div>
               </div>
 
+              <!-- Atlas Hangboard Interactive 6-Slot Customizer -->
+              <div id="order-atlas-media" class="order-atlas-media" hidden>
+                <div id="scan-atlas-customizer"></div>
+              </div>
+
               <div class="order-card__details">
-                <div>
+                <div id="order-alpha-copy">
                   <div class="order-card__head">
                     <div>
                       <h3>Your Custom Unlevel Alpha - <span class="order-card__price">$110</span></h3>
@@ -674,7 +712,46 @@
                       <span><strong>Free Continental US Shipping:</strong> USPS Ground Advantage (3–5 days)</span>
                     </li>
                   </ul>
+                </div>
 
+                <div id="order-atlas-copy" hidden>
+                  <div class="order-card__head">
+                    <div>
+                      <h3>Your Custom Atlas Hangboard - <span class="order-card__price">$249</span></h3>
+                      <p id="order-atlas-summary" class="panel-sub">
+                        Custom Left + Right split hangboard in carbon-reinforced composite.
+                      </p>
+                    </div>
+                  </div>
+
+                  <ul class="order-stack" aria-label="What is included with your custom hangboard">
+                    <li>
+                      <span class="order-stack__check" aria-hidden="true">✓</span>
+                      <span
+                        ><strong>Custom Split Hangboard Pair:</strong> Left + Right halves stepped to your scan</span
+                      >
+                    </li>
+                    <li>
+                      <span class="order-stack__check" aria-hidden="true">✓</span>
+                      <span
+                        ><strong>6 Configurable Hold Slots:</strong> jug, sloper, flat, stepped, rounded, or
+                        pockets</span
+                      >
+                    </li>
+                    <li>
+                      <span class="order-stack__check" aria-hidden="true">✓</span>
+                      <span
+                        ><strong>Staggered Tier Depth:</strong> keeps wrists clear on lower holds and micro-edges</span
+                      >
+                    </li>
+                    <li>
+                      <span class="order-stack__check" aria-hidden="true">✓</span>
+                      <span><strong>Free Continental US Shipping:</strong> USPS Ground Advantage (3–5 days)</span>
+                    </li>
+                  </ul>
+                </div>
+
+                <div>
                   <!-- Guarantee Qualification Status -->
                   <div id="order-guarantee" class="order-guarantee order-guarantee--pending">
                     <div class="order-guarantee__icon" aria-hidden="true">
@@ -845,6 +922,8 @@
       <div class="container footer-inner">
         <span>CrimpForge · Custom Stepped Climbing Blocks</span>
         <nav class="footer-links" aria-label="Legal and support">
+          <a href="./">Unlevel Alpha</a>
+          <a href="./atlas">Atlas Hangboard</a>
           <a href="./inserts">Insert Kits</a>
           <a href="./terms">Terms &amp; Safety</a>
           <a href="./privacy">Privacy</a>
@@ -966,6 +1045,6 @@
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <script type="module" src="./src/main.js?v=82"></script>
+    <script type="module" src="./src/main.js?v=84"></script>
   </body>
 </html>
