@@ -650,14 +650,21 @@ export function renderAtlasBlueprintSvg(rawCfg, metrics = null, selectedSlot = '
   const boltLowerR = { cx: t2RightX + slotW / 2, cy: t2Y + tierH + 22, dz: Math.max(4, t2Thick - 8) };
 
   const boltsSvg = [boltUpperL, boltUpperR, boltLowerL, boltLowerR]
-    .map((b) => {
-      const bdx = Math.max(-4.2, -b.dz * KX * 0.22);
-      const bdy = Math.max(-2.8, -b.dz * KY * 0.22);
+    .map((b, idx) => {
+      const bdx = Math.max(-3.0, -b.dz * KX * 0.16);
+      const bdy = Math.max(-1.9, -b.dz * KY * 0.16);
+      const clipId = `${idPrefix}-clip-bolt-${idx}`;
+      clipDefs.push(
+        `<clipPath id="${clipId}"><circle cx="${b.cx.toFixed(1)}" cy="${b.cy.toFixed(1)}" r="7.3" /></clipPath>`,
+      );
       return `
         <g aria-hidden="true">
-          <circle cx="${b.cx.toFixed(1)}" cy="${b.cy.toFixed(1)}" r="7.5" fill="#171614" stroke="#4d4740" stroke-width="1" />
-          <circle cx="${(b.cx + bdx * 0.5).toFixed(1)}" cy="${(b.cy + bdy * 0.5).toFixed(1)}" r="5.5" fill="#0e0d0c" />
-          <circle cx="${(b.cx + bdx).toFixed(1)}" cy="${(b.cy + bdy).toFixed(1)}" r="2.3" fill="#050505" stroke="#2f2c27" stroke-width="0.7" />
+          <circle cx="${b.cx.toFixed(1)}" cy="${b.cy.toFixed(1)}" r="7.5" fill="#171614" />
+          <g clip-path="url(#${clipId})">
+            <circle cx="${(b.cx + bdx * 0.5).toFixed(1)}" cy="${(b.cy + bdy * 0.5).toFixed(1)}" r="5.5" fill="#0e0d0c" />
+            <circle cx="${(b.cx + bdx).toFixed(1)}" cy="${(b.cy + bdy).toFixed(1)}" r="2.3" fill="#050505" stroke="#2f2c27" stroke-width="0.7" />
+          </g>
+          <circle cx="${b.cx.toFixed(1)}" cy="${b.cy.toFixed(1)}" r="7.5" fill="none" stroke="#4d4740" stroke-width="1" />
         </g>
       `;
     })
