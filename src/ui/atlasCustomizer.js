@@ -480,29 +480,27 @@ function buildTopZone3DSvg(slotKey, wx0, wyBase, w, cfg, topDx, topDy, t1dx, t1d
   const fx0 = wx0 + topDx;
   const fx1 = wx0 + w + topDx;
   const { backY, frontY } = topSlotProfileY(slotCfg, wyBase, topDy);
-  const frontBotY = wyBase + topDy + 2;
-  const f1y = wyBase + t1dy;
+  const frontBotY = wyBase + topDy;
 
   const crownLift = slotCfg.type === 'jug' ? -6 : 0;
-  const underHood =
+  const hoodRim =
     topDx > t1dx + 0.5
-      ? `<polygon points="${fx0.toFixed(1)},${frontBotY.toFixed(1)} ${fx1.toFixed(1)},${frontBotY.toFixed(1)} ${(wx0 + w + t1dx).toFixed(1)},${(f1y + 2).toFixed(1)} ${(wx0 + t1dx).toFixed(1)},${(f1y + 2).toFixed(1)}"
-                  fill="url(#${idPrefix}-ramp-grad)" stroke="#3e3933" stroke-width="0.7" stroke-linejoin="round" />`
+      ? `<line x1="${fx0.toFixed(1)}" y1="${frontBotY.toFixed(1)}" x2="${fx1.toFixed(1)}" y2="${frontBotY.toFixed(1)}" stroke="#161412" stroke-width="1.2" />`
       : '';
   let shapeMarkup = '';
   if (slotCfg.type === 'jug') {
     shapeMarkup = `
-      ${underHood}
       <path d="M ${fx0.toFixed(1)} ${frontY.toFixed(1)} Q ${(fx0 + w / 2).toFixed(1)} ${(frontY + crownLift).toFixed(1)} ${fx1.toFixed(1)} ${frontY.toFixed(1)} L ${fx1.toFixed(1)} ${frontBotY.toFixed(1)} L ${fx0.toFixed(1)} ${frontBotY.toFixed(1)} Z"
             fill="url(#${idPrefix}-jug-front)" stroke="none" />
+      ${hoodRim}
       <path d="M ${wx0.toFixed(1)} ${backY.toFixed(1)} Q ${(wx0 + w / 2).toFixed(1)} ${(backY + crownLift).toFixed(1)} ${(wx0 + w).toFixed(1)} ${backY.toFixed(1)} L ${fx1.toFixed(1)} ${frontY.toFixed(1)} Q ${(fx0 + w / 2).toFixed(1)} ${(frontY + crownLift).toFixed(1)} ${fx0.toFixed(1)} ${frontY.toFixed(1)} Z"
             fill="url(#${idPrefix}-jug-top)" stroke="${topStroke}" stroke-width="${topStrokeW}" stroke-linejoin="round" />
     `;
   } else if (slotCfg.type === 'sloper') {
     shapeMarkup = `
-      ${underHood}
       <polygon points="${fx0.toFixed(1)},${frontY.toFixed(1)} ${fx1.toFixed(1)},${frontY.toFixed(1)} ${fx1.toFixed(1)},${frontBotY.toFixed(1)} ${fx0.toFixed(1)},${frontBotY.toFixed(1)}"
                fill="url(#${idPrefix}-t1-face)" stroke="none" />
+      ${hoodRim}
       <polygon points="${wx0.toFixed(1)},${backY.toFixed(1)} ${(wx0 + w).toFixed(1)},${backY.toFixed(1)} ${fx1.toFixed(1)},${frontY.toFixed(1)} ${fx0.toFixed(1)},${frontY.toFixed(1)}"
                fill="url(#${idPrefix}-sloper-top)" stroke="${topStroke}" stroke-width="${topStrokeW}" stroke-linejoin="round" />
     `;
@@ -602,13 +600,13 @@ export function renderAtlasBlueprintSvg(rawCfg, metrics = null, selectedSlot = '
   const leftTopProf = topSlotProfileY(cfg.top_left, wyBase, topLdy);
   const rightTopProf = topSlotProfileY(cfg.top_right, wyBase, topRdy);
   const fTopLx = wx + topLdx;
-  const fTopLBotY = wyBase + topLdy + 2;
+  const fTopLBotY = wyBase + topLdy;
+  const hasLeftHood = topLThick > t1LThick + 0.5;
 
-  // Single continuous watertight LEFT outer side wall (includes 45 mm hood step when Jug/Sloper)
-  const hoodSideStep =
-    topLThick > t1LThick + 0.5
-      ? `L ${fTopLx.toFixed(1)} ${leftTopProf.frontY.toFixed(1)} L ${fTopLx.toFixed(1)} ${fTopLBotY.toFixed(1)} L ${f1Lx.toFixed(1)} ${(f1Ly + 2).toFixed(1)}`
-      : `L ${f1Lx.toFixed(1)} ${leftTopProf.frontY.toFixed(1)}`;
+  // Single continuous watertight LEFT outer side wall (clean 3D hood step when Jug/Sloper)
+  const hoodSideStep = hasLeftHood
+    ? `L ${fTopLx.toFixed(1)} ${leftTopProf.frontY.toFixed(1)} L ${fTopLx.toFixed(1)} ${fTopLBotY.toFixed(1)} L ${f1Lx.toFixed(1)} ${fTopLBotY.toFixed(1)}`
+    : `L ${f1Lx.toFixed(1)} ${leftTopProf.frontY.toFixed(1)}`;
   const leftSideWall = `
     <path d="M ${wx.toFixed(1)} ${leftTopProf.backY.toFixed(1)} ${hoodSideStep} L ${f1Lx.toFixed(1)} ${f1LRampY.toFixed(1)} L ${f2x.toFixed(1)} ${f2TopY.toFixed(1)} L ${f2x.toFixed(1)} ${(f2BotY - 12).toFixed(1)} Q ${f2x.toFixed(1)} ${(f2BotY - 2).toFixed(1)} ${(f2x + 8).toFixed(1)} ${f2BotY.toFixed(1)} L ${(wx + 8).toFixed(1)} ${(wyBase + bh).toFixed(1)} Q ${wx.toFixed(1)} ${(wyBase + bh - 2).toFixed(1)} ${wx.toFixed(1)} ${(wyBase + bh - 12).toFixed(1)} Z"
           fill="url(#${idPrefix}-side-wall)" stroke="#4a443d" stroke-width="1.0" stroke-linejoin="round" />
@@ -630,16 +628,19 @@ export function renderAtlasBlueprintSvg(rawCfg, metrics = null, selectedSlot = '
              fill="url(#${idPrefix}-ramp-grad)" stroke="#3e3933" stroke-width="0.9" stroke-linejoin="round" />
   `;
 
-  // Per-column Tier 1 front face + smooth center divider depth transition quad
+  // Per-column Tier 1 front face + smooth center divider depth transition quad (no stray top border under hood)
   const t1CenterFill =
     t1LThick > t1RThick + 0.5 ? '#23211e' : t1RThick > t1LThick + 0.5 ? '#3a3630' : `url(#${idPrefix}-t1-face)`;
+  const t1LeftTopY = hasLeftHood ? fTopLBotY : f1Ly + topH;
   const tier1FrontFace = `
-    <polygon points="${f1Lx.toFixed(1)},${(f1Ly + topH).toFixed(1)} ${(wlEnd + t1Ldx).toFixed(1)},${(f1Ly + topH).toFixed(1)} ${(wlEnd + t1Ldx).toFixed(1)},${f1LRampY.toFixed(1)} ${f1Lx.toFixed(1)},${f1LRampY.toFixed(1)}"
-             fill="url(#${idPrefix}-t1-face)" stroke="#4e4841" stroke-width="1.0" stroke-linejoin="round" />
+    <polygon points="${f1Lx.toFixed(1)},${t1LeftTopY.toFixed(1)} ${(wlEnd + t1Ldx).toFixed(1)},${(f1Ly + topH).toFixed(1)} ${(wlEnd + t1Ldx).toFixed(1)},${f1LRampY.toFixed(1)} ${f1Lx.toFixed(1)},${f1LRampY.toFixed(1)}"
+             fill="url(#${idPrefix}-t1-face)" stroke="none" />
     <polygon points="${(wrStart + t1Rdx).toFixed(1)},${(f1Ry + topH).toFixed(1)} ${(f1Rx + bw).toFixed(1)},${(f1Ry + topH).toFixed(1)} ${(f1Rx + bw).toFixed(1)},${f1RRampY.toFixed(1)} ${(wrStart + t1Rdx).toFixed(1)},${f1RRampY.toFixed(1)}"
-             fill="url(#${idPrefix}-t1-face)" stroke="#4e4841" stroke-width="1.0" stroke-linejoin="round" />
+             fill="url(#${idPrefix}-t1-face)" stroke="none" />
     <polygon points="${(wlEnd + t1Ldx).toFixed(1)},${(f1Ly + topH).toFixed(1)} ${(wrStart + t1Rdx).toFixed(1)},${(f1Ry + topH).toFixed(1)} ${(wrStart + t1Rdx).toFixed(1)},${f1RRampY.toFixed(1)} ${(wlEnd + t1Ldx).toFixed(1)},${f1LRampY.toFixed(1)}"
-             fill="${t1CenterFill}" stroke="#46413b" stroke-width="0.7" stroke-linejoin="round" />
+             fill="${t1CenterFill}" stroke="none" />
+    <path d="M ${f1Lx.toFixed(1)} ${t1LeftTopY.toFixed(1)} L ${f1Lx.toFixed(1)} ${f1LRampY.toFixed(1)} L ${(wlEnd + t1Ldx).toFixed(1)} ${f1LRampY.toFixed(1)} L ${(wrStart + t1Rdx).toFixed(1)} ${f1RRampY.toFixed(1)} L ${(f1Rx + bw).toFixed(1)} ${f1RRampY.toFixed(1)} L ${(f1Rx + bw).toFixed(1)} ${(f1Ry + topH).toFixed(1)}"
+          fill="none" stroke="#4e4841" stroke-width="1.0" stroke-linejoin="round" />
   `;
 
   // 4-point counterbored bolt holes (2 upper + 2 lower nested under Tier 2 shelves, matching unlevel_atlas.scad)
@@ -667,17 +668,16 @@ export function renderAtlasBlueprintSvg(rawCfg, metrics = null, selectedSlot = '
   const frY = rightTopProf.frontY;
   const blY = leftTopProf.backY;
   const brY = rightTopProf.backY;
-  const fTopLBot = wyBase + topLdy + 2;
-  const fTopRBot = wyBase + topRdy + 2;
-  const blendUnderHood =
+  const fTopLBot = wyBase + topLdy;
+  const fTopRBot = wyBase + topRdy;
+  const blendHoodRim =
     topLdx > t1Ldx + 0.5 || topRdx > t1Rdx + 0.5
-      ? `<polygon points="${(wlEnd + topLdx).toFixed(1)},${fTopLBot.toFixed(1)} ${(wrStart + topRdx).toFixed(1)},${fTopRBot.toFixed(1)} ${(wrStart + t1Rdx).toFixed(1)},${(f1Ry + 2).toFixed(1)} ${(wlEnd + t1Ldx).toFixed(1)},${(f1Ly + 2).toFixed(1)}"
-                  fill="url(#${idPrefix}-ramp-grad)" stroke="none" />`
+      ? `<line x1="${(wlEnd + topLdx).toFixed(1)}" y1="${fTopLBot.toFixed(1)}" x2="${(wrStart + topRdx).toFixed(1)}" y2="${fTopRBot.toFixed(1)}" stroke="#161412" stroke-width="1.2" />`
       : '';
   const topCenterBlend = `
-    ${blendUnderHood}
     <polygon points="${(wlEnd + topLdx).toFixed(1)},${flY.toFixed(1)} ${(wrStart + topRdx).toFixed(1)},${frY.toFixed(1)} ${(wrStart + topRdx).toFixed(1)},${fTopRBot.toFixed(1)} ${(wlEnd + topLdx).toFixed(1)},${fTopLBot.toFixed(1)}"
              fill="url(#${idPrefix}-t1-face)" stroke="none" />
+    ${blendHoodRim}
     <polygon points="${wlEnd.toFixed(1)},${blY.toFixed(1)} ${wrStart.toFixed(1)},${brY.toFixed(1)} ${(wrStart + topRdx).toFixed(1)},${frY.toFixed(1)} ${(wlEnd + topLdx).toFixed(1)},${flY.toFixed(1)}"
              fill="#35322d" stroke="#47423b" stroke-width="0.7" stroke-linejoin="round" />
   `;
