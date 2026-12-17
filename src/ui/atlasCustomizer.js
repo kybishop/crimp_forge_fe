@@ -487,29 +487,34 @@ function buildTopZone3DSvg(slotKey, wx0, wyBase, w, cfg, topDx, topDy, t1dx, t1d
     topDx > t1dx + 0.5
       ? `<line x1="${fx0.toFixed(1)}" y1="${frontBotY.toFixed(1)}" x2="${fx1.toFixed(1)}" y2="${frontBotY.toFixed(1)}" stroke="#161412" stroke-width="1.2" />`
       : '';
+  const outerEdgeX = slotKey === 'top_left' ? fx0 : fx1;
+  const frontOuterEdge = `<line x1="${outerEdgeX.toFixed(1)}" y1="${frontY.toFixed(1)}" x2="${outerEdgeX.toFixed(1)}" y2="${frontBotY.toFixed(1)}" stroke="#4a453e" stroke-width="0.9" />`;
   let shapeMarkup = '';
   if (slotCfg.type === 'jug') {
     shapeMarkup = `
       <path d="M ${fx0.toFixed(1)} ${frontY.toFixed(1)} Q ${(fx0 + w / 2).toFixed(1)} ${(frontY + crownLift).toFixed(1)} ${fx1.toFixed(1)} ${frontY.toFixed(1)} L ${fx1.toFixed(1)} ${frontBotY.toFixed(1)} L ${fx0.toFixed(1)} ${frontBotY.toFixed(1)} Z"
             fill="url(#${idPrefix}-jug-front)" stroke="none" />
+      ${frontOuterEdge}
       ${hoodRim}
       <path d="M ${wx0.toFixed(1)} ${backY.toFixed(1)} Q ${(wx0 + w / 2).toFixed(1)} ${(backY + crownLift).toFixed(1)} ${(wx0 + w).toFixed(1)} ${backY.toFixed(1)} L ${fx1.toFixed(1)} ${frontY.toFixed(1)} Q ${(fx0 + w / 2).toFixed(1)} ${(frontY + crownLift).toFixed(1)} ${fx0.toFixed(1)} ${frontY.toFixed(1)} Z"
-            fill="url(#${idPrefix}-jug-top)" stroke="${topStroke}" stroke-width="${topStrokeW}" stroke-linejoin="round" />
+            fill="url(#${idPrefix}-jug-top)" stroke="${topStroke}" stroke-width="${topStrokeW}" stroke-linejoin="bevel" />
     `;
   } else if (slotCfg.type === 'sloper') {
     shapeMarkup = `
       <polygon points="${fx0.toFixed(1)},${frontY.toFixed(1)} ${fx1.toFixed(1)},${frontY.toFixed(1)} ${fx1.toFixed(1)},${frontBotY.toFixed(1)} ${fx0.toFixed(1)},${frontBotY.toFixed(1)}"
                fill="url(#${idPrefix}-t1-face)" stroke="none" />
+      ${frontOuterEdge}
       ${hoodRim}
       <polygon points="${wx0.toFixed(1)},${backY.toFixed(1)} ${(wx0 + w).toFixed(1)},${backY.toFixed(1)} ${fx1.toFixed(1)},${frontY.toFixed(1)} ${fx0.toFixed(1)},${frontY.toFixed(1)}"
-               fill="url(#${idPrefix}-sloper-top)" stroke="${topStroke}" stroke-width="${topStrokeW}" stroke-linejoin="round" />
+               fill="url(#${idPrefix}-sloper-top)" stroke="${topStroke}" stroke-width="${topStrokeW}" stroke-linejoin="bevel" />
     `;
   } else {
     shapeMarkup = `
       <polygon points="${fx0.toFixed(1)},${frontY.toFixed(1)} ${fx1.toFixed(1)},${frontY.toFixed(1)} ${fx1.toFixed(1)},${frontBotY.toFixed(1)} ${fx0.toFixed(1)},${frontBotY.toFixed(1)}"
                fill="url(#${idPrefix}-t1-face)" stroke="none" />
+      ${frontOuterEdge}
       <polygon points="${wx0.toFixed(1)},${backY.toFixed(1)} ${(wx0 + w).toFixed(1)},${backY.toFixed(1)} ${fx1.toFixed(1)},${frontY.toFixed(1)} ${fx0.toFixed(1)},${frontY.toFixed(1)}"
-               fill="url(#${idPrefix}-flat-top)" stroke="${topStroke}" stroke-width="${topStrokeW}" stroke-linejoin="round" />
+               fill="url(#${idPrefix}-flat-top)" stroke="${topStroke}" stroke-width="${topStrokeW}" stroke-linejoin="bevel" />
     `;
   }
 
