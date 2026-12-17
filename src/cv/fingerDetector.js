@@ -1,3 +1,4 @@
+import { DEFAULT_FINGER_HEIGHT_MM } from '../config.js';
 import {
   applyParallaxCorrection,
   computeParallaxFactor,
@@ -24,7 +25,7 @@ export const METRIC_ROI = {
 export function detectFingers(srcRgba, srcW, srcH, calibration, options = {}) {
   const {
     handPreference = 'auto', // 'auto' | 'right' | 'left'
-    fingerHeightMm = 16,
+    fingerHeightMm = DEFAULT_FINGER_HEIGHT_MM,
     baselineAngleDeg = 0,
   } = options;
 
@@ -264,7 +265,12 @@ function estimateFingerCreaseAngle(L, w, h, yTop, valleys, pxPerMm) {
  * individual finger widths, center-to-center spacing, total 4-finger span)
  * from the 4 finger markers, applying uniform pinhole parallax compensation.
  */
-export function computeFingerMetrics(fingers, calibration, fingerHeightMm = 16, baselineAngleDeg = 0) {
+export function computeFingerMetrics(
+  fingers,
+  calibration,
+  fingerHeightMm = DEFAULT_FINGER_HEIGHT_MM,
+  baselineAngleDeg = 0,
+) {
   const ids = ['index', 'middle', 'ring', 'pinky'];
   const projected = {};
 

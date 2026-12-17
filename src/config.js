@@ -34,10 +34,10 @@ export const CARD = {
 };
 
 /**
- * Default Z-height (mm) of curled half-crimp knuckles above the table/card plane
+ * Default Z-height (mm) of curled half-crimp PIP knuckles above the table/card plane
  * used automatically for uniform pinhole parallax compensation.
  */
-export const DEFAULT_FINGER_HEIGHT_MM = 16;
+export const DEFAULT_FINGER_HEIGHT_MM = 32;
 
 /** Default smartphone main-camera 35mm-equivalent focal length when EXIF is unavailable */
 export const DEFAULT_FOCAL_LENGTH_35MM = 26;

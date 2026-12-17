@@ -1,9 +1,10 @@
-import { CARD } from '../src/config.js';
+import { CARD, DEFAULT_FINGER_HEIGHT_MM } from '../src/config.js';
 import { parseJpegExif } from '../src/cv/exif.js';
 import {
   applyParallaxCorrection,
   buildCardCalibration,
   computeHomography,
+  computeParallaxFactor,
   dist,
   invert3x3,
   orderQuadCorners,
@@ -553,6 +554,14 @@ function assertClose(actual, expected, tol, label) {
       !('perFingerZProfile' in jsonOut.parallaxCalibration),
     'Spec JSON reports clean uniform parallax calibration',
   );
+
+  // 5e. Default curled-knuckle parallax height (32 mm) and 0.75 safety clamp
+  const mDefault = computeFingerMetrics(fingers, calib);
+  assert(
+    mDefault.fingerHeightMm === DEFAULT_FINGER_HEIGHT_MM && DEFAULT_FINGER_HEIGHT_MM === 32,
+    'computeFingerMetrics defaults to DEFAULT_FINGER_HEIGHT_MM (32 mm)',
+  );
+  assertClose(computeParallaxFactor(120, 32), 0.75, 1e-6, 'Parallax factor clamps at 0.75 for very close camera');
 }
 
 // ---------------------------------------------------------------------------
