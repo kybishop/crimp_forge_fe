@@ -35,9 +35,16 @@ export const CARD = {
 
 /**
  * Default Z-height (mm) of curled half-crimp PIP knuckles above the table/card plane
- * used automatically for uniform pinhole parallax compensation.
+ * used as fallback when hand span is unavailable, plus dynamic scaling bounds.
  */
 export const DEFAULT_FINGER_HEIGHT_MM = 32;
+
+export const FINGER_HEIGHT_MODEL = {
+  /** Ratio of curled half-crimp PIP knuckle Z-height to true 4-finger span */
+  SPAN_RATIO: 0.42,
+  MIN_MM: 24,
+  MAX_MM: 42,
+};
 
 /** Default smartphone main-camera 35mm-equivalent focal length when EXIF is unavailable */
 export const DEFAULT_FOCAL_LENGTH_35MM = 26;
