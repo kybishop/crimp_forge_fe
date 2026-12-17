@@ -1,4 +1,4 @@
-import { DEFAULT_FINGER_HEIGHT_MM } from '../config.js';
+import { DEFAULT_FINGER_HEIGHT_MM, FINGER_HEIGHT_MODEL } from '../config.js';
 import {
   applyParallaxCorrection,
   computeParallaxFactor,
@@ -25,7 +25,7 @@ export const METRIC_ROI = {
 export function detectFingers(srcRgba, srcW, srcH, calibration, options = {}) {
   const {
     handPreference = 'auto', // 'auto' | 'right' | 'left'
-    fingerHeightMm = DEFAULT_FINGER_HEIGHT_MM,
+    fingerHeightMm = null,
     baselineAngleDeg = 0,
   } = options;
 
@@ -261,16 +261,32 @@ function estimateFingerCreaseAngle(L, w, h, yTop, valleys, pxPerMm) {
 }
 
 /**
+ * Estimates curled half-crimp PIP knuckle Z-height (mm) dynamically from raw
+ * table-plane 4-finger span and camera height using the closed-form solution to
+ * `dz = SPAN_RATIO * rawSpanMm * (1 - dz / cameraHeightMm)`, clamped to [24, 42] mm.
+ */
+export function estimateCurledFingerHeightMm(rawSpanMm, cameraHeightMm) {
+  if (!Number.isFinite(rawSpanMm) || rawSpanMm <= 0) {
+    return DEFAULT_FINGER_HEIGHT_MM;
+  }
+
+  const rawEstimate = FINGER_HEIGHT_MODEL.SPAN_RATIO * rawSpanMm;
+  const dz =
+    Number.isFinite(cameraHeightMm) && cameraHeightMm > 0
+      ? rawEstimate / (1 + rawEstimate / cameraHeightMm)
+      : rawEstimate;
+
+  const clamped = Math.max(FINGER_HEIGHT_MODEL.MIN_MM, Math.min(FINGER_HEIGHT_MODEL.MAX_MM, dz));
+  return Math.round(clamped * 10) / 10;
+}
+
+/**
  * Computes exact metric measurements (vertical offsets relative to middle finger,
  * individual finger widths, center-to-center spacing, total 4-finger span)
  * from the 4 finger markers, applying uniform pinhole parallax compensation.
+ * When `fingerHeightMm` is null/undefined, estimates Z-height dynamically from hand span.
  */
-export function computeFingerMetrics(
-  fingers,
-  calibration,
-  fingerHeightMm = DEFAULT_FINGER_HEIGHT_MM,
-  baselineAngleDeg = 0,
-) {
+export function computeFingerMetrics(fingers, calibration, fingerHeightMm = null, baselineAngleDeg = 0) {
   const ids = ['index', 'middle', 'ring', 'pinky'];
   const projected = {};
 
@@ -279,10 +295,34 @@ export function computeFingerMetrics(
 
   // Rotation into hand-aligned frame around the middle finger peak
   const midRaw = projectMetric(fingers.middle.imgPeak);
-  const midCorr = applyParallaxCorrection(midRaw, calibration.principalMm, calibration.cameraHeightMm, fingerHeightMm);
   const rad = (-baselineAngleDeg * Math.PI) / 180;
   const cosR = Math.cos(rad);
   const sinR = Math.sin(rad);
+
+  const rawById = {};
+  let rawSpanMm = 0;
+  for (const id of ids) {
+    const f = fingers[id];
+    const rawPeak = projectMetric(f.imgPeak);
+    const rawLeft = projectMetric(f.imgLeft);
+    const rawRight = projectMetric(f.imgRight);
+    rawById[id] = { rawPeak, rawLeft, rawRight };
+    const dx = rawRight.x - rawLeft.x;
+    const dy = rawRight.y - rawLeft.y;
+    rawSpanMm += Math.abs(dx * cosR - dy * sinR);
+  }
+
+  const effectiveFingerHeightMm =
+    typeof fingerHeightMm === 'number' && Number.isFinite(fingerHeightMm)
+      ? fingerHeightMm
+      : estimateCurledFingerHeightMm(rawSpanMm, calibration.cameraHeightMm);
+
+  const midCorr = applyParallaxCorrection(
+    midRaw,
+    calibration.principalMm,
+    calibration.cameraHeightMm,
+    effectiveFingerHeightMm,
+  );
   const rotateToHand = (pt) => {
     const dx = pt.x - midCorr.x;
     const dy = pt.y - midCorr.y;
@@ -293,19 +333,16 @@ export function computeFingerMetrics(
   };
 
   for (const id of ids) {
-    const f = fingers[id];
-    const rawPeak = projectMetric(f.imgPeak);
-    const rawLeft = projectMetric(f.imgLeft);
-    const rawRight = projectMetric(f.imgRight);
+    const { rawPeak, rawLeft, rawRight } = rawById[id];
 
     const corrPeak = rotateToHand(
-      applyParallaxCorrection(rawPeak, calibration.principalMm, calibration.cameraHeightMm, fingerHeightMm),
+      applyParallaxCorrection(rawPeak, calibration.principalMm, calibration.cameraHeightMm, effectiveFingerHeightMm),
     );
     const corrLeft = rotateToHand(
-      applyParallaxCorrection(rawLeft, calibration.principalMm, calibration.cameraHeightMm, fingerHeightMm),
+      applyParallaxCorrection(rawLeft, calibration.principalMm, calibration.cameraHeightMm, effectiveFingerHeightMm),
     );
     const corrRight = rotateToHand(
-      applyParallaxCorrection(rawRight, calibration.principalMm, calibration.cameraHeightMm, fingerHeightMm),
+      applyParallaxCorrection(rawRight, calibration.principalMm, calibration.cameraHeightMm, effectiveFingerHeightMm),
     );
 
     const widthMm = Math.abs(corrRight.x - corrLeft.x);
@@ -354,7 +391,7 @@ export function computeFingerMetrics(
   const allXs = ids.flatMap((id) => [projected[id].left.x, projected[id].right.x]);
   const totalSpanMm = Math.max(...allXs) - Math.min(...allXs);
 
-  const parallaxFactor = computeParallaxFactor(calibration.cameraHeightMm, fingerHeightMm);
+  const parallaxFactor = computeParallaxFactor(calibration.cameraHeightMm, effectiveFingerHeightMm);
   const parallaxPct = (parallaxFactor - 1) * 100;
 
   return {
@@ -365,7 +402,7 @@ export function computeFingerMetrics(
     centerSpacingMm,
     totalSpanMm,
     cameraHeightMm: calibration.cameraHeightMm,
-    fingerHeightMm,
+    fingerHeightMm: effectiveFingerHeightMm,
     baselineAngleDeg,
     parallaxPct,
   };

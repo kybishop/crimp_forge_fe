@@ -12,7 +12,7 @@ import {
   warpRegionToMetric,
 } from '../src/cv/homography.js';
 import { detectCardQuad } from '../src/cv/cardDetector.js';
-import { computeFingerMetrics, detectFingers } from '../src/cv/fingerDetector.js';
+import { computeFingerMetrics, detectFingers, estimateCurledFingerHeightMm } from '../src/cv/fingerDetector.js';
 import { evaluateLiveCameraFrame, evaluatePhotoQuality } from '../src/cv/qualityScore.js';
 import { combineShotMetrics } from '../src/cv/multiShot.js';
 import { formatOpenScad, formatSpecJson, formatSpecText, formatVal } from '../src/ui/exporter.js';
@@ -555,11 +555,22 @@ function assertClose(actual, expected, tol, label) {
     'Spec JSON reports clean uniform parallax calibration',
   );
 
-  // 5e. Default curled-knuckle parallax height (32 mm) and 0.75 safety clamp
-  const mDefault = computeFingerMetrics(fingers, calib);
+  // 5e. Dynamic curled-knuckle parallax height scaling by hand span + bounds clamp
+  const mDynamic = computeFingerMetrics(fingers, calib);
+  // Test hand has rawSpanMm = 18 + 20 + 18 + 15 = 71 mm at camH = 250 mm => ~26.6 mm
+  assertClose(mDynamic.fingerHeightMm, 26.6, 0.2, 'Dynamic curled-knuckle Z scales with hand span');
   assert(
-    mDefault.fingerHeightMm === DEFAULT_FINGER_HEIGHT_MM && DEFAULT_FINGER_HEIGHT_MM === 32,
-    'computeFingerMetrics defaults to DEFAULT_FINGER_HEIGHT_MM (32 mm)',
+    estimateCurledFingerHeightMm(66, 300) < estimateCurledFingerHeightMm(80, 300) &&
+      estimateCurledFingerHeightMm(80, 300) < estimateCurledFingerHeightMm(100, 300),
+    'estimateCurledFingerHeightMm increases monotonically with hand span',
+  );
+  assertClose(estimateCurledFingerHeightMm(45, 300), 24, 1e-6, 'estimateCurledFingerHeightMm clamps at 24 mm floor');
+  assertClose(estimateCurledFingerHeightMm(130, 300), 42, 1e-6, 'estimateCurledFingerHeightMm clamps at 42 mm ceiling');
+  assertClose(
+    estimateCurledFingerHeightMm(NaN, 300),
+    DEFAULT_FINGER_HEIGHT_MM,
+    1e-6,
+    'estimateCurledFingerHeightMm falls back to DEFAULT_FINGER_HEIGHT_MM on invalid span',
   );
   assertClose(computeParallaxFactor(120, 32), 0.75, 1e-6, 'Parallax factor clamps at 0.75 for very close camera');
 }

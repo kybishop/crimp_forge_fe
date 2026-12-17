@@ -1,4 +1,4 @@
-import { CARD, DEFAULT_FINGER_HEIGHT_MM, FINGER_META, SITE_CONFIG } from './config.js';
+import { CARD, FINGER_META, SITE_CONFIG } from './config.js';
 import { getVisitorId, initAnalytics, trackEvent } from './analytics.js';
 import { initSentry } from './sentry.js';
 import { parseJpegExif } from './cv/exif.js';
@@ -731,7 +731,7 @@ async function restoreDevSessionIfPresent() {
 
         hand: item.hand === 'left' || item.hand === 'right' ? item.hand : 'right',
         handAuto: item.hand === 'left' || item.hand === 'right' ? Boolean(item.handAuto) : true,
-        fingerHeightMm: DEFAULT_FINGER_HEIGHT_MM,
+        fingerHeightMm: null,
         baselineAngleDeg:
           typeof item.baselineAngleDeg === 'number' && Number.isFinite(item.baselineAngleDeg)
             ? item.baselineAngleDeg
@@ -2126,8 +2126,8 @@ function addDecodedCanvasAsShot(canvas, focalLength35mm = null, isDemo = false, 
 
     hand: 'right',
     handAuto: true,
-    // For synthetic planar demo, default Z=0 so user sees exact ground-truth match immediately
-    fingerHeightMm: isDemo ? 0 : DEFAULT_FINGER_HEIGHT_MM,
+    // For synthetic planar demo, default Z=0; real shots estimate Z dynamically from hand span
+    fingerHeightMm: isDemo ? 0 : null,
     baselineAngleDeg: 0,
 
     calibration: null,
