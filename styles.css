@@ -5576,6 +5576,20 @@ h3 {
   color: var(--text);
 }
 
+.atlas-chip:disabled {
+  color: var(--text-muted);
+  border-style: dashed;
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.atlas-fit-note {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
 .atlas-chip--active {
   background: var(--accent);
   border-color: var(--accent);
