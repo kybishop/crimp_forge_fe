@@ -27,7 +27,12 @@ Tracks remaining photography, copy placeholders, environment configuration, depl
 - [ ] **Legal review & `support@crimpforge.com` check:** Review `terms.html` and `privacy.html` (optional attorney review of non-PPE safety disclaimer & Terms of Sale) and verify `support@crimpforge.com` receives mail before launch.
 - [ ] **In-Box printed cards:** Design and print insert cards for shipped boxes covering:
   - **Unlevel Alpha:** (1) 5 mm cord loop knot diagram (double fisherman's), (2) seating/removing the 10 mm insert, (3) non-PPE safety & load notice, and (4) prompt to reply with a hand-on-block photo for fit tweaks or tag `@crimpforge`.
-  - **Atlas Hangboard:** (1) 4-point mounting & stud/backboard guidance (screw spec + torque warning), (2) shoulder-width Left/Right spacing guide, (3) non-PPE safety & load notice, and (4) feedback / tag prompt.
+  - **Atlas Hangboard:** (1) mounting instructions (see the printout TODO below), (2) shoulder-width Left/Right spacing guide, (3) non-PPE safety & load notice, and (4) feedback / tag prompt.
+- [ ] **TODO: Atlas mounting instructions printout:** Write, design, and print a sheet that ships in every Atlas order. Mounting instructions live on this printout, not in the `atlas.html` FAQ. Confirm the draft specs below against a real install and the load test before printing:
+  - **Backing:** plywood at least 3/4 in (18 mm) thick, itself screwed into wall studs, or a solid doorway header. The holes don't match standard stud spacing, so never mount through drywall alone.
+  - **Fasteners:** #10 or M5 washer-head structural wood screws, or pan-head screws with 12 mm OD flat washers, in every hole. No countersunk / bugle drywall screws.
+  - **Length:** at least 1-1/4 in (32 mm) for 3/4 in plywood; up to 10 mm of each screw sits inside the board.
+  - **Tightening:** by hand until snug, no impact driver; re-check after a few weeks.
 
 ---
 
