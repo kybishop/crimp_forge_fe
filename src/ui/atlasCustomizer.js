@@ -4,6 +4,8 @@
  * Pure client-side ES module, zero dependencies, 4-point counterbored mount.
  */
 
+import { ATLAS_SLOPER_ANGLES, atlasFits, fitAtlasConfig } from './atlasFit.js';
+
 const ATLAS_STORAGE_KEY = 'crimpforge_atlas_config_v1';
 const ATLAS_CUSTOM_STORAGE_KEY = 'crimpforge_atlas_custom_v1';
 
@@ -50,12 +52,12 @@ export function saveCustomAtlasConfig(cfg) {
 export const ATLAS_SLOT_KEYS = ['top_left', 'top_right', 't1_left', 't1_right', 't2_left', 't2_right'];
 
 export const ATLAS_TOP_TYPES = [
-  { id: 'jug', label: 'Bubble Jug' },
+  { id: 'jug', label: 'Incut Jug' },
   { id: 'sloper', label: 'Sloper' },
   { id: 'flat', label: 'Flat Edge' },
 ];
 
-export const ATLAS_SLOPER_ANGLES = [20, 24, 30, 35];
+export { ATLAS_SLOPER_ANGLES };
 
 export const ATLAS_TIER1_DEPTHS = [30, 25, 20, 15, 12, 10];
 export const ATLAS_TIER2_DEPTHS = [15, 12, 10, 9, 8, 7, 6];
@@ -215,7 +217,7 @@ export function formatSlotBadge(slotKey, rawCfg) {
   if (slotKey === 'top_left' || slotKey === 'top_right') {
     if (s.type === 'sloper') return `${s.angle}° Sloper (${getTopSlotDepthMm(slotKey, cfg, 'sloper')}mm)`;
     if (s.type === 'flat') return `Flat Edge (${getTopSlotDepthMm(slotKey, cfg, 'flat')}mm)`;
-    return 'Bubble Jug';
+    return 'Incut Jug';
   }
   const profLabel = ATLAS_INNER_PROFILES.find((p) => p.id === s.profile)?.label || s.profile;
   return `${s.depth} mm · ${profLabel}`;
@@ -448,7 +450,7 @@ function buildInnerPocket3DSvg(slotKey, x, y, w, h, slotCfg, handGeo, isSelected
 // Exact minimal-filament top-slot wall & front Y coordinates (mirroring unlevel_atlas.scad!)
 // wyBase is the common base line right above the upper mounting beam.
 // - Flat Edge: low horizontal shelf (minimal filament, back == front height)
-// - Bubble Jug: compact pillowed crown rising modestly above front rim
+// - Incut Jug: rounded front crown standing above the wall edge, dipping back toward the wall
 // - Sloper: front nose stays low above the bolts while ONLY the back wall rises for the angle!
 function topSlotProfileY(slotCfg, wyBase, t1dy) {
   if (slotCfg.type === 'sloper') {
@@ -460,8 +462,8 @@ function topSlotProfileY(slotCfg, wyBase, t1dy) {
   }
   if (slotCfg.type === 'jug') {
     return {
-      backY: wyBase - 11,
-      frontY: wyBase + t1dy - 11,
+      backY: wyBase - 7,
+      frontY: wyBase + t1dy - 14,
     };
   }
   // "flat": lowest minimal-filament shelf
@@ -547,7 +549,9 @@ export function renderAtlasBlueprintSvg(rawCfg, metrics = null, selectedSlot = '
   // Real CAD per-column Z-thicknesses (mm): Tier 1 floored at 30 mm; Sloper & Jug use 45 mm hood
   const t1LThick = Math.max(30, 8 + cfg.t1_left.depth); // 30..38 mm
   const t1RThick = Math.max(30, 8 + cfg.t1_right.depth); // 30..38 mm
-  const t2Thick = 8 + Math.max(cfg.t2_left.depth, cfg.t2_right.depth); // 14..23 mm
+  // Lower holds grow per column so the hold above never sticks out more than 7 mm past them
+  const t2LThick = Math.max(8 + cfg.t2_left.depth, t1LThick - 7); // 23..31 mm
+  const t2RThick = Math.max(8 + cfg.t2_right.depth, t1RThick - 7); // 23..31 mm
   const topLThick = getTopSlotDepthMm('top_left', cfg); // 30..45 mm
   const topRThick = getTopSlotDepthMm('top_right', cfg); // 30..45 mm
 
@@ -555,8 +559,10 @@ export function renderAtlasBlueprintSvg(rawCfg, metrics = null, selectedSlot = '
   const t1Ldy = t1LThick * KY;
   const t1Rdx = t1RThick * KX;
   const t1Rdy = t1RThick * KY;
-  const t2dx = t2Thick * KX;
-  const t2dy = t2Thick * KY;
+  const t2Ldx = t2LThick * KX;
+  const t2Ldy = t2LThick * KY;
+  const t2Rdx = t2RThick * KX;
+  const t2Rdy = t2RThick * KY;
   const topLdx = topLThick * KX;
   const topLdy = topLThick * KY;
   const topRdx = topRThick * KX;
@@ -593,14 +599,19 @@ export function renderAtlasBlueprintSvg(rawCfg, metrics = null, selectedSlot = '
   const f1LRampY = f1Ly + rampStartRel;
   const f1RRampY = f1Ry + rampStartRel;
 
-  // Tier 2 front face coordinates (monolithic, projected by +t2dx, +t2dy)
-  const f2x = wx + t2dx;
-  const f2y = wyBase + t2dy;
-  const t2LeftX = f2x + padX;
-  const t2RightX = t2LeftX + slotW + dividerW;
-  const f2TopY = f2y + rampStartRel + rampH;
-  const t2Y = f2y + t2YRel;
-  const f2BotY = f2y + bh;
+  // Per-column Tier 2 front face coordinates
+  const f2Lx = wx + t2Ldx;
+  const f2Ly = wyBase + t2Ldy;
+  const f2Rx = wx + t2Rdx;
+  const f2Ry = wyBase + t2Rdy;
+  const t2LeftX = f2Lx + padX;
+  const t2RightX = f2Rx + padX + slotW + dividerW;
+  const f2LTopY = f2Ly + rampStartRel + rampH;
+  const f2RTopY = f2Ry + rampStartRel + rampH;
+  const t2LY = f2Ly + t2YRel;
+  const t2RY = f2Ry + t2YRel;
+  const f2LBotY = f2Ly + bh;
+  const f2RBotY = f2Ry + bh;
 
   const leftTopProf = topSlotProfileY(cfg.top_left, wyBase, topLdy);
   const rightTopProf = topSlotProfileY(cfg.top_right, wyBase, topRdy);
@@ -613,7 +624,7 @@ export function renderAtlasBlueprintSvg(rawCfg, metrics = null, selectedSlot = '
     ? `L ${fTopLx.toFixed(1)} ${leftTopProf.frontY.toFixed(1)} L ${fTopLx.toFixed(1)} ${fTopLBotY.toFixed(1)} L ${f1Lx.toFixed(1)} ${fTopLBotY.toFixed(1)}`
     : `L ${f1Lx.toFixed(1)} ${leftTopProf.frontY.toFixed(1)}`;
   const leftSideWall = `
-    <path d="M ${wx.toFixed(1)} ${leftTopProf.backY.toFixed(1)} ${hoodSideStep} L ${f1Lx.toFixed(1)} ${f1LRampY.toFixed(1)} L ${f2x.toFixed(1)} ${f2TopY.toFixed(1)} L ${f2x.toFixed(1)} ${(f2BotY - 12).toFixed(1)} Q ${f2x.toFixed(1)} ${(f2BotY - 2).toFixed(1)} ${(f2x + 8).toFixed(1)} ${f2BotY.toFixed(1)} L ${(wx + 8).toFixed(1)} ${(wyBase + bh).toFixed(1)} Q ${wx.toFixed(1)} ${(wyBase + bh - 2).toFixed(1)} ${wx.toFixed(1)} ${(wyBase + bh - 12).toFixed(1)} Z"
+    <path d="M ${wx.toFixed(1)} ${leftTopProf.backY.toFixed(1)} ${hoodSideStep} L ${f1Lx.toFixed(1)} ${f1LRampY.toFixed(1)} L ${f2Lx.toFixed(1)} ${f2LTopY.toFixed(1)} L ${f2Lx.toFixed(1)} ${(f2LBotY - 12).toFixed(1)} Q ${f2Lx.toFixed(1)} ${(f2LBotY - 2).toFixed(1)} ${(f2Lx + 8).toFixed(1)} ${f2LBotY.toFixed(1)} L ${(wx + 8).toFixed(1)} ${(wyBase + bh).toFixed(1)} Q ${wx.toFixed(1)} ${(wyBase + bh - 2).toFixed(1)} ${wx.toFixed(1)} ${(wyBase + bh - 12).toFixed(1)} Z"
           fill="url(#${idPrefix}-side-wall)" stroke="#4a443d" stroke-width="1.0" stroke-linejoin="round" />
   `;
 
@@ -625,12 +636,24 @@ export function renderAtlasBlueprintSvg(rawCfg, metrics = null, selectedSlot = '
 
   // Watertight sloped ramp quads connecting per-column Tier 1 front bottom to Tier 2 front top
   const stepRampFace = `
-    <polygon points="${f1Lx.toFixed(1)},${f1LRampY.toFixed(1)} ${(wlEnd + t1Ldx).toFixed(1)},${f1LRampY.toFixed(1)} ${(wlEnd + t2dx).toFixed(1)},${f2TopY.toFixed(1)} ${f2x.toFixed(1)},${f2TopY.toFixed(1)}"
+    <polygon points="${f1Lx.toFixed(1)},${f1LRampY.toFixed(1)} ${(wlEnd + t1Ldx).toFixed(1)},${f1LRampY.toFixed(1)} ${(wlEnd + t2Ldx).toFixed(1)},${f2LTopY.toFixed(1)} ${f2Lx.toFixed(1)},${f2LTopY.toFixed(1)}"
              fill="url(#${idPrefix}-ramp-grad)" stroke="#3e3933" stroke-width="0.9" stroke-linejoin="round" />
-    <polygon points="${(wlEnd + t1Ldx).toFixed(1)},${f1LRampY.toFixed(1)} ${(wrStart + t1Rdx).toFixed(1)},${f1RRampY.toFixed(1)} ${(wrStart + t2dx).toFixed(1)},${f2TopY.toFixed(1)} ${(wlEnd + t2dx).toFixed(1)},${f2TopY.toFixed(1)}"
+    <polygon points="${(wlEnd + t1Ldx).toFixed(1)},${f1LRampY.toFixed(1)} ${(wrStart + t1Rdx).toFixed(1)},${f1RRampY.toFixed(1)} ${(wrStart + t2Rdx).toFixed(1)},${f2RTopY.toFixed(1)} ${(wlEnd + t2Ldx).toFixed(1)},${f2LTopY.toFixed(1)}"
              fill="url(#${idPrefix}-ramp-grad)" stroke="#3e3933" stroke-width="0.7" stroke-linejoin="round" />
-    <polygon points="${(wrStart + t1Rdx).toFixed(1)},${f1RRampY.toFixed(1)} ${(f1Rx + bw).toFixed(1)},${f1RRampY.toFixed(1)} ${(f2x + bw).toFixed(1)},${f2TopY.toFixed(1)} ${(wrStart + t2dx).toFixed(1)},${f2TopY.toFixed(1)}"
+    <polygon points="${(wrStart + t1Rdx).toFixed(1)},${f1RRampY.toFixed(1)} ${(f1Rx + bw).toFixed(1)},${f1RRampY.toFixed(1)} ${(f2Rx + bw).toFixed(1)},${f2RTopY.toFixed(1)} ${(wrStart + t2Rdx).toFixed(1)},${f2RTopY.toFixed(1)}"
              fill="url(#${idPrefix}-ramp-grad)" stroke="#3e3933" stroke-width="0.9" stroke-linejoin="round" />
+  `;
+
+  // Per-column Tier 2 front face + center divider transition
+  const pt = (px, py) => `${px.toFixed(1)} ${py.toFixed(1)}`;
+  const tier2FrontFace = `
+    <path d="M ${pt(f2Lx, f2LTopY)} L ${pt(wlEnd + t2Ldx, f2LTopY)} L ${pt(wrStart + t2Rdx, f2RTopY)} L ${pt(f2Rx + bw, f2RTopY)} L ${pt(f2Rx + bw, f2RBotY - 12)} Q ${pt(f2Rx + bw, f2RBotY)} ${pt(f2Rx + bw - 12, f2RBotY)} L ${pt(wrStart + t2Rdx, f2RBotY)} L ${pt(wlEnd + t2Ldx, f2LBotY)} L ${pt(f2Lx + 12, f2LBotY)} Q ${pt(f2Lx, f2LBotY)} ${pt(f2Lx, f2LBotY - 12)} Z"
+          fill="url(#${idPrefix}-t2-face)" stroke="#4c463f" stroke-width="1.2" stroke-linejoin="round" />
+    ${
+      Math.abs(t2LThick - t2RThick) > 0.5
+        ? `<polygon points="${pt(wlEnd + t2Ldx, f2LTopY)} ${pt(wrStart + t2Rdx, f2RTopY)} ${pt(wrStart + t2Rdx, f2RBotY)} ${pt(wlEnd + t2Ldx, f2LBotY)}" fill="${t2LThick > t2RThick ? '#1b1917' : '#302d28'}" stroke="none" />`
+        : ''
+    }
   `;
 
   // Per-column Tier 1 front face + smooth center divider depth transition quad (no stray top border under hood)
@@ -651,8 +674,8 @@ export function renderAtlasBlueprintSvg(rawCfg, metrics = null, selectedSlot = '
   // 4-point counterbored bolt holes (2 upper + 2 lower nested under Tier 2 shelves, matching unlevel_atlas.scad)
   const boltUpperL = { cx: t1LeftX + slotW / 2, cy: f1Ly + boltUpperYRel, dz: t1LThick - 8 };
   const boltUpperR = { cx: t1RightX + slotW / 2, cy: f1Ry + boltUpperYRel, dz: t1RThick - 8 };
-  const boltLowerL = { cx: t2LeftX + slotW / 2, cy: t2Y + tierH + 22, dz: Math.max(4, t2Thick - 8) };
-  const boltLowerR = { cx: t2RightX + slotW / 2, cy: t2Y + tierH + 22, dz: Math.max(4, t2Thick - 8) };
+  const boltLowerL = { cx: t2LeftX + slotW / 2, cy: t2LY + tierH + 22, dz: t2LThick - 8 };
+  const boltLowerR = { cx: t2RightX + slotW / 2, cy: t2RY + tierH + 22, dz: t2RThick - 8 };
 
   const boltsSvg = [boltUpperL, boltUpperR, boltLowerL, boltLowerR]
     .map((b, idx) => {
@@ -752,7 +775,7 @@ export function renderAtlasBlueprintSvg(rawCfg, metrics = null, selectedSlot = '
   const p2L = buildInnerPocket3DSvg(
     't2_left',
     t2LeftX,
-    t2Y,
+    t2LY,
     slotW,
     tierH,
     cfg.t2_left,
@@ -764,7 +787,7 @@ export function renderAtlasBlueprintSvg(rawCfg, metrics = null, selectedSlot = '
   const p2R = buildInnerPocket3DSvg(
     't2_right',
     t2RightX,
-    t2Y,
+    t2RY,
     slotW,
     tierH,
     cfg.t2_right,
@@ -824,12 +847,11 @@ export function renderAtlasBlueprintSvg(rawCfg, metrics = null, selectedSlot = '
 
       <!-- Watertight 3D Staggered Carbon-Reinforced Composite Half-Board Body -->
       <g filter="url(#${idPrefix}-drop-shadow)">
-        <!-- Continuous left side profile (38 mm upper -> ramp -> 23 mm lower) -->
+        <!-- Continuous left side profile -->
         ${leftSideWall}
 
         <!-- Lower staggered Tier 2 front face -->
-        <path d="M ${f2x.toFixed(1)} ${f2TopY.toFixed(1)} L ${(f2x + bw).toFixed(1)} ${f2TopY.toFixed(1)} L ${(f2x + bw).toFixed(1)} ${(f2BotY - 12).toFixed(1)} Q ${(f2x + bw).toFixed(1)} ${f2BotY.toFixed(1)} ${(f2x + bw - 12).toFixed(1)} ${f2BotY.toFixed(1)} L ${(f2x + 12).toFixed(1)} ${f2BotY.toFixed(1)} Q ${f2x.toFixed(1)} ${f2BotY.toFixed(1)} ${f2x.toFixed(1)} ${(f2BotY - 12).toFixed(1)} Z"
-              fill="url(#${idPrefix}-t2-face)" stroke="#4c463f" stroke-width="1.2" />
+        ${tier2FrontFace}
 
         <!-- Sloped transition ramp between Tier 1 & Tier 2 -->
         ${stepRampFace}
@@ -857,6 +879,11 @@ export function renderAtlasBlueprintSvg(rawCfg, metrics = null, selectedSlot = '
   `;
 }
 
+// Whether fitting the board had to change this hold from `wanted`
+function isEased(wanted, made) {
+  return wanted.type !== made.type || wanted.angle !== made.angle || wanted.profile !== made.profile;
+}
+
 let atlasSvgInstanceCounter = 0;
 
 /**
@@ -868,6 +895,11 @@ export function mountAtlasCustomizer(
   { initialConfig = null, metrics = null, onChange = null, persist = true } = {},
 ) {
   if (!containerEl) return null;
+
+  // The status line outlives re-renders, so screen readers announce the fit note when it changes
+  containerEl.innerHTML = '<div data-atlas-view></div><p class="sr-only" role="status"></p>';
+  const viewEl = containerEl.querySelector('[data-atlas-view]');
+  const statusEl = containerEl.querySelector('[role="status"]');
 
   atlasSvgInstanceCounter += 1;
   const svgIdPrefix = `atlas-${atlasSvgInstanceCounter}`;
@@ -882,7 +914,74 @@ export function mountAtlasCustomizer(
   let selectedSlot = 't1_left';
   let pendingPresetId = null;
 
+  // `config` is what they picked; `built` is the closest layout we can make for the scanned hand. Keeping
+  // both means a re-scan that comes out smaller gives them their original choice back.
+  let built = config;
+  let buildable = true;
+
+  function refit() {
+    const before = JSON.stringify(built);
+    const fit = fitAtlasConfig(currentMetrics, config);
+    built = cloneAtlasConfig(fit.config);
+    buildable = fit.buildable;
+    return JSON.stringify(built) !== before;
+  }
+
+  // Whether a pick would stick without shrinking any other hold. Nothing is greyed out when no layout
+  // works at all: the note says so instead.
+  function canPick(change) {
+    if (!buildable) return true;
+    const picked = { ...config, [selectedSlot]: { ...config[selectedSlot], ...change } };
+    const fit = fitAtlasConfig(currentMetrics, picked);
+    const sticks = Object.entries(change).every(([field, value]) => fit.config[selectedSlot][field] === value);
+    const othersKept = atlasFits(currentMetrics, { ...built, [selectedSlot]: fit.config[selectedSlot] });
+    return fit.buildable && sticks && othersKept;
+  }
+
+  function chipHtml({ attr, value, label, active, change, title = '' }) {
+    const blocked = !active && !canPick(change);
+    return `
+      <button type="button" class="atlas-chip ${active ? 'atlas-chip--active' : ''}" ${attr}="${value}"
+              aria-pressed="${active ? 'true' : 'false'}"${title ? ` title="${title}"` : ''}${blocked ? ` disabled aria-describedby="${svgIdPrefix}-fit-note"` : ''}>
+        ${label}
+      </button>
+    `;
+  }
+
+  function fitNoteText() {
+    if (!buildable) {
+      return 'Wow, you have really big hands! They need more room than the Atlas has right now. Email support@crimpforge.com and we\u2019ll see what we can do.';
+    }
+    const swaps = ['top_left', 'top_right', 't2_left', 't2_right']
+      .filter((key) => isEased(config[key], built[key]))
+      .map((key) => {
+        const sloper = built[key].type === 'sloper';
+        return `${SLOT_META[key].label} to ${sloper ? `a ${built[key].angle}° sloper` : 'a flat edge'}`;
+      });
+    if (swaps.length > 0) {
+      const list = swaps.length > 1 ? `${swaps.slice(0, -1).join(', ')} and ${swaps.at(-1)}` : swaps[0];
+      return `You have really big hands! We changed ${list} so everything fits.`;
+    }
+    if (SLOT_META[selectedSlot].zone === 'top') {
+      const steepest = ATLAS_SLOPER_ANGLES.filter((angle) => canPick({ type: 'sloper', angle })).pop();
+      if (!steepest) return 'You have really big hands! A flat edge is the most we can give you here.';
+      if (steepest < ATLAS_SLOPER_ANGLES.at(-1)) {
+        const jugNote = canPick({ type: 'jug' }) ? '' : ', and a jug won\u2019t fit';
+        return `You have really big hands! A ${steepest}° sloper is the steepest we can give you${jugNote}.`;
+      }
+      return '';
+    }
+    const { zone } = SLOT_META[selectedSlot];
+    const depths = zone === 'tier1' ? ATLAS_TIER1_DEPTHS : ATLAS_TIER2_DEPTHS;
+    const limited =
+      depths.some((depth) => !canPick({ depth })) || ATLAS_INNER_PROFILES.some((p) => !canPick({ profile: p.id }));
+    return limited
+      ? 'You have really big hands! The greyed-out options won\u2019t fit with the rest of your layout.'
+      : '';
+  }
+
   function emitChange({ fromSlotEdit = false } = {}) {
+    refit();
     pendingPresetId = null;
     if (fromSlotEdit && matchAtlasPresetId(config) === null) {
       savedCustomConfig = cloneAtlasConfig(config);
@@ -892,95 +991,79 @@ export function mountAtlasCustomizer(
       saveAtlasConfig(config);
     }
     if (typeof onChange === 'function') {
-      onChange(cloneAtlasConfig(config));
+      onChange(cloneAtlasConfig(built));
     }
   }
 
   function renderInspectorHtml() {
     const meta = SLOT_META[selectedSlot];
-    const slot = config[selectedSlot];
+    const slot = built[selectedSlot];
+    const rows = [];
 
     if (meta.zone === 'top') {
-      const typeBtns = ATLAS_TOP_TYPES.map((t) => {
-        const chipLabel =
-          t.id === 'flat' || t.id === 'sloper'
-            ? `${t.label} (${getTopSlotDepthMm(selectedSlot, config, t.id)}mm)`
-            : t.label;
-        return `
-        <button type="button" class="atlas-chip ${slot.type === t.id ? 'atlas-chip--active' : ''}"
-                data-atlas-top-type="${t.id}" aria-pressed="${slot.type === t.id ? 'true' : 'false'}">
-          ${chipLabel}
-        </button>
-      `;
-      }).join('');
+      const typeBtns = ATLAS_TOP_TYPES.map((t) =>
+        chipHtml({
+          attr: 'data-atlas-top-type',
+          value: t.id,
+          label: t.id === 'jug' ? t.label : `${t.label} (${getTopSlotDepthMm(selectedSlot, built, t.id)}mm)`,
+          active: slot.type === t.id,
+          change: { type: t.id },
+        }),
+      );
+      rows.push(['Shape', typeBtns]);
 
-      const angleRow =
-        slot.type === 'sloper'
-          ? `
-        <div class="atlas-inspector__row">
-          <span class="atlas-inspector__label">Angle</span>
-          <div class="atlas-chip-group">
-            ${ATLAS_SLOPER_ANGLES.map(
-              (ang) => `
-              <button type="button" class="atlas-chip ${slot.angle === ang ? 'atlas-chip--active' : ''}"
-                      data-atlas-sloper-angle="${ang}" aria-pressed="${slot.angle === ang ? 'true' : 'false'}">
-                ${ang}°
-              </button>
-            `,
-            ).join('')}
-          </div>
-        </div>
-      `
-          : '';
-
-      return `
-        <div class="atlas-inspector__head">
-          <span class="atlas-inspector__slot-name">${meta.label}</span>
-          <span class="atlas-inspector__slot-val">${formatSlotBadge(selectedSlot, config)}</span>
-        </div>
-        <div class="atlas-inspector__row">
-          <span class="atlas-inspector__label">Shape</span>
-          <div class="atlas-chip-group">${typeBtns}</div>
-        </div>
-        ${angleRow}
-      `;
+      if (slot.type === 'sloper') {
+        const angleBtns = ATLAS_SLOPER_ANGLES.map((angle) =>
+          chipHtml({
+            attr: 'data-atlas-sloper-angle',
+            value: angle,
+            label: `${angle}°`,
+            active: slot.angle === angle,
+            change: { angle },
+          }),
+        );
+        rows.push(['Angle', angleBtns]);
+      }
+    } else {
+      const depths = meta.zone === 'tier1' ? ATLAS_TIER1_DEPTHS : ATLAS_TIER2_DEPTHS;
+      const depthBtns = depths.map((depth) =>
+        chipHtml({
+          attr: 'data-atlas-depth',
+          value: depth,
+          label: `${depth} mm`,
+          active: slot.depth === depth,
+          change: { depth },
+        }),
+      );
+      const profBtns = ATLAS_INNER_PROFILES.map((p) =>
+        chipHtml({
+          attr: 'data-atlas-profile',
+          value: p.id,
+          label: p.label,
+          active: slot.profile === p.id,
+          change: { profile: p.id },
+          title: p.hint,
+        }),
+      );
+      rows.push(['Depth', depthBtns], ['Edge', profBtns]);
     }
 
-    const depths = meta.zone === 'tier1' ? ATLAS_TIER1_DEPTHS : ATLAS_TIER2_DEPTHS;
-    const depthBtns = depths
-      .map(
-        (d) => `
-      <button type="button" class="atlas-chip ${slot.depth === d ? 'atlas-chip--active' : ''}"
-              data-atlas-depth="${d}" aria-pressed="${slot.depth === d ? 'true' : 'false'}">
-        ${d} mm
-      </button>
-    `,
-      )
-      .join('');
-
-    const profBtns = ATLAS_INNER_PROFILES.map(
-      (p) => `
-      <button type="button" class="atlas-chip ${slot.profile === p.id ? 'atlas-chip--active' : ''}"
-              data-atlas-profile="${p.id}" aria-pressed="${slot.profile === p.id ? 'true' : 'false'}"
-              title="${p.hint}">
-        ${p.label}
-      </button>
-    `,
-    ).join('');
-
+    const note = fitNoteText();
     return `
       <div class="atlas-inspector__head">
         <span class="atlas-inspector__slot-name">${meta.label}</span>
-        <span class="atlas-inspector__slot-val">${formatSlotBadge(selectedSlot, config)}</span>
+        <span class="atlas-inspector__slot-val">${formatSlotBadge(selectedSlot, built)}</span>
       </div>
+      ${rows
+        .map(
+          ([label, btns]) => `
       <div class="atlas-inspector__row">
-        <span class="atlas-inspector__label">Depth</span>
-        <div class="atlas-chip-group">${depthBtns}</div>
-      </div>
-      <div class="atlas-inspector__row">
-        <span class="atlas-inspector__label">Edge</span>
-        <div class="atlas-chip-group">${profBtns}</div>
-      </div>
+        <span class="atlas-inspector__label">${label}</span>
+        <div class="atlas-chip-group">${btns.join('')}</div>
+      </div>`,
+        )
+        .join('')}
+      ${note ? `<p id="${svgIdPrefix}-fit-note" class="atlas-fit-note">${note}</p>` : ''}
     `;
   }
 
@@ -1005,6 +1088,7 @@ export function mountAtlasCustomizer(
   }
 
   function render(focusSelectorOverride = null) {
+    refit();
     const restoreSelector = focusSelectorOverride || captureFocusSelector();
     const activePreset = matchAtlasPresetId(config);
     const isCustomActive = activePreset === null;
@@ -1043,10 +1127,10 @@ export function mountAtlasCustomizer(
     `
       : '';
 
-    containerEl.innerHTML = `
+    viewEl.innerHTML = `
       <div class="atlas-customizer">
         <div class="atlas-customizer__stage">
-          ${renderAtlasBlueprintSvg(config, currentMetrics, selectedSlot, svgIdPrefix)}
+          ${renderAtlasBlueprintSvg(built, currentMetrics, selectedSlot, svgIdPrefix)}
         </div>
         <div class="atlas-inspector" role="region" aria-label="Selected slot controls">
           ${renderInspectorHtml()}
@@ -1059,8 +1143,11 @@ export function mountAtlasCustomizer(
       </div>
     `;
 
+    const note = fitNoteText();
+    if (statusEl.textContent !== note) statusEl.textContent = note;
+
     if (restoreSelector) {
-      const nextEl = containerEl.querySelector(restoreSelector);
+      const nextEl = viewEl.querySelector(restoreSelector);
       if (nextEl && typeof nextEl.focus === 'function') {
         nextEl.focus({ preventScroll: true });
       }
@@ -1187,10 +1274,13 @@ export function mountAtlasCustomizer(
   render();
 
   return {
-    getConfig: () => cloneAtlasConfig(config),
+    /** The layout we would build, already eased to fit the scanned hand. */
+    getConfig: () => cloneAtlasConfig(built),
     setMetrics: (nextMetrics) => {
       currentMetrics = nextMetrics;
+      const changed = refit();
       render();
+      if (changed && typeof onChange === 'function') onChange(cloneAtlasConfig(built));
     },
     setConfig: (nextConfig) => {
       config = normalizeAtlasConfig(nextConfig);
