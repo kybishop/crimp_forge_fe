@@ -35,6 +35,7 @@ const MATERIAL_LABELS = {
 
 const ACCESSORY_SKU_LABELS = {
   insert_kit_v1: 'Insert Kit (Extra 10mm + 5mm)',
+  base_insert_v1: '10 mm Depth Insert (Included)',
 };
 
 function formatSlug(slug) {
