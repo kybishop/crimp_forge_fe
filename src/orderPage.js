@@ -35,6 +35,7 @@ const MATERIAL_LABELS = {
 
 const ACCESSORY_SKU_LABELS = {
   insert_kit_v1: 'Insert Kit (Extra 10mm + 5mm)',
+  base_insert_v1: '10 mm Depth Insert (Included)',
 };
 
 function formatSlug(slug) {
@@ -162,7 +163,8 @@ function renderOrder(data) {
 
   const items = Array.isArray(data.items) ? data.items : [];
   const hasBlocks = items.some((item) => !isAccessoryItem(item));
-  const hasAccessories = items.some((item) => isAccessoryItem(item));
+  // The included 10 mm base insert ships with every block, so it doesn't make an order an accessory order
+  const hasAccessories = items.some((item) => isAccessoryItem(item) && item.sku !== 'base_insert_v1');
 
   subtitleEl.textContent =
     data.status === 'draft'
