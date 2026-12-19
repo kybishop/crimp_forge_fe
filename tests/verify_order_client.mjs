@@ -292,6 +292,29 @@ const mockFetch = async (url, init) => {
     'sent Idempotency-Key header on checkout',
   );
 
+  // Custom shapes travel as shape; classic blocks send none
+  const itemFor = async (options) => {
+    let body = null;
+    await createCustomOrderCheckout({
+      specPayload: validSpec,
+      options,
+      apiBaseUrl: 'https://api.crimpforge.com',
+      fetchImpl: async (_url, init) => {
+        body = JSON.parse(init.body);
+        return {
+          ok: true,
+          status: 201,
+          json: async () => ({ checkout_url: 'https://checkout.stripe.com/pay/cs_s', status_token: 'tok_s' }),
+        };
+      },
+    });
+    return body.items[0];
+  };
+  assert(!('shape' in (await itemFor({ shape: 'classic' }))), 'classic blocks send no shape');
+  for (const shape of ['send_fm', 'yeti']) {
+    assert((await itemFor({ shape })).shape === shape, `${shape} is sent`);
+  }
+
   // Verify blank/null turnstileToken omits turnstile_token key
   let capturedBlankBody = null;
   await createCustomOrderCheckout({
