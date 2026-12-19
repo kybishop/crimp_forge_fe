@@ -1,6 +1,7 @@
 import { claimOrderConfirmedTracking, initAnalytics, summarizeConfirmedOrder, trackEvent } from './analytics.js';
 import { SITE_CONFIG } from './config.js';
 import { initSentry } from './sentry.js';
+import { formatBlockSummary } from './ui/alphaCustomizer.js';
 import { extractOrderTokenFromHash, fetchOrderStatus } from './ui/orderClient.js';
 
 const STATUS_LABELS = {
@@ -198,6 +199,8 @@ function renderOrder(data) {
     const color = formatSlug(item.color);
     const matLabel = material || 'Custom Block';
     title.textContent = color ? `Block ${blockIdx}: ${matLabel} (${color})` : `Block ${blockIdx}: ${matLabel}`;
+    const shape = formatBlockSummary({ shape: item.shape, labelText: item.label_text ?? '' });
+    if (shape) title.textContent += ` · ${shape}`;
     const state = document.createElement('span');
     state.textContent = MFG_LABELS[item.mfg_status] || formatSlug(item.mfg_status);
     row.append(title, state);

@@ -3313,66 +3313,9 @@ h3 {
 
 .order-card__layout {
   display: grid;
-  grid-template-columns: minmax(220px, 310px) 1fr;
-  gap: 26px;
-  align-items: stretch;
-}
-
-.order-carousel-placeholder {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  min-height: 240px;
-  padding: 20px;
-  border-radius: var(--radius-sm);
-  background: var(--bg-stone);
-  border: 1px solid var(--border);
-  text-align: center;
-}
-
-.order-carousel-placeholder__stage {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  color: var(--text);
-}
-
-.order-carousel-placeholder__icon {
-  opacity: 0.88;
-}
-
-.order-carousel-placeholder__title {
-  font-family: var(--display);
-  font-size: 0.9rem;
-  font-weight: 700;
-  color: var(--text);
-}
-
-.order-carousel-placeholder__sub {
-  font-size: 0.77rem;
-  color: var(--text-muted);
-  line-height: 1.4;
-}
-
-.order-carousel-placeholder__dots {
-  display: flex;
-  justify-content: center;
-  gap: 6px;
-  margin-top: 12px;
-}
-
-.order-carousel-placeholder__dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background: var(--border-strong);
-}
-
-.order-carousel-placeholder__dot--active {
-  background: var(--accent);
+  grid-template-columns: minmax(380px, 1.05fr) 1fr;
+  gap: 28px;
+  align-items: start;
 }
 
 .order-card__details {
@@ -3381,10 +3324,142 @@ h3 {
   justify-content: space-between;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .order-card__layout {
     grid-template-columns: 1fr;
   }
+}
+
+/* Unlevel Alpha shape picker: shares the Atlas customizer's chips */
+.alpha-customizer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.alpha-customizer__stage {
+  padding: 8px;
+  background: var(--bg-stone);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.alpha-shape-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 440px;
+}
+
+.alpha-customizer__meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.alpha-customizer__row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+/* A floated legend sits inside the padding instead of on the rule */
+.alpha-customizer__row legend {
+  float: left;
+  padding: 0;
+}
+
+.alpha-customizer__label {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.alpha-customizer .atlas-chip {
+  padding: 8px 12px;
+}
+
+.alpha-customizer__price {
+  margin-left: 4px;
+  font-weight: 500;
+}
+
+.alpha-customizer__text[hidden] {
+  display: none;
+}
+
+.alpha-customizer__text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.alpha-customizer__text-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.alpha-customizer__count {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.alpha-customizer__input {
+  width: 100%;
+  padding: 10px 12px;
+  font-family: var(--mono);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.alpha-customizer__input::placeholder {
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--text-muted);
+}
+
+.alpha-customizer__input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.alpha-customizer__input[aria-invalid="true"] {
+  border-color: var(--accent);
+}
+
+.alpha-customizer__note {
+  min-height: 2.7em;
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: var(--text-secondary);
+}
+
+.alpha-customizer__note--error {
+  font-weight: 600;
+  color: var(--accent);
 }
 
 .order-card__head {

@@ -188,6 +188,12 @@ function parseStrictQuantity(value, { fallback, min, max, label }) {
   return parsed;
 }
 
+/** Classic blocks send neither field; only the cassette carries a label */
+function shapeItemFields({ shape, labelText }) {
+  if (!shape || shape === 'classic') return {};
+  return shape === 'cassette' ? { shape, label_text: labelText ?? '' } : { shape };
+}
+
 export async function createCustomOrderCheckout({
   specPayload,
   options = {},
@@ -227,6 +233,7 @@ export async function createCustomOrderCheckout({
       cord_color: options.cordColor || 'black_silver',
       edge_depth_mm: Number(options.edgeDepthMm ?? 30.0),
       quantity: blockQty,
+      ...shapeItemFields(options),
     },
   ];
   if (insertKitQty > 0) {

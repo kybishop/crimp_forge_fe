@@ -22,7 +22,7 @@
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
 
-    <link rel="stylesheet" href="./styles.css?v=88" />
+    <link rel="stylesheet" href="./styles.css?v=89" />
   </head>
   <body>
     <header class="site-header">
@@ -628,53 +628,9 @@
             </div>
 
             <div class="order-card__layout">
-              <!-- Unlevel Alpha Product Photo Carousel Placeholder -->
-              <div
-                id="order-alpha-media"
-                class="order-carousel-placeholder"
-                role="region"
-                aria-label="Unlevel Alpha product gallery placeholder"
-              >
-                <div class="order-carousel-placeholder__stage">
-                  <svg
-                    class="order-carousel-placeholder__icon"
-                    viewBox="0 0 64 64"
-                    width="46"
-                    height="46"
-                    fill="none"
-                    aria-hidden="true"
-                  >
-                    <path
-                      fill="#38bdf8"
-                      d="M18.2 19.7C18.2 18.7 19 17.9 20 17.9H25.3C26.3 17.9 27.1 18.7 27.1 19.7V26.2H18.2V19.7Z"
-                    />
-                    <path
-                      fill="#22c55e"
-                      d="M28.4 14.8C28.4 13.8 29.2 13 30.2 13H35.5C36.5 13 37.3 13.8 37.3 14.8V26.2H28.4V14.8Z"
-                    />
-                    <path
-                      fill="#f59e0b"
-                      d="M38.6 17.8C38.6 16.8 39.4 16 40.4 16H45.7C46.7 16 47.5 16.8 47.5 17.8V26.2H38.6V17.8Z"
-                    />
-                    <path
-                      fill="#f43f5e"
-                      d="M48.8 22.3C48.8 21.3 49.6 20.5 50.6 20.5H55.9C56.9 20.5 57.7 21.3 57.7 22.3V26.2H48.8V22.3Z"
-                    />
-                    <path
-                      fill="currentColor"
-                      d="M5 29.5C10.1 29.1 14.5 28.2 18.2 28.2H57.7V32.4C57.7 35.6 55.3 38.1 52.1 38.1H47.5C46 41.4 46.1 45 48.6 48L53 51.7V54.5H41.8L39.4 50.8H30.6L28.2 54.5H17V51.7L21.4 48C23.9 45 24 41.4 22.5 38.1C15.1 37.5 9.1 34.4 5 29.5Z"
-                    />
-                  </svg>
-                  <span class="order-carousel-placeholder__title">Unlevel Alpha · Carbon-Reinforced</span>
-                  <span class="order-carousel-placeholder__sub"
-                    >30 mm edge + 10 mm insert · Double-sided L + R · 5 mm cord</span
-                  >
-                </div>
-                <div class="order-carousel-placeholder__dots" aria-hidden="true">
-                  <span class="order-carousel-placeholder__dot order-carousel-placeholder__dot--active"></span>
-                  <span class="order-carousel-placeholder__dot"></span>
-                  <span class="order-carousel-placeholder__dot"></span>
-                </div>
+              <!-- Unlevel Alpha Shape Picker & To-Scale Preview -->
+              <div id="order-alpha-media" class="order-alpha-media">
+                <div id="scan-alpha-customizer"></div>
               </div>
 
               <!-- Atlas Hangboard Interactive 6-Slot Customizer -->
@@ -686,7 +642,9 @@
                 <div id="order-alpha-copy">
                   <div class="order-card__head">
                     <div>
-                      <h3>Your Custom Unlevel Alpha - <span class="order-card__price">$110</span></h3>
+                      <h3>
+                        Your Custom Unlevel Alpha - <span id="order-alpha-price" class="order-card__price">$110</span>
+                      </h3>
                       <p id="order-card-subtitle" class="panel-sub">
                         Molded from your profile above in carbon-reinforced matte black.
                       </p>
@@ -1045,6 +1003,6 @@
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <script type="module" src="./src/main.js?v=86"></script>
+    <script type="module" src="./src/main.js?v=87"></script>
   </body>
 </html>

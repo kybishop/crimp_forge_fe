@@ -11,6 +11,7 @@ import { renderSampleDemoCanvas } from './cv/sampleGenerator.js';
 import { CanvasEditor } from './ui/canvasEditor.js';
 import { CameraModal } from './ui/cameraModal.js';
 import { renderEdgePreviewSvg } from './ui/edgePreview.js';
+import { formatBlockSummary, mountAlphaCustomizer, shapePriceUsd } from './ui/alphaCustomizer.js';
 import { formatAtlasSummary, mountAtlasCustomizer } from './ui/atlasCustomizer.js';
 import { downloadSpecCardPng, formatSpecJson, formatVal } from './ui/exporter.js';
 import { formatBatchCountdown } from './ui/batchCountdown.js';
@@ -119,6 +120,8 @@ const dom = {
   orderTabAlpha: document.getElementById('order-tab-alpha'),
   orderTabAtlas: document.getElementById('order-tab-atlas'),
   orderAlphaMedia: document.getElementById('order-alpha-media'),
+  scanAlphaCustomizer: document.getElementById('scan-alpha-customizer'),
+  orderAlphaPrice: document.getElementById('order-alpha-price'),
   orderAtlasMedia: document.getElementById('order-atlas-media'),
   scanAtlasCustomizer: document.getElementById('scan-atlas-customizer'),
   orderAlphaCopy: document.getElementById('order-alpha-copy'),
@@ -190,6 +193,38 @@ function isDemoOnlySession() {
 
 let activeProduct = new URLSearchParams(window.location.search).get('product') === 'atlas' ? 'atlas' : 'alpha';
 let atlasController = null;
+let alphaController = null;
+
+function alphaUnitPrice() {
+  return (SITE_CONFIG.UNIT_PRICE_USD || 110) + shapePriceUsd(alphaController?.getConfig());
+}
+
+/** The rounded numbers we send to checkout, so the preview is drawn from exactly what we would print */
+function currentHandSpec() {
+  if (!state.combinedMetrics) return null;
+  try {
+    const hand = state.combinedMetrics.multiShot?.hand || getActiveShot()?.hand || 'right';
+    return JSON.parse(formatSpecJson(state.combinedMetrics, hand));
+  } catch {
+    return null;
+  }
+}
+
+function syncOrderCardSubtitle() {
+  if (!dom.orderCardSubtitle) return;
+  const shape = formatBlockSummary(alphaController?.getConfig());
+  const base = isDemoOnlySession()
+    ? 'Example preview · Scan your own hand above to build your custom profile.'
+    : 'Molded from your profile above in carbon-reinforced matte black.';
+  dom.orderCardSubtitle.textContent = shape ? `${base} ${shape}.` : base;
+}
+
+function syncAlphaShape() {
+  if (!alphaController) return;
+  if (dom.orderAlphaPrice) dom.orderAlphaPrice.textContent = `$${alphaUnitPrice()}`;
+  syncOrderCardSubtitle();
+  if (dom.orderCheckoutBtn && !checkoutInFlight) dom.orderCheckoutBtn.textContent = formatCheckoutBtnText();
+}
 
 function formatCheckoutBtnText() {
   if (isDemoOnlySession()) {
@@ -200,7 +235,7 @@ function formatCheckoutBtnText() {
     return `Build My Atlas Hangboard ($${atlasPrice})`;
   }
   const includeKit = Boolean(dom.orderInsertKitCheck?.checked);
-  const unitPrice = SITE_CONFIG.UNIT_PRICE_USD || 110;
+  const unitPrice = alphaUnitPrice();
   const insertKitPrice = SITE_CONFIG.INSERT_KIT_PRICE_USD ?? 10;
   const total = unitPrice + (includeKit ? insertKitPrice : 0);
 
@@ -244,6 +279,17 @@ function setActiveProduct(nextProduct) {
     }
   } else if (isAtlas && atlasController && state.combinedMetrics) {
     atlasController.setMetrics(state.combinedMetrics);
+  }
+
+  if (!isAtlas && !alphaController && dom.scanAlphaCustomizer) {
+    alphaController = mountAlphaCustomizer(dom.scanAlphaCustomizer, {
+      handSpec: currentHandSpec(),
+      onChange: () => {
+        setOrderCardNote('');
+        syncAlphaShape();
+      },
+    });
+    syncAlphaShape();
   }
 
   setOrderCardNote('');
@@ -1816,6 +1862,13 @@ function bindControls() {
       showToast(check.message);
       return;
     }
+    const shapeIssue = alphaController?.getIssue();
+    if (shapeIssue) {
+      setOrderCardNote(shapeIssue);
+      showToast(shapeIssue);
+      alphaController.focusLabel();
+      return;
+    }
     if (SITE_CONFIG.TURNSTILE_SITE_KEY && !turnstileToken) {
       if (turnstileWidgetId === null) {
         ensureTurnstileWidget();
@@ -1841,6 +1894,7 @@ function bindControls() {
     try {
       const blockQty = 1;
       const insertKitQty = dom.orderInsertKitCheck?.checked ? 1 : 0;
+      const blockConfig = alphaController?.getConfig() ?? { shape: 'classic' };
       const { checkoutUrl } = await createCustomOrderCheckout({
         specPayload,
         turnstileToken: tokenToSend,
@@ -1848,6 +1902,8 @@ function bindControls() {
         options: {
           quantity: blockQty,
           insertKitQuantity: insertKitQty,
+          shape: blockConfig.shape,
+          labelText: blockConfig.labelText,
         },
       });
       if (myCheckoutGen !== checkoutGen) return;
@@ -1863,6 +1919,7 @@ function bindControls() {
         resumedFromEmail,
         blockQty,
         insertKitQty,
+        shape: blockConfig.shape,
       });
       window.location.assign(parsedUrl.toString());
     } catch (err) {
@@ -2824,11 +2881,8 @@ function renderResults() {
   }
   dom.resultsSubtitle.textContent = subtitleMsg;
   dom.resultsSubtitle.hidden = !subtitleMsg;
-  if (dom.orderCardSubtitle) {
-    dom.orderCardSubtitle.textContent = isDemoOnlySession()
-      ? 'Example preview · Scan your own hand above to build your custom profile.'
-      : 'Molded from your profile above in carbon-reinforced matte black.';
-  }
+  alphaController?.setHandSpec(currentHandSpec());
+  syncOrderCardSubtitle();
   if (!checkoutInFlight) {
     resetCheckoutButton();
   }

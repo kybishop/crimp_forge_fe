@@ -6,7 +6,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "syntax:check": "node scripts/syntax-check.mjs",
-    "test": "npm run syntax:check && node tests/verify_order_client.mjs && node tests/verify_atlas_customizer.mjs && node tests/verify_cv.mjs",
+    "test": "npm run syntax:check && node tests/verify_order_client.mjs && node tests/verify_atlas_customizer.mjs && node tests/verify_alpha_customizer.mjs && node tests/verify_cv.mjs",
     "ci": "npm run format:check && npm test"
   },
   "devDependencies": {

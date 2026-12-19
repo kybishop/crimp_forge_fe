@@ -292,6 +292,31 @@ const mockFetch = async (url, init) => {
     'sent Idempotency-Key header on checkout',
   );
 
+  // Custom shapes travel as shape + label_text; classic blocks and yetis never send a label
+  const itemFor = async (options) => {
+    let body = null;
+    await createCustomOrderCheckout({
+      specPayload: validSpec,
+      options,
+      apiBaseUrl: 'https://api.crimpforge.com',
+      fetchImpl: async (_url, init) => {
+        body = JSON.parse(init.body);
+        return {
+          ok: true,
+          status: 201,
+          json: async () => ({ checkout_url: 'https://checkout.stripe.com/pay/cs_s', status_token: 'tok_s' }),
+        };
+      },
+    });
+    return body.items[0];
+  };
+  const classicItem = await itemFor({ shape: 'classic', labelText: 'SIDE A' });
+  assert(!('shape' in classicItem) && !('label_text' in classicItem), 'classic blocks send no shape fields');
+  const cassetteItem = await itemFor({ shape: 'cassette', labelText: 'SIDE A' });
+  assert(cassetteItem.shape === 'cassette' && cassetteItem.label_text === 'SIDE A', 'cassette sends its label');
+  const yetiItem = await itemFor({ shape: 'yeti', labelText: 'SIDE A' });
+  assert(yetiItem.shape === 'yeti' && !('label_text' in yetiItem), 'yeti sends no label');
+
   // Verify blank/null turnstileToken omits turnstile_token key
   let capturedBlankBody = null;
   await createCustomOrderCheckout({
