@@ -292,7 +292,7 @@ const mockFetch = async (url, init) => {
     'sent Idempotency-Key header on checkout',
   );
 
-  // Custom shapes travel as shape + label_text; classic blocks and yetis never send a label
+  // Custom shapes travel as shape; classic blocks send none
   const itemFor = async (options) => {
     let body = null;
     await createCustomOrderCheckout({
@@ -310,12 +310,10 @@ const mockFetch = async (url, init) => {
     });
     return body.items[0];
   };
-  const classicItem = await itemFor({ shape: 'classic', labelText: 'SIDE A' });
-  assert(!('shape' in classicItem) && !('label_text' in classicItem), 'classic blocks send no shape fields');
-  const cassetteItem = await itemFor({ shape: 'cassette', labelText: 'SIDE A' });
-  assert(cassetteItem.shape === 'cassette' && cassetteItem.label_text === 'SIDE A', 'cassette sends its label');
-  const yetiItem = await itemFor({ shape: 'yeti', labelText: 'SIDE A' });
-  assert(yetiItem.shape === 'yeti' && !('label_text' in yetiItem), 'yeti sends no label');
+  assert(!('shape' in (await itemFor({ shape: 'classic' }))), 'classic blocks send no shape');
+  for (const shape of ['send_fm', 'yeti']) {
+    assert((await itemFor({ shape })).shape === shape, `${shape} is sent`);
+  }
 
   // Verify blank/null turnstileToken omits turnstile_token key
   let capturedBlankBody = null;

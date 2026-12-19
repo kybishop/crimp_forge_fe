@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { SITE_CONFIG } from '../src/config.js';
-import { LABEL_FONT, SHAPE_ART } from '../src/ui/blockShapeArt.js';
-import { cleanLabel, finalLabel, formatBlockSummary, normalizeBlockConfig } from '../src/ui/blockConfig.js';
+import { SHAPE_ART } from '../src/ui/blockShapeArt.js';
+import { formatBlockSummary, normalizeBlockConfig } from '../src/ui/blockConfig.js';
 import { blockGeometry } from '../src/ui/blockShape.js';
+import { insertDesign } from '../src/ui/insertArt.js';
 import {
   loadSavedBlockConfig,
   mountAlphaCustomizer,
@@ -13,7 +14,6 @@ import {
 
 const cases = JSON.parse(readFileSync(new URL('./fixtures/block_shapes.json', import.meta.url), 'utf8'));
 const specOf = (c) => ({ byHand: { left: c.left, right: c.right } });
-const configOf = (c) => ({ shape: c.shape, labelText: c.label_text });
 
 const segmentDistance = ([px, py], [ax, ay], [bx, by]) => {
   const len = (bx - ax) ** 2 + (by - ay) ** 2;
@@ -29,87 +29,124 @@ const boundsOf = (points) => {
   return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
 };
 
-/** Flattens an SVG path (M/L/H/V/Q/C/Z, absolute) to rings */
+/** Flattens an SVG path (M/L/Z absolute, h/v/a relative; arcs become their chords) to rings */
 function flatten(d, map) {
   const rings = [];
-  let ring = [];
   let at = [0, 0];
-  for (const [, cmd, args] of d.matchAll(/([MLHVQCZ])([^MLHVQCZ]*)/g)) {
+  for (const [, cmd, args] of d.matchAll(/([MLZhvaz])([^MLZhvaz]*)/g)) {
     const v = (args.match(/-?\d*\.?\d+(?:e-?\d+)?/g) || []).map(Number);
     const push = (p) => {
-      ring.push(map(p));
+      rings.at(-1).push(map(p));
       at = p;
     };
-    if (cmd === 'M') {
-      if (ring.length) rings.push(ring);
-      ring = [];
-    }
+    if (cmd === 'M') rings.push([]);
     if (cmd === 'M' || cmd === 'L') for (let i = 0; i < v.length; i += 2) push([v[i], v[i + 1]]);
-    if (cmd === 'H') v.forEach((x) => push([x, at[1]]));
-    if (cmd === 'V') v.forEach((y) => push([at[0], y]));
-    if (cmd === 'Q')
-      for (let i = 0; i < v.length; i += 4) {
-        const [a, b, c] = [at, [v[i], v[i + 1]], [v[i + 2], v[i + 3]]];
-        for (let k = 1; k <= 6; k += 1) {
-          const t = k / 6;
-          push([0, 1].map((j) => (1 - t) ** 2 * a[j] + 2 * t * (1 - t) * b[j] + t * t * c[j]));
-        }
-      }
-    assert.notEqual(cmd, 'C', 'the label font has quadratic curves only');
+    if (cmd === 'h') push([at[0] + v[0], at[1]]);
+    if (cmd === 'v') push([at[0], at[1] + v[0]]);
+    if (cmd === 'a') push([at[0] + v[5], at[1] + v[6]]);
   }
-  if (ring.length) rings.push(ring);
   return rings;
 }
 
+/** Even-odd test */
+const inside = ([x, y], rings) =>
+  rings.reduce(
+    (odd, ring) =>
+      ring.reduce((o, [x1, y1], i) => {
+        const [x2, y2] = ring[(i + 1) % ring.length];
+        return y1 > y !== y2 > y && x < x1 + ((y - y1) * (x2 - x1)) / (y2 - y1) ? !o : o;
+      }, odd),
+    false,
+  );
+const SIDESTEPS = [
+  [0.6, 0],
+  [0, 0.6],
+  [0.42, 0.42],
+  [0.42, -0.42],
+];
+const covers = ({ points, width }, p) =>
+  width ? points.slice(1).some((b, i) => segmentDistance(p, points[i], b) < width / 2) : inside(p, [points]);
+
 /** Every path in the SVG markup between two markers, with its transform applied, as +Y-up rings */
 function drawnRings(markup) {
-  return [...markup.matchAll(/<path d="([^"]+)"(?: transform="([^"]+)")?/g)].flatMap(([, d, transform = '']) => {
-    const steps = [...transform.matchAll(/(translate|scale)\(([^)]+)\)/g)].map(([, kind, args]) => {
-      const [x, y = kind === 'scale' ? x : 0] = args.split(/[ ,]+/).map(Number);
-      return kind === 'scale' ? (p) => [p[0] * x, p[1] * y] : (p) => [p[0] + x, p[1] + y];
-    });
-    return flatten(d, (p) => {
-      const [x, y] = steps.reduceRight((q, step) => step(q), p);
-      return [x, -y];
-    });
-  });
+  return [...markup.matchAll(/<path (?:fill-rule="evenodd" )?d="([^"]+)"(?: transform="([^"]+)")?/g)].flatMap(
+    ([, d, transform = '']) => {
+      const steps = [...transform.matchAll(/(translate|scale)\(([^)]+)\)/g)].map(([, kind, args]) => {
+        const [x, y = kind === 'scale' ? x : 0] = args.split(/[ ,]+/).map(Number);
+        return kind === 'scale' ? (p) => [p[0] * x, p[1] * y] : (p) => [p[0] + x, p[1] + y];
+      });
+      return flatten(d, (p) => {
+        const [x, y] = steps.reduceRight((q, step) => step(q), p);
+        return [x, -y];
+      });
+    },
+  );
 }
 
 // 1. The preview's geometry matches the outlines OpenSCAD cuts, for every shape on a range of hands
 assert.equal(cases.length, 21);
 for (const c of cases) {
-  const geo = blockGeometry(specOf(c), configOf(c));
+  const geo = blockGeometry(specOf(c), c);
   // OpenSCAD's log rounds to 4 digits or so
   assert.ok(Math.abs(geo.blockW - c.block_w) < 0.06, `${c.name} width ${geo.blockW} vs ${c.block_w}`);
   assert.ok(Math.abs(geo.blockH - c.block_h) < 0.06, `${c.name} height ${geo.blockH} vs ${c.block_h}`);
   assert.ok(worstGap([geo.pocket], c.rings.pocket) < 0.35, `${c.name} pocket drawn off the cut outline`);
   assert.ok(worstGap(c.rings.pocket, [geo.pocket]) < 0.35, `${c.name} pocket misses part of the cut outline`);
 
-  const svg = renderBlockSvg(specOf(c), configOf(c));
+  const svg = renderBlockSvg(specOf(c), c);
   assert.ok(!/NaN|Infinity|undefined/.test(svg), `${c.name} SVG has a broken number`);
   if (c.shape === 'classic') continue;
 
-  // 2. So does every piece of art, including the label's letters
+  // 2. So does every piece of art
   const recess = svg.match(/<g fill="#13110f">(.*?)<\/g>/s)[1];
-  const letters = c.shape === 'cassette' ? svg.match(/<g fill="#8a8073">(.*?)<\/g>/s)[1] : '';
-  const drawn = [...drawnRings(recess), ...drawnRings(letters)];
-  assert.ok(
-    worstGap(drawn, c.rings.front_art) < 0.12,
-    `${c.name} face art is off by ${worstGap(drawn, c.rings.front_art)}`,
-  );
-  if (c.shape === 'cassette') {
-    const { x0, x1, y0, y1 } = geo.label;
+  const drawn = drawnRings(recess);
+  for (const [, x, y, w] of recess.matchAll(/<rect x="(\S+)" y="(\S+)" width="(\S+)" height="1.5"/g)) {
+    const [l, t, r] = [+x, -y, +x + +w];
     drawn.push([
-      [x0, y0],
-      [x1, y0],
-      [x1, y1],
-      [x0, y1],
+      [l + 0.75, t],
+      [r - 0.75, t],
+      [r, t - 0.75],
+      [r - 0.75, t - 1.5],
+      [l + 0.75, t - 1.5],
+      [l, t - 0.75],
     ]);
-    const floor = svg.match(/<g fill="#544c43">(.*?)<\/g>/s)[1];
-    assert.ok(worstGap(drawnRings(floor), c.rings.floor_art) < 0.05, `${c.name} floor art is off`);
   }
-  // Label corners are rounded 1.5 mm, hence the wider tolerance in this direction
-  assert.ok(worstGap(c.rings.front_art, drawn) < 0.65, `${c.name} misses printed art`);
+  const off = [worstGap(drawn, c.rings.front_art), worstGap(c.rings.front_art, drawn)];
+  // Corners drawn as chords, hence the tolerance
+  assert.ok(Math.max(...off) < 0.5, `${c.name} face art is off by ${off}`);
+  if (c.shape === 'send_fm') {
+    const floor = svg.match(/<g fill="#544c43">(.*?)<\/g>/s)[1];
+    assert.ok(worstGap(drawnRings(floor), c.rings.floor_art) < 0.05, `${c.name} spindles are off`);
+  }
+
+  // 3. And both inserts: painted on a grid, skipping the holes and points right on an edge
+  for (const depth of [10, 5]) {
+    const { art, holes } = insertDesign(geo, depth);
+    const cutRings = c.rings[`insert_art_${depth}`];
+    const holeRings = c.rings[`insert_holes_${depth}`];
+    assert.ok(worstGap(holes, holeRings) < 0.1, `${c.name} ${depth} mm hole is off`);
+    assert.ok(worstGap(holeRings, holes) < 0.1, `${c.name} ${depth} mm hole is missing`);
+    const paint = (p) =>
+      inside(p, [geo.pocket]) &&
+      distanceToRings(p, [geo.pocket]) > 1.6 &&
+      art.reduce((cut, step) => (covers(step, p) ? step.cut : cut), false);
+    const wrong = [];
+    for (let x = -geo.pocketW / 2 + 0.5; x < geo.pocketW / 2; x += 1) {
+      for (let y = -geo.pocketH / 2 + 0.5; y < geo.pocketH / 2; y += 1) {
+        const p = [x, y];
+        if (distanceToRings(p, cutRings) < 0.35 || inside(p, holeRings)) continue;
+        const expected = inside(p, cutRings);
+        // The template closes slivers thinner than a printed line; the preview leaves them
+        const sliver = SIDESTEPS.some(([dx, dy]) => [1, -1].every((k) => paint([x + k * dx, y + k * dy]) === expected));
+        if (paint(p) !== expected && !sliver) wrong.push(p);
+      }
+    }
+    assert.deepEqual(wrong, [], `${c.name} ${depth} mm insert art is off`);
+
+    const seated = renderBlockSvg(specOf(c), c, 'p', depth);
+    assert.ok(!/NaN|Infinity|undefined/.test(seated), `${c.name} ${depth} mm SVG has a broken number`);
+    assert.ok(seated.includes(`with its ${depth} mm insert`));
+  }
   if (c.shape === 'yeti') {
     const horns = [...svg.matchAll(/<g transform="([^"]+)"><path d="([^"]+)" fill="#4a443c"/g)].map(
       ([, transform, d]) => `<path d="${d}" transform="${transform}"`,
@@ -119,43 +156,25 @@ for (const c of cases) {
   }
 }
 
-// 3. Labels: same clean-up and limits as the API
-assert.deepEqual(cleanLabel('ava\u2019s mix'), { text: "AVA'S MIX", dropped: false, truncated: false });
-assert.deepEqual(cleanLabel('caf\u00e9 "1"; \\'), { text: 'CAF 1 ', dropped: true, truncated: false });
-assert.equal(cleanLabel('a'.repeat(40)).text.length, 12);
-assert.equal(finalLabel('  side   b '), 'SIDE B');
-const typical = specOf(cases[0]);
-const narrow = specOf(cases.find((c) => c.name === 'narrow/classic'));
-const labelOn = (spec, labelText) => blockGeometry(spec, { shape: 'cassette', labelText }).label;
-assert.ok(labelOn(typical, 'SEND MIXTAPE').fits);
-assert.ok(!labelOn(typical, 'WWWWWWWWWWWW').fits);
-assert.ok(labelOn(narrow, 'KYLE').fits);
-assert.ok(!labelOn(narrow, 'CHRISTOPHER').fits);
-assert.equal(labelOn(typical, 'KYLE').capMm, 7);
-assert.ok(labelOn(typical, '').fits);
-for (const ch of Object.keys(LABEL_FONT.paths))
-  assert.ok(cleanLabel(`A${ch}`).text === `A${ch}`, `font has unsupported "${ch}"`);
-assert.equal(Object.keys(SHAPE_ART).length, 11);
+assert.equal(Object.keys(SHAPE_ART).length, 16);
+assert.ok(!renderBlockSvg(null, null, 'p', 10).includes('insert'), 'classic blocks have no art to preview');
 
 // 4. Config, price and summaries
-assert.deepEqual(normalizeBlockConfig({ shape: 'frog', labelText: 5 }), { shape: 'classic', labelText: 'SIDE A' });
+assert.deepEqual(normalizeBlockConfig({ shape: 'frog' }), { shape: 'classic' });
 assert.equal(shapePriceUsd({ shape: 'classic' }), 0);
 assert.equal(shapePriceUsd(undefined), 0);
 assert.equal(shapePriceUsd({ shape: 'yeti' }), SITE_CONFIG.SHAPE_PRICE_USD);
-assert.equal(formatBlockSummary({ shape: 'cassette', labelText: ' side a' }), 'Cassette shape, label reads "SIDE A"');
-assert.equal(formatBlockSummary({ shape: 'cassette', labelText: '' }), 'Cassette shape, blank label');
+assert.equal(formatBlockSummary({ shape: 'send_fm' }), 'Send.FM');
+assert.equal(formatBlockSummary({ shape: 'yeti' }), 'Yeti Mode');
 assert.equal(formatBlockSummary(null), '');
 
-// 5. Markup can't be injected through the label, and broken scans or storage fall back safely
-const hostile = renderBlockSvg(null, { shape: 'cassette', labelText: '<img src=x>&"' });
-assert.ok(!hostile.includes('<img'));
-assert.ok(hostile.includes('&amp;'));
+// 5. Broken scans or storage fall back safely
 for (const spec of [null, {}, { byHand: { left: {}, right: {} } }, { widthsMm: { index: NaN } }]) {
   assert.ok(!/NaN|Infinity/.test(renderBlockSvg(spec, { shape: 'yeti' })));
 }
 const realStorage = globalThis.localStorage;
 try {
-  for (const raw of ['{broken', '[]', '"x"', 'null', '{"shape":{},"labelText":{}}']) {
+  for (const raw of ['{broken', '[]', '"x"', 'null', '{"shape":{}}', '{"shape":"cassette"}']) {
     globalThis.localStorage = { getItem: () => raw };
     assert.equal(loadSavedBlockConfig().shape, 'classic');
   }
@@ -170,18 +189,15 @@ assert.equal(
   blockGeometry({ byHand: { left: single, right: single } }, null).blockW,
 );
 
-// 7. The mounted picker: just enough DOM to click shapes and type labels
+// 7. The mounted picker: just enough DOM to click buttons
 function mount(options) {
   const el = (dataset = {}) => {
-    const listeners = {};
     const classes = new Set();
     return {
       dataset,
       attrs: {},
       textContent: '',
       innerHTML: '',
-      value: '',
-      listeners,
       classList: {
         toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)),
         contains: (c) => classes.has(c),
@@ -189,66 +205,49 @@ function mount(options) {
       setAttribute(name, value) {
         this.attrs[name] = value;
       },
-      addEventListener: (type, fn) => (listeners[type] = fn),
-      removeEventListener: (type) => delete listeners[type],
-      setSelectionRange(a) {
-        this.selectionStart = a;
-      },
-      focus() {},
     };
   };
-  const parts = {};
-  for (const name of ['stage', 'size', 'source', 'text', 'count', 'note']) parts[name] = el();
-  const input = el();
-  parts.text.querySelector = () => input;
-  const buttons = ['classic', 'cassette', 'yeti'].map((id) => el({ alphaShape: id }));
-  const container = el();
-  container.querySelector = (sel) => parts[sel.match(/data-alpha-(\w+)/)[1]];
-  container.querySelectorAll = () => buttons;
+  const parts = Object.fromEntries(['stage', 'size', 'source', 'inserts', 'note'].map((name) => [name, el()]));
+  const buttons = {
+    shape: ['classic', 'send_fm', 'yeti'].map((id) => el({ alphaShape: id })),
+    insert: ['', '10', '5'].map((id) => el({ alphaInsert: id })),
+  };
+  const listeners = {};
+  const container = {
+    ...el(),
+    querySelector: (sel) => parts[sel.match(/data-alpha-(\w+)/)[1]],
+    querySelectorAll: (sel) => buttons[sel.match(/data-alpha-(\w+)/)[1]],
+    addEventListener: (type, fn) => (listeners[type] = fn),
+    removeEventListener: (type) => delete listeners[type],
+  };
   const changes = [];
   const ctrl = mountAlphaCustomizer(container, { persist: false, onChange: (c) => changes.push(c), ...options });
-  const pick = (id) =>
-    container.listeners.click({ target: { closest: () => buttons.find((b) => b.dataset.alphaShape === id) } });
-  const type = (value, event = {}) => {
-    input.value = value;
-    input.selectionStart = value.length;
-    input.listeners.input(event);
-  };
-  return { ctrl, parts, input, pick, type, changes };
+  const click = (kind, i) =>
+    listeners.click({ target: { closest: (sel) => (sel === `[data-alpha-${kind}]` ? buttons[kind][i] : null) } });
+  return { ctrl, parts, buttons, click, changes };
 }
+const typical = specOf(cases[0]);
 const ui = mount({ handSpec: typical });
-assert.deepEqual(ui.ctrl.getConfig(), { shape: 'classic', labelText: 'SIDE A' });
-assert.equal(ui.parts.text.hidden, true);
+assert.deepEqual(ui.ctrl.getConfig(), { shape: 'classic' });
+assert.equal(ui.parts.inserts.hidden, true);
 assert.equal(ui.parts.source.textContent, 'Drawn to scale from your scan');
-ui.pick('cassette');
-ui.pick('cassette');
-assert.equal(ui.changes.length, 1, 'picking the same shape again changes nothing');
-assert.equal(ui.parts.text.hidden, false);
-ui.type('send ');
-assert.equal(ui.input.value, 'SEND ', 'a space you are still typing after stays put');
-assert.equal(ui.ctrl.getConfig().labelText, 'SEND');
-ui.type('send mi', { isComposing: true });
-assert.equal(ui.input.value, 'send mi', 'the field is left alone while a phone keyboard composes');
-assert.equal(ui.ctrl.getConfig().labelText, 'SEND MI');
-ui.input.listeners.compositionend({});
-assert.equal(ui.input.value, 'SEND MI');
-ui.type('  "Send Mixtape"');
-assert.equal(ui.input.value, 'SEND MIXTAPE', 'pasted quotes and spaces never push real letters out');
-assert.equal(ui.ctrl.getIssue(), null);
-ui.type('Send Mixtape Two');
-assert.ok(ui.parts.note.textContent.includes('cut off at 12'));
-const changesBefore = ui.changes.length;
-ui.type('SEND MIXTAPE~');
-assert.equal(ui.changes.length, changesBefore, 'a rejected character is not a change');
-ui.type('WWWWWWWWWWWW');
-assert.ok(ui.ctrl.getIssue().includes('too wide'));
-assert.equal(ui.input.attrs['aria-invalid'], 'true');
-ui.pick('yeti');
-assert.equal(ui.ctrl.getIssue(), null, 'a label that does not apply never blocks the order');
-ui.pick('cassette');
-ui.type('KYLE');
-ui.ctrl.setHandSpec(narrow, { isExample: true });
-assert.equal(ui.ctrl.getIssue(), null);
+ui.click('shape', 1);
+ui.click('shape', 1);
+assert.deepEqual(ui.changes, [{ shape: 'send_fm' }], 'picking the same shape again changes nothing');
+assert.equal(ui.parts.inserts.hidden, false);
+ui.click('insert', 1);
+assert.ok(ui.parts.stage.innerHTML.includes('Send.FM with its 10 mm insert'));
+assert.equal(ui.parts.note.textContent, 'The tape. Included with your block.');
+ui.click('insert', 2);
+assert.equal(ui.parts.note.textContent, 'The eaten tape. Comes in the Insert Kit (+$10).');
+assert.equal(ui.buttons.insert[2].attrs['aria-pressed'], 'true');
+ui.click('shape', 2);
+assert.equal(ui.parts.note.textContent, 'The mountains. Comes in the Insert Kit (+$10).');
+assert.equal(ui.changes.length, 2, 'previewing an insert never changes the order');
+ui.click('shape', 0);
+assert.equal(ui.parts.inserts.hidden, true);
+assert.ok(!ui.parts.stage.innerHTML.includes('insert'));
+ui.ctrl.setHandSpec(typical, { isExample: true });
 assert.ok(ui.parts.source.textContent.includes('Example hand'));
 
-console.log('✓ Alpha shape picker: parity with OpenSCAD, label rules, pricing and fallbacks');
+console.log('✓ Alpha shape picker: parity with OpenSCAD, insert previews, pricing and fallbacks');

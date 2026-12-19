@@ -1,23 +1,18 @@
 /**
  * Custom shapes for the side-bore Unlevel Alpha: the same sizing rules as the CAD template, in millimeters.
  * Mirrors crimp_forge `priv/cad/alpha_shapes.scad` and `CrimpForge.Cad.BlockShape`; change all three together.
- * Art outlines and glyphs come from the generated blockShapeArt.js. Coordinates are +Y up, centered on the cord line.
+ * Art outlines come from the generated blockShapeArt.js. Coordinates are +Y up, centered on the cord line.
  */
 
-import { finalLabel, normalizeBlockConfig } from './blockConfig.js';
-import { LABEL_FONT } from './blockShapeArt.js';
-
-/** Below this capital height the letter strokes get thinner than one printed line */
-export const LABEL_MIN_CAP_MM = 4.5;
-
-const LABEL_SPACING = 1.05;
-const LABEL_MAX_CAP_MM = 7;
-const LABEL_PAD_X = 2.5;
+import { normalizeBlockConfig } from './blockConfig.js';
 
 const OUTER_WALL = 9;
 const SIDE_WALL = 18;
 const MIDDLE_GAP = 25;
 const RIB = 2.8;
+const DECK_SIDE_EXTRA = 3.5;
+const DECK_BORE_SHIFT = 1.7;
+const DECK_KEYS = ['keyRecord', 'keyPlay', 'keyRewind', 'keyForward', 'keyStop', 'keyPause'];
 const FINGERS = ['index', 'middle', 'ring', 'pinky'];
 const DEFAULT_SIDE = {
   offsetsFromMiddleMm: { index: -8, middle: 0, ring: -5, pinky: -20 },
@@ -49,26 +44,12 @@ function padWidths([index, middle, ring, pinky]) {
   return [indexPad, middle - mid, ring - rng, outer - indexPad];
 }
 
-/** Ink width of the label in font units, plus each glyph's x, laid out like OpenSCAD's text() */
-function layoutLabel(text) {
-  const { glyphs, kern } = LABEL_FONT;
-  let x = 0;
-  const placed = [...text].map((ch, i, all) => {
-    const at = x;
-    x += (glyphs[ch][0] + (kern[ch + all[i + 1]] ?? 0)) * LABEL_SPACING;
-    return { ch, x: at };
-  });
-  const first = glyphs[text[0]][1];
-  const last = placed.at(-1);
-  return { placed, inkStart: first, inkWidth: last.x + glyphs[last.ch][2] - first };
-}
-
 /**
  * Everything the preview draws, in mm. `handSpec` is the order payload (`byHand` when both hands were scanned,
  * otherwise one hand that we mirror); a missing or broken scan falls back to a typical hand.
  */
 export function blockGeometry(handSpec, rawConfig) {
-  const { shape, labelText } = normalizeBlockConfig(rawConfig);
+  const { shape } = normalizeBlockConfig(rawConfig);
   const both = handSpec?.byHand?.left && handSpec?.byHand?.right;
   const left = readSide(both ? handSpec.byHand.left : handSpec);
   const right = readSide(both ? handSpec.byHand.right : handSpec);
@@ -77,71 +58,70 @@ export function blockGeometry(handSpec, rawConfig) {
 
   const pocketW = Math.max(sum(left.widths), sum(right.widths));
   const pocketH = 2 * Math.max(...left.drops, ...right.drops) + MIDDLE_GAP;
-  const edges = [0, 1, 2, 3, 4].map((i) => sum(leftPads.slice(0, i)) - sum(leftPads) / 2);
-  const ledgeBase = pocketH / 2 - Math.max(...left.drops);
-  const ledgeY = (a, b) =>
-    Math.max(
-      ...left.drops
-        .filter((_, i) => (i === 0 || edges[i] < b) && (i === 3 || edges[i + 1] > a))
-        .map((drop) => ledgeBase + drop),
-    );
+  const edgesOf = (pads) => [0, 1, 2, 3, 4].map((i) => sum(pads.slice(0, i)) - sum(pads) / 2);
+  const ledgesOf = ({ drops }) => drops.map((drop) => pocketH / 2 - Math.max(...drops) + drop);
 
   const geo = {
     shape,
     pocketW,
+    pocketH,
+    // Per hand, Index first: where its pads start and end, and how far each ledge is from the cord line
+    leftEdges: edgesOf(leftPads),
+    rightEdges: edgesOf(rightPads),
+    leftLedges: ledgesOf(left),
+    rightLedges: ledgesOf(right),
     boreX: (pocketW + SIDE_WALL) / 2,
-    cornerR: shape === 'cassette' ? 4 : 10,
+    cornerR: 10,
     pocket: pocketOutline({ pocketW, pocketH, left, leftPads, right, rightPads }),
   };
+  // Pocket edge furthest from the cord line over x in [a, b]: rim art stays outside it
+  const ledgeY = (edges, ledges, a, b) =>
+    Math.max(...ledges.filter((_, i) => (i === 0 || edges[i] < b) && (i === 3 || edges[i + 1] > a)));
+  const leftY = (a, b) => ledgeY(geo.leftEdges, geo.leftLedges, a, b);
+  const rightY = (a, b) => ledgeY(geo.rightEdges, geo.rightLedges, a, b);
 
   let halfNeeded = 0;
-  if (shape === 'cassette') {
-    const x0 = -(pocketW / 2 + 8);
-    const x1 = edges[3] - 3;
-    const yMin = Math.max(18.2, ledgeY(x0, x1) + RIB);
-    halfNeeded = yMin + 12 + 3;
-    geo.label = { x0, x1, yMin };
-  } else if (shape === 'yeti') {
-    geo.faceDx = Math.min(0, Math.max(-8, 34 - (pocketW / 2 + SIDE_WALL), edges[3] - 17.9));
+  let sideExtra = 0;
+  if (shape === 'send_fm') {
+    sideExtra = DECK_SIDE_EXTRA;
+    geo.boreX += DECK_BORE_SHIFT;
+    geo.cornerR = 6;
+    const keys = { x0: -(pocketW / 2 + SIDE_WALL + sideExtra) + 4.5, x1: geo.leftEdges[3] - RIB };
+    keys.yMin = Math.max(19.8, leftY(keys.x0, keys.x1) + RIB);
+    const ventsX = geo.rightEdges[3] - 20.2;
+    const lampX = -pocketW / 2 + 4;
+    const hasLamp = ventsX - lampX >= 4.5;
     halfNeeded = Math.max(
-      ledgeY(geo.faceDx - 17.8, geo.faceDx + 17.8) + RIB + 18.3,
-      ledgeY(geo.faceDx - 33, geo.faceDx - 17.8) + RIB + 17,
+      keys.yMin + 14,
+      rightY(ventsX - 0.8, ventsX + 17.4) + 14.3 + RIB,
+      hasLamp ? rightY(lampX - 2.1, ventsX) + 12.1 + RIB : 0,
+    );
+    geo.deck = { keys, ventsX, lampX: hasLamp ? lampX : null };
+  } else if (shape === 'yeti') {
+    geo.faceDx = Math.min(0, Math.max(-8, 34 - (pocketW / 2 + SIDE_WALL), geo.leftEdges[3] - 17.9));
+    halfNeeded = Math.max(
+      leftY(geo.faceDx - 17.8, geo.faceDx + 17.8) + RIB + 18.3,
+      leftY(geo.faceDx - 33, geo.faceDx - 17.8) + RIB + 17,
     );
   }
-  geo.blockW = pocketW + 2 * (SIDE_WALL + (shape === 'cassette' ? 7 : 0));
+  geo.blockW = pocketW + 2 * (SIDE_WALL + sideExtra);
   geo.blockH = 2 * Math.max(pocketH / 2 + OUTER_WALL, halfNeeded);
 
   // The yeti's horns stick out past the block
   geo.overallW = geo.blockW + (shape === 'yeti' ? 4.4 : 0);
   geo.overallH = geo.blockH + (shape === 'yeti' ? 5.73 : 0);
 
-  if (shape === 'cassette') {
-    const y1 = geo.blockH / 2 - 3;
-    const y0 = Math.max(geo.label.yMin, y1 - 15);
-    geo.label = { x0: geo.label.x0, x1: geo.label.x1, y0, y1, ...fitLabel(finalLabel(labelText), geo.label, y1 - y0) };
-    geo.tapeHeadScale = Math.min(1, (geo.blockW / 2 - 11) / 30);
+  if (shape === 'send_fm') {
+    const { keys } = geo.deck;
+    keys.y1 = geo.blockH / 2 - 3;
+    keys.y0 = Math.max(keys.yMin, keys.y1 - 13.8);
+    keys.names = keys.x1 - keys.x0 >= 55.5 ? DECK_KEYS : DECK_KEYS.filter((k) => !/Rewind|Forward/.test(k));
   } else if (shape === 'yeti') {
     geo.hornScale = Math.min(1, (geo.blockW / 2 + 2.2 - 8) / 41.1);
     const topFurFits = geo.blockH / 2 >= 42.5 || geo.boreX >= 35.9 - geo.faceDx;
     geo.furYs = [20, -14.5, -24].filter((y) => Math.abs(y) <= geo.blockH / 2 - 12 && (y < 0 || topFurFits));
   }
   return geo;
-}
-
-function fitLabel(text, { x0, x1 }, plateH) {
-  if (!text) return { text, fits: true, capMm: 0, scale: 0, placed: [], originX: 0 };
-  const { placed, inkStart, inkWidth } = layoutLabel(text);
-  const widthCap = ((x1 - x0 - 2 * LABEL_PAD_X) / inkWidth) * LABEL_FONT.cap;
-  const capMm = Math.min(LABEL_MAX_CAP_MM, plateH - 4.8, widthCap);
-  const scale = capMm / LABEL_FONT.cap;
-  return {
-    text,
-    fits: widthCap >= LABEL_MIN_CAP_MM,
-    capMm,
-    scale,
-    placed,
-    originX: (x0 + x1) / 2 - (inkStart + inkWidth / 2) * scale,
-  };
 }
 
 /** Pocket outline as points: Left hand's ledges along the top, Right hand's along the bottom, Index on the left for both */

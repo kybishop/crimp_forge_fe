@@ -1,27 +1,21 @@
 /**
- * Unlevel Alpha shape picker: a to-scale front view of the scanned hand's own block, with the shape and the
- * cassette's label drawn from the same outlines the printer gets.
+ * Unlevel Alpha shape picker: a to-scale front view of the scanned hand's own block, with the shape and its
+ * inserts drawn from the same outlines the printer gets.
  */
 
 import { SITE_CONFIG } from '../config.js';
-import { LABEL_FONT, SHAPE_ART } from './blockShapeArt.js';
-import {
-  BLOCK_SHAPES,
-  LABEL_MAX_CHARS,
-  cleanLabel,
-  finalLabel,
-  formatBlockSummary,
-  normalizeBlockConfig,
-} from './blockConfig.js';
+import { SHAPE_ART } from './blockShapeArt.js';
+import { BLOCK_SHAPES, formatBlockSummary, normalizeBlockConfig } from './blockConfig.js';
 import { blockGeometry } from './blockShape.js';
+import { INSERT_ART_BORDER, INSERT_NAMES, insertDesign, reelLayout } from './insertArt.js';
 
 const STORAGE_KEY = 'crimpforge_alpha_shape_v1';
 const FACE = '#35312c';
 const RECESS = '#13110f';
 const EDGE_LIGHT = '#5d554b';
 const FLOOR = '#1f1c19';
-// Same plastic as the face, lit a little so the label reads at phone size
-const LETTERS = '#8a8073';
+const INSERT = '#6b6357';
+const INSERT_CUT = '#1b1815';
 
 const n = (v) => Number(v.toFixed(2));
 
@@ -51,21 +45,71 @@ const polygon = (points) => `M${points.map(([x, y]) => `${n(x)} ${n(-y)}`).join(
 const piece = (name, x, y, sx = 1) =>
   `<path d="${SHAPE_ART[name]}" transform="translate(${n(x)} ${n(-y)})${sx === 1 ? '' : ` scale(${n(sx)} 1)`}"/>`;
 
-function labelPlate({ x0, x1, y0, y1 }) {
-  return `<rect x="${n(x0)}" y="${n(-y1)}" width="${n(x1 - x0)}" height="${n(y1 - y0)}" rx="1.5"/>`;
+const line = (points) => `M${points.map(([x, y]) => `${n(x)} ${n(-y)}`).join('L')}`;
+
+/** Send.FM's piano keys: the gaps around them, then each symbol */
+function deckKeys({ x0, x1, y0, y1, names }) {
+  const gap = 1.5;
+  const w = (x1 - x0 - gap) / names.length;
+  const cy = (y0 + y1) / 2;
+  const roundRect = (cx, width, height, r) => {
+    const [l, t] = [n(cx - width / 2 + r), n(-cy - height / 2)];
+    const [h, v] = [n(width - 2 * r), n(height - 2 * r)];
+    return `M${l} ${t}h${h}a${r} ${r} 0 0 1 ${r} ${r}v${v}a${r} ${r} 0 0 1 -${r} ${r}h-${h}a${r} ${r} 0 0 1 -${r} -${r}v-${v}a${r} ${r} 0 0 1 ${r} -${r}z`;
+  };
+  const centers = names.map((_, i) => x0 + gap / 2 + w * (i + 0.5));
+  const panel = [
+    roundRect((x0 + x1) / 2, x1 - x0, y1 - y0, 1.6),
+    ...centers.map((cx) => roundRect(cx, w - gap, y1 - y0 - 2 * gap, 0.9)),
+  ];
+  const scale = Math.min(1, w / 13).toFixed(4);
+  return [
+    `<path fill-rule="evenodd" d="${panel.join('')}"/>`,
+    ...names.map(
+      (name, i) => `<path d="${SHAPE_ART[name]}" transform="translate(${n(centers[i])} ${n(-cy)}) scale(${scale})"/>`,
+    ),
+  ].join('');
 }
 
-function labelLetters({ placed, originX, scale, capMm, y0, y1 }) {
-  const baseline = -((y0 + y1) / 2 - capMm / 2);
-  return placed
-    .map(
-      ({ ch, x }) =>
-        `<path d="${LABEL_FONT.paths[ch]}" transform="translate(${n(originX + x * scale)} ${n(baseline)}) scale(${scale.toFixed(5)})"/>`,
-    )
+function deckArt({ boreX, blockH, deck }) {
+  const { keys, ventsX, lampX } = deck;
+  const lampY = -blockH / 2 + 10;
+  const lineW = lampX === null ? 0 : ventsX - 7 - (lampX + 5);
+  return [
+    ...[-1, 1].map((s) => piece('speaker', s * boreX, 0, s)),
+    deckKeys(keys),
+    piece('vents', ventsX, -blockH / 2),
+    lampX === null ? '' : piece('lamp', lampX, lampY),
+    lineW >= 6
+      ? `<rect x="${n(lampX + 4.25)}" y="${n(-lampY - 0.75)}" width="${n(lineW + 1.5)}" height="1.5" rx="0.75"/>`
+      : '',
+  ].join('');
+}
+
+/** One insert seated in the pocket, over whatever shows through its holes */
+function renderInsert(geo, depth, idPrefix) {
+  const { art, holes } = insertDesign(geo, depth);
+  const pocket = polygon(geo.pocket);
+  const steps = art
+    .map(({ cut, points, width }) => {
+      const color = cut ? INSERT_CUT : INSERT;
+      return width
+        ? `<path d="${line(points)}" fill="none" stroke="${color}" stroke-width="${n(width)}" stroke-linecap="round" stroke-linejoin="round"/>`
+        : `<path d="${polygon(points)}" fill="${color}"/>`;
+    })
     .join('');
+  return `
+      <mask id="${idPrefix}-art"><path d="${pocket}" fill="#fff" stroke="#000" stroke-width="${2 * INSERT_ART_BORDER}"/></mask>
+      <mask id="${idPrefix}-insert"><path d="${pocket}" fill="#fff"/>${holes.map((h) => `<path d="${polygon(h)}" fill="#000"/>`).join('')}</mask>
+      <g mask="url(#${idPrefix}-insert)">
+        <path d="${pocket}" fill="${INSERT}"/>
+        <g mask="url(#${idPrefix}-art)">${steps}</g>
+      </g>
+      ${holes.map((h) => `<path d="${polygon(h)}" fill="none" stroke="#0d0c0b" stroke-opacity="0.6" stroke-width="0.6"/>`).join('')}`;
 }
 
-export function renderBlockSvg(handSpec, rawConfig, idPrefix = 'alpha') {
+/** `insertDepth` 10 or 5 seats that insert in a custom shape's pocket */
+export function renderBlockSvg(handSpec, rawConfig, idPrefix = 'alpha', insertDepth = null) {
   const config = normalizeBlockConfig(rawConfig);
   const geo = blockGeometry(handSpec, config);
   const { blockW: w, blockH: h, boreX, shape } = geo;
@@ -73,17 +117,13 @@ export function renderBlockSvg(handSpec, rawConfig, idPrefix = 'alpha') {
   let behind = '';
   let recess = '';
   let raised = '';
-  let letters = '';
 
-  if (shape === 'cassette') {
-    recess = [
-      ...sides.map((s) => piece('reel', s * boreX, 0, s)),
-      ...sides.flatMap((sx) => sides.map((sy) => piece('screw', sx * (w / 2 - 5.3), sy * (h / 2 - 5.3)))),
-      piece('tapeHead', 0, -h / 2, geo.tapeHeadScale),
-      labelPlate(geo.label),
-    ].join('');
-    raised = [...sides.map((s) => piece('floorReel', s * boreX, 0, s)), piece('floorTicks', 0, 0)].join('');
-    letters = `<g fill="${LETTERS}">${labelLetters(geo.label)}</g>`;
+  if (shape === 'send_fm') {
+    recess = deckArt(geo);
+    const { k, x } = reelLayout(geo);
+    raised = sides
+      .map((s) => `<path d="${SHAPE_ART.spindle}" transform="translate(${n(s * x)} 0) scale(${k.toFixed(4)})"/>`)
+      .join('');
   } else if (shape === 'yeti') {
     recess = [
       ...sides.flatMap((s) => [
@@ -113,19 +153,21 @@ export function renderBlockSvg(handSpec, rawConfig, idPrefix = 'alpha') {
     .join('');
   const hand = (y, text) =>
     `<text x="0" y="${n(y)}" text-anchor="middle" font-size="4.6" letter-spacing="0.3" fill="#635c53" font-family="ui-monospace, SFMono-Regular, monospace">${text}</text>`;
-  const name = formatBlockSummary(config) || 'Classic shape';
+  const seated = insertDepth && shape !== 'classic' ? insertDepth : null;
+  const name = [formatBlockSummary(config) || 'Classic', seated && `with its ${seated} mm insert`]
+    .filter(Boolean)
+    .join(' ');
 
   return `
     <svg class="alpha-shape-svg" viewBox="${n(-w / 2 - padX)} ${n(-h / 2 - padTop)} ${n(w + 2 * padX)} ${n(h + padTop + padBot)}"
          role="img" aria-labelledby="${idPrefix}-title">
-      <title id="${idPrefix}-title">Front view of your Unlevel Alpha. ${name.replaceAll('&', '&amp;')}.</title>
+      <title id="${idPrefix}-title">Front view of your Unlevel Alpha. ${name}.</title>
       <defs><clipPath id="${idPrefix}-pocket"><path d="${pocket}"/></clipPath></defs>
       ${behind}
       <rect x="${n(-w / 2)}" y="${n(-h / 2)}" width="${n(w)}" height="${n(h)}" rx="${geo.cornerR}" fill="#24211e"/>
       <rect x="${n(-w / 2 + 0.9)}" y="${n(-h / 2 + 0.9)}" width="${n(w - 1.8)}" height="${n(h - 1.8)}" rx="${geo.cornerR - 0.9}" fill="${FACE}"/>
       <g fill="${EDGE_LIGHT}" transform="translate(0 0.35)">${recess}</g>
       <g fill="${RECESS}">${recess}</g>
-      ${letters}
       ${bores}
       <path d="${pocket}" fill="${FLOOR}" stroke="#47413a" stroke-width="3.2" stroke-linejoin="round"/>
       <g clip-path="url(#${idPrefix}-pocket)">
@@ -134,6 +176,7 @@ export function renderBlockSvg(handSpec, rawConfig, idPrefix = 'alpha') {
         <g fill="#0d0c0b" transform="translate(0.25 0.4)">${raised}</g>
         <g fill="#544c43">${raised}</g>
       </g>
+      ${seated ? renderInsert(geo, seated, idPrefix) : ''}
       ${hand(-h / 2 - padTop + 4, 'LEFT HAND')}
       ${hand(h / 2 + padBot - 2.6, 'RIGHT HAND')}
     </svg>
@@ -142,7 +185,13 @@ export function renderBlockSvg(handSpec, rawConfig, idPrefix = 'alpha') {
 
 let instanceCounter = 0;
 
-/** Mounts the picker. Returns `{ getConfig, getIssue, setHandSpec, destroy }`. */
+const INSERT_VIEWS = [
+  { depth: null, label: 'No insert' },
+  { depth: 10, label: '10 mm' },
+  { depth: 5, label: '5 mm' },
+];
+
+/** Mounts the picker. Returns `{ getConfig, setHandSpec, destroy }`. */
 export function mountAlphaCustomizer(
   containerEl,
   { handSpec = null, isExample = false, onChange = null, persist = true } = {},
@@ -155,10 +204,9 @@ export function mountAlphaCustomizer(
   let config = persist ? loadSavedBlockConfig() : normalizeBlockConfig(null);
   let currentSpec = handSpec;
   let example = isExample;
-  let droppedCharacter = false;
-  let tooLong = false;
+  // Only changes the picture: the 10 mm insert always ships, the 5 mm one is in the Insert Kit
+  let insertDepth = null;
 
-  // The label field stays in place between updates, so typing never loses the cursor
   containerEl.innerHTML = `
     <div class="alpha-customizer">
       <div class="alpha-customizer__stage" data-alpha-stage></div>
@@ -177,16 +225,16 @@ export function mountAlphaCustomizer(
           ).join('')}
         </div>
       </fieldset>
-      <div class="alpha-customizer__text" data-alpha-text hidden>
-        <div class="alpha-customizer__text-head">
-          <label class="alpha-customizer__label" for="${id}-label">Label text</label>
-          <span class="alpha-customizer__count" data-alpha-count></span>
+      <fieldset class="alpha-customizer__row" data-alpha-inserts hidden>
+        <legend class="alpha-customizer__label">Preview its inserts</legend>
+        <div class="atlas-chip-group">
+          ${INSERT_VIEWS.map(
+            (v) => `
+          <button type="button" class="atlas-chip" data-alpha-insert="${v.depth ?? ''}">${v.label}</button>`,
+          ).join('')}
         </div>
-        <input id="${id}-label" type="text" class="alpha-customizer__input"
-               autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Leave blank for a plain label"
-               aria-describedby="${id}-note" />
-        <p id="${id}-note" class="alpha-customizer__note" role="status" data-alpha-note></p>
-      </div>
+        <p class="alpha-customizer__note" role="status" data-alpha-note></p>
+      </fieldset>
     </div>
   `;
 
@@ -194,83 +242,54 @@ export function mountAlphaCustomizer(
   const stageEl = find('stage');
   const sizeEl = find('size');
   const sourceEl = find('source');
-  const textEl = find('text');
-  const countEl = find('count');
+  const insertsEl = find('inserts');
   const noteEl = find('note');
-  const inputEl = textEl.querySelector('input');
   const shapeBtns = [...containerEl.querySelectorAll('[data-alpha-shape]')];
-  inputEl.value = config.labelText;
+  const insertBtns = [...containerEl.querySelectorAll('[data-alpha-insert]')];
 
-  function issue() {
-    if (config.shape !== 'cassette') return null;
-    return blockGeometry(currentSpec, config).label.fits
-      ? null
-      : 'That label is too wide to print cleanly on your block. Try something shorter.';
+  function insertNote() {
+    const names = INSERT_NAMES[config.shape];
+    if (!names) return '';
+    if (insertDepth === 10) return `${names[10]}. Included with your block.`;
+    if (insertDepth === 5) return `${names[5]}. Comes in the Insert Kit (+$${SITE_CONFIG.INSERT_KIT_PRICE_USD}).`;
+    return 'Each depth has its own art on this shape.';
+  }
+
+  function press(btn, active) {
+    btn.classList.toggle('atlas-chip--active', active);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
   }
 
   function render() {
     const geo = blockGeometry(currentSpec, config);
-    stageEl.innerHTML = renderBlockSvg(currentSpec, config, id);
+    stageEl.innerHTML = renderBlockSvg(currentSpec, config, id, insertDepth);
     sizeEl.textContent = `${Math.round(geo.overallW)} × ${Math.round(geo.overallH)} × 38 mm`;
     sourceEl.textContent = example || !currentSpec ? 'Example hand, drawn to scale' : 'Drawn to scale from your scan';
-    shapeBtns.forEach((btn) => {
-      const active = btn.dataset.alphaShape === config.shape;
-      btn.classList.toggle('atlas-chip--active', active);
-      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-    });
-    textEl.hidden = config.shape !== 'cassette';
-    countEl.textContent = `${config.labelText.length} / ${LABEL_MAX_CHARS}`;
-    const problem = issue();
-    inputEl.setAttribute('aria-invalid', problem ? 'true' : 'false');
-    noteEl.classList.toggle('alpha-customizer__note--error', Boolean(problem));
-    const note =
-      problem ||
-      (droppedCharacter
-        ? "We can print letters A to Z, numbers and & ! ? . ' + # / -"
-        : tooLong
-          ? `Labels are cut off at ${LABEL_MAX_CHARS} characters.`
-          : 'Raised letters on a recessed label. Wide letters take more room.');
-    if (noteEl.textContent !== note) noteEl.textContent = note;
-  }
-
-  function update(next) {
-    const before = config;
-    config = normalizeBlockConfig({ ...config, ...next });
-    if (persist) saveBlockConfig(config);
-    render();
-    // A rejected character changes nothing, so it must not cancel a checkout that is starting
-    if (config.shape !== before.shape || config.labelText !== before.labelText) onChange?.({ ...config });
+    shapeBtns.forEach((btn) => press(btn, btn.dataset.alphaShape === config.shape));
+    insertBtns.forEach((btn) => press(btn, btn.dataset.alphaInsert === String(insertDepth ?? '')));
+    insertsEl.hidden = config.shape === 'classic';
+    noteEl.textContent = insertNote();
   }
 
   function handleClick(e) {
-    const btn = e.target.closest('[data-alpha-shape]');
-    if (btn && btn.dataset.alphaShape !== config.shape) update({ shape: btn.dataset.alphaShape });
-  }
-
-  function handleInput(e) {
-    const caret = inputEl.selectionStart ?? inputEl.value.length;
-    const before = cleanLabel(inputEl.value.slice(0, caret)).text.length;
-    const { text, dropped, truncated } = cleanLabel(inputEl.value);
-    droppedCharacter = dropped;
-    tooLong = truncated;
-    // Phone keyboards compose words as you type: rewriting the field mid-word can drop letters
-    if (!e?.isComposing && inputEl.value !== text) {
-      inputEl.value = text;
-      inputEl.setSelectionRange?.(before, before);
+    const shapeBtn = e.target.closest('[data-alpha-shape]');
+    const insertBtn = e.target.closest('[data-alpha-insert]');
+    if (insertBtn) {
+      insertDepth = Number(insertBtn.dataset.alphaInsert) || null;
+      render();
+    } else if (shapeBtn && shapeBtn.dataset.alphaShape !== config.shape) {
+      config = normalizeBlockConfig({ shape: shapeBtn.dataset.alphaShape });
+      if (persist) saveBlockConfig(config);
+      render();
+      onChange?.({ ...config });
     }
-    update({ labelText: text });
   }
 
   containerEl.addEventListener('click', handleClick);
-  inputEl.addEventListener('input', handleInput);
-  inputEl.addEventListener('compositionend', handleInput);
   render();
 
   return {
-    getConfig: () => ({ shape: config.shape, labelText: finalLabel(config.labelText) }),
-    /** Why this block can't be ordered yet, or null */
-    getIssue: issue,
-    focusLabel: () => inputEl.focus(),
+    getConfig: () => ({ ...config }),
     setHandSpec: (next, { isExample: nextExample = false } = {}) => {
       currentSpec = next;
       example = nextExample;
@@ -278,8 +297,6 @@ export function mountAlphaCustomizer(
     },
     destroy: () => {
       containerEl.removeEventListener('click', handleClick);
-      inputEl.removeEventListener('input', handleInput);
-      inputEl.removeEventListener('compositionend', handleInput);
       containerEl.innerHTML = '';
     },
   };

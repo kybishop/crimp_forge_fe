@@ -217,7 +217,7 @@ function syncOrderCardSubtitle() {
   const base = isDemoOnlySession()
     ? 'Example preview · Scan your own hand above to build your custom profile.'
     : 'Molded from your profile above in carbon-reinforced matte black.';
-  dom.orderCardSubtitle.textContent = shape ? `${base} ${shape}.` : base;
+  dom.orderCardSubtitle.textContent = shape ? `${base} Shape: ${shape}.` : base;
 }
 
 function syncAlphaShape() {
@@ -288,7 +288,7 @@ function setActiveProduct(nextProduct) {
       handSpec: currentHandSpec(),
       isExample: isDemoOnlySession(),
       onChange: () => {
-        // A checkout already on its way carries the old shape and label
+        // A checkout already on its way carries the old shape
         if (checkoutInFlight) invalidatePendingCheckout();
         setOrderCardNote('');
         syncAlphaShape();
@@ -1869,13 +1869,6 @@ function bindControls() {
       showToast(check.message);
       return;
     }
-    const shapeIssue = alphaController?.getIssue();
-    if (shapeIssue) {
-      setOrderCardNote(shapeIssue);
-      showToast(shapeIssue);
-      alphaController.focusLabel();
-      return;
-    }
     if (SITE_CONFIG.TURNSTILE_SITE_KEY && !turnstileToken) {
       if (turnstileWidgetId === null) {
         ensureTurnstileWidget();
@@ -1910,7 +1903,6 @@ function bindControls() {
           quantity: blockQty,
           insertKitQuantity: insertKitQty,
           shape: blockConfig.shape,
-          labelText: blockConfig.labelText,
         },
       });
       if (myCheckoutGen !== checkoutGen) return;

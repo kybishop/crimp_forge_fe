@@ -1,6 +1,7 @@
 import { getVisitorId, initAnalytics, trackEvent } from './analytics.js';
 import { SITE_CONFIG } from './config.js';
 import { initSentry } from './sentry.js';
+import { formatBlockSummary } from './ui/blockConfig.js';
 import {
   createInsertKitCheckout,
   extractInsertTokenFromHash,
@@ -246,7 +247,9 @@ function initInsertsPage() {
 
       const meta = document.createElement('div');
       meta.className = 'inserts-block-option__meta';
-      const specParts = [block.hand_label, block.material_label].filter(Boolean);
+      const specParts = [formatBlockSummary({ shape: block.shape }), block.hand_label, block.material_label].filter(
+        Boolean,
+      );
       if (block.block_count > 1) specParts.push(`${block.block_count} blocks`);
       meta.textContent = specParts.join(' · ');
 

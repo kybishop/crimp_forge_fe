@@ -3398,70 +3398,15 @@ h3 {
   font-weight: 500;
 }
 
-.alpha-customizer__text[hidden] {
+.alpha-customizer__row[hidden] {
   display: none;
 }
 
-.alpha-customizer__text {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.alpha-customizer__text-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-}
-
-.alpha-customizer__count {
-  font-family: var(--mono);
-  font-size: 0.72rem;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-muted);
-}
-
-.alpha-customizer__input {
-  width: 100%;
-  padding: 10px 12px;
-  font-family: var(--mono);
-  font-size: 1rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text);
-  background: var(--bg);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-}
-
-.alpha-customizer__input::placeholder {
-  font-weight: 400;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--text-muted);
-}
-
-.alpha-customizer__input:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
-.alpha-customizer__input[aria-invalid="true"] {
-  border-color: var(--accent);
-}
-
 .alpha-customizer__note {
-  min-height: 2.7em;
   margin: 0;
   font-size: 0.78rem;
   line-height: 1.35;
   color: var(--text-secondary);
-}
-
-.alpha-customizer__note--error {
-  font-weight: 600;
-  color: var(--accent);
 }
 
 .order-card__head {

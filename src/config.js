@@ -65,7 +65,7 @@ export const SITE_CONFIG = {
   APP_VERSION: '1.0.0',
   UNIT_PRICE_USD: 110,
   ATLAS_PRICE_USD: 249,
-  /** Added for a cassette or yeti block; the API charges its own copy (Catalog shape_price_cents) */
+  /** Added for a Send.FM or Yeti Mode block; the API charges its own copy (Catalog shape_price_cents) */
   SHAPE_PRICE_USD: 20,
   INSERT_KIT_PRICE_USD: 10,
   INSERT_KIT_REGULAR_PRICE_USD: 20,
