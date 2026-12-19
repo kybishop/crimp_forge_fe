@@ -234,10 +234,12 @@ export function mountAlphaCustomizer(
   }
 
   function update(next) {
+    const before = config;
     config = normalizeBlockConfig({ ...config, ...next });
     if (persist) saveBlockConfig(config);
     render();
-    onChange?.({ ...config });
+    // A rejected character changes nothing, so it must not cancel a checkout that is starting
+    if (config.shape !== before.shape || config.labelText !== before.labelText) onChange?.({ ...config });
   }
 
   function handleClick(e) {

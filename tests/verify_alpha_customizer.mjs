@@ -237,6 +237,9 @@ assert.equal(ui.input.value, 'SEND MIXTAPE', 'pasted quotes and spaces never pus
 assert.equal(ui.ctrl.getIssue(), null);
 ui.type('Send Mixtape Two');
 assert.ok(ui.parts.note.textContent.includes('cut off at 12'));
+const changesBefore = ui.changes.length;
+ui.type('SEND MIXTAPE~');
+assert.equal(ui.changes.length, changesBefore, 'a rejected character is not a change');
 ui.type('WWWWWWWWWWWW');
 assert.ok(ui.ctrl.getIssue().includes('too wide'));
 assert.equal(ui.input.attrs['aria-invalid'], 'true');
