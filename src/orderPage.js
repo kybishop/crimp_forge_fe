@@ -1,7 +1,7 @@
 import { claimOrderConfirmedTracking, initAnalytics, summarizeConfirmedOrder, trackEvent } from './analytics.js';
 import { SITE_CONFIG } from './config.js';
 import { initSentry } from './sentry.js';
-import { formatBlockSummary } from './ui/alphaCustomizer.js';
+import { formatBlockSummary } from './ui/blockConfig.js';
 import { extractOrderTokenFromHash, fetchOrderStatus } from './ui/orderClient.js';
 
 const STATUS_LABELS = {

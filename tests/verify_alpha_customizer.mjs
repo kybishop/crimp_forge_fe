@@ -2,8 +2,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { SITE_CONFIG } from '../src/config.js';
 import { LABEL_FONT, SHAPE_ART } from '../src/ui/blockShapeArt.js';
-import { blockGeometry, cleanLabel, finalLabel, normalizeBlockConfig } from '../src/ui/blockShape.js';
-import { formatBlockSummary, loadSavedBlockConfig, renderBlockSvg, shapePriceUsd } from '../src/ui/alphaCustomizer.js';
+import { cleanLabel, finalLabel, formatBlockSummary, normalizeBlockConfig } from '../src/ui/blockConfig.js';
+import { blockGeometry } from '../src/ui/blockShape.js';
+import {
+  loadSavedBlockConfig,
+  mountAlphaCustomizer,
+  renderBlockSvg,
+  shapePriceUsd,
+} from '../src/ui/alphaCustomizer.js';
 
 const cases = JSON.parse(readFileSync(new URL('./fixtures/block_shapes.json', import.meta.url), 'utf8'));
 const specOf = (c) => ({ byHand: { left: c.left, right: c.right } });
@@ -114,8 +120,8 @@ for (const c of cases) {
 }
 
 // 3. Labels: same clean-up and limits as the API
-assert.deepEqual(cleanLabel('ava\u2019s mix'), { text: "AVA'S MIX", dropped: false });
-assert.deepEqual(cleanLabel('caf\u00e9 "1"; \\'), { text: 'CAF 1 ', dropped: true });
+assert.deepEqual(cleanLabel('ava\u2019s mix'), { text: "AVA'S MIX", dropped: false, truncated: false });
+assert.deepEqual(cleanLabel('caf\u00e9 "1"; \\'), { text: 'CAF 1 ', dropped: true, truncated: false });
 assert.equal(cleanLabel('a'.repeat(40)).text.length, 12);
 assert.equal(finalLabel('  side   b '), 'SIDE B');
 const typical = specOf(cases[0]);
@@ -127,7 +133,8 @@ assert.ok(labelOn(narrow, 'KYLE').fits);
 assert.ok(!labelOn(narrow, 'CHRISTOPHER').fits);
 assert.equal(labelOn(typical, 'KYLE').capMm, 7);
 assert.ok(labelOn(typical, '').fits);
-for (const ch of Object.keys(LABEL_FONT.paths)) assert.ok(cleanLabel(ch).text === ch, `font has unsupported "${ch}"`);
+for (const ch of Object.keys(LABEL_FONT.paths))
+  assert.ok(cleanLabel(`A${ch}`).text === `A${ch}`, `font has unsupported "${ch}"`);
 assert.equal(Object.keys(SHAPE_ART).length, 11);
 
 // 4. Config, price and summaries
@@ -162,5 +169,83 @@ assert.equal(
   blockGeometry(single, null).blockW,
   blockGeometry({ byHand: { left: single, right: single } }, null).blockW,
 );
+
+// 7. The mounted picker: just enough DOM to click shapes and type labels
+function mount(options) {
+  const el = (dataset = {}) => {
+    const listeners = {};
+    const classes = new Set();
+    return {
+      dataset,
+      attrs: {},
+      textContent: '',
+      innerHTML: '',
+      value: '',
+      listeners,
+      classList: {
+        toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)),
+        contains: (c) => classes.has(c),
+      },
+      setAttribute(name, value) {
+        this.attrs[name] = value;
+      },
+      addEventListener: (type, fn) => (listeners[type] = fn),
+      removeEventListener: (type) => delete listeners[type],
+      setSelectionRange(a) {
+        this.selectionStart = a;
+      },
+      focus() {},
+    };
+  };
+  const parts = {};
+  for (const name of ['stage', 'size', 'source', 'text', 'count', 'note']) parts[name] = el();
+  const input = el();
+  parts.text.querySelector = () => input;
+  const buttons = ['classic', 'cassette', 'yeti'].map((id) => el({ alphaShape: id }));
+  const container = el();
+  container.querySelector = (sel) => parts[sel.match(/data-alpha-(\w+)/)[1]];
+  container.querySelectorAll = () => buttons;
+  const changes = [];
+  const ctrl = mountAlphaCustomizer(container, { persist: false, onChange: (c) => changes.push(c), ...options });
+  const pick = (id) =>
+    container.listeners.click({ target: { closest: () => buttons.find((b) => b.dataset.alphaShape === id) } });
+  const type = (value, event = {}) => {
+    input.value = value;
+    input.selectionStart = value.length;
+    input.listeners.input(event);
+  };
+  return { ctrl, parts, input, pick, type, changes };
+}
+const ui = mount({ handSpec: typical });
+assert.deepEqual(ui.ctrl.getConfig(), { shape: 'classic', labelText: 'SIDE A' });
+assert.equal(ui.parts.text.hidden, true);
+assert.equal(ui.parts.source.textContent, 'Drawn to scale from your scan');
+ui.pick('cassette');
+ui.pick('cassette');
+assert.equal(ui.changes.length, 1, 'picking the same shape again changes nothing');
+assert.equal(ui.parts.text.hidden, false);
+ui.type('send ');
+assert.equal(ui.input.value, 'SEND ', 'a space you are still typing after stays put');
+assert.equal(ui.ctrl.getConfig().labelText, 'SEND');
+ui.type('send mi', { isComposing: true });
+assert.equal(ui.input.value, 'send mi', 'the field is left alone while a phone keyboard composes');
+assert.equal(ui.ctrl.getConfig().labelText, 'SEND MI');
+ui.input.listeners.compositionend({});
+assert.equal(ui.input.value, 'SEND MI');
+ui.type('  "Send Mixtape"');
+assert.equal(ui.input.value, 'SEND MIXTAPE', 'pasted quotes and spaces never push real letters out');
+assert.equal(ui.ctrl.getIssue(), null);
+ui.type('Send Mixtape Two');
+assert.ok(ui.parts.note.textContent.includes('cut off at 12'));
+ui.type('WWWWWWWWWWWW');
+assert.ok(ui.ctrl.getIssue().includes('too wide'));
+assert.equal(ui.input.attrs['aria-invalid'], 'true');
+ui.pick('yeti');
+assert.equal(ui.ctrl.getIssue(), null, 'a label that does not apply never blocks the order');
+ui.pick('cassette');
+ui.type('KYLE');
+ui.ctrl.setHandSpec(narrow, { isExample: true });
+assert.equal(ui.ctrl.getIssue(), null);
+assert.ok(ui.parts.source.textContent.includes('Example hand'));
 
 console.log('✓ Alpha shape picker: parity with OpenSCAD, label rules, pricing and fallbacks');

@@ -8,11 +8,12 @@ import { LABEL_FONT, SHAPE_ART } from './blockShapeArt.js';
 import {
   BLOCK_SHAPES,
   LABEL_MAX_CHARS,
-  blockGeometry,
   cleanLabel,
   finalLabel,
+  formatBlockSummary,
   normalizeBlockConfig,
-} from './blockShape.js';
+} from './blockConfig.js';
+import { blockGeometry } from './blockShape.js';
 
 const STORAGE_KEY = 'crimpforge_alpha_shape_v1';
 const FACE = '#35312c';
@@ -42,14 +43,6 @@ function saveBlockConfig(config) {
 
 export function shapePriceUsd(config) {
   return config?.shape && config.shape !== 'classic' ? SITE_CONFIG.SHAPE_PRICE_USD : 0;
-}
-
-export function formatBlockSummary(config) {
-  const { shape, labelText } = normalizeBlockConfig(config);
-  if (shape === 'yeti') return 'Yeti shape';
-  if (shape !== 'cassette') return '';
-  const label = finalLabel(labelText);
-  return label ? `Cassette shape, label reads "${label}"` : 'Cassette shape, blank label';
 }
 
 const polygon = (points) => `M${points.map(([x, y]) => `${n(x)} ${n(-y)}`).join('L')}Z`;
@@ -108,7 +101,7 @@ export function renderBlockSvg(handSpec, rawConfig, idPrefix = 'alpha') {
       .join('');
   }
 
-  const padX = 8;
+  const padX = 5;
   const padTop = shape === 'yeti' ? 13 : 9;
   const padBot = 9;
   const pocket = polygon(geo.pocket);
@@ -119,7 +112,7 @@ export function renderBlockSvg(handSpec, rawConfig, idPrefix = 'alpha') {
     )
     .join('');
   const hand = (y, text) =>
-    `<text x="0" y="${n(y)}" text-anchor="middle" font-size="3.6" letter-spacing="0.3" fill="#635c53" font-family="ui-monospace, SFMono-Regular, monospace">${text}</text>`;
+    `<text x="0" y="${n(y)}" text-anchor="middle" font-size="4.6" letter-spacing="0.3" fill="#635c53" font-family="ui-monospace, SFMono-Regular, monospace">${text}</text>`;
   const name = formatBlockSummary(config) || 'Classic shape';
 
   return `
@@ -150,7 +143,10 @@ export function renderBlockSvg(handSpec, rawConfig, idPrefix = 'alpha') {
 let instanceCounter = 0;
 
 /** Mounts the picker. Returns `{ getConfig, getIssue, setHandSpec, destroy }`. */
-export function mountAlphaCustomizer(containerEl, { handSpec = null, onChange = null, persist = true } = {}) {
+export function mountAlphaCustomizer(
+  containerEl,
+  { handSpec = null, isExample = false, onChange = null, persist = true } = {},
+) {
   if (!containerEl) return null;
   instanceCounter += 1;
   const id = `alpha-shape-${instanceCounter}`;
@@ -158,7 +154,9 @@ export function mountAlphaCustomizer(containerEl, { handSpec = null, onChange = 
 
   let config = persist ? loadSavedBlockConfig() : normalizeBlockConfig(null);
   let currentSpec = handSpec;
+  let example = isExample;
   let droppedCharacter = false;
+  let tooLong = false;
 
   // The label field stays in place between updates, so typing never loses the cursor
   containerEl.innerHTML = `
@@ -166,7 +164,7 @@ export function mountAlphaCustomizer(containerEl, { handSpec = null, onChange = 
       <div class="alpha-customizer__stage" data-alpha-stage></div>
       <div class="alpha-customizer__meta">
         <span data-alpha-size></span>
-        <span>Drawn to scale from your scan</span>
+        <span data-alpha-source></span>
       </div>
       <fieldset class="alpha-customizer__row">
         <legend class="alpha-customizer__label">Shape</legend>
@@ -184,7 +182,7 @@ export function mountAlphaCustomizer(containerEl, { handSpec = null, onChange = 
           <label class="alpha-customizer__label" for="${id}-label">Label text</label>
           <span class="alpha-customizer__count" data-alpha-count></span>
         </div>
-        <input id="${id}-label" type="text" class="alpha-customizer__input" maxlength="${LABEL_MAX_CHARS}"
+        <input id="${id}-label" type="text" class="alpha-customizer__input"
                autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Leave blank for a plain label"
                aria-describedby="${id}-note" />
         <p id="${id}-note" class="alpha-customizer__note" role="status" data-alpha-note></p>
@@ -195,6 +193,7 @@ export function mountAlphaCustomizer(containerEl, { handSpec = null, onChange = 
   const find = (name) => containerEl.querySelector(`[data-alpha-${name}]`);
   const stageEl = find('stage');
   const sizeEl = find('size');
+  const sourceEl = find('source');
   const textEl = find('text');
   const countEl = find('count');
   const noteEl = find('note');
@@ -213,6 +212,7 @@ export function mountAlphaCustomizer(containerEl, { handSpec = null, onChange = 
     const geo = blockGeometry(currentSpec, config);
     stageEl.innerHTML = renderBlockSvg(currentSpec, config, id);
     sizeEl.textContent = `${Math.round(geo.overallW)} × ${Math.round(geo.overallH)} × 38 mm`;
+    sourceEl.textContent = example || !currentSpec ? 'Example hand, drawn to scale' : 'Drawn to scale from your scan';
     shapeBtns.forEach((btn) => {
       const active = btn.dataset.alphaShape === config.shape;
       btn.classList.toggle('atlas-chip--active', active);
@@ -227,7 +227,9 @@ export function mountAlphaCustomizer(containerEl, { handSpec = null, onChange = 
       problem ||
       (droppedCharacter
         ? "We can print letters A to Z, numbers and & ! ? . ' + # / -"
-        : 'Raised letters on a recessed label. Wide letters take more room.');
+        : tooLong
+          ? `Labels are cut off at ${LABEL_MAX_CHARS} characters.`
+          : 'Raised letters on a recessed label. Wide letters take more room.');
     if (noteEl.textContent !== note) noteEl.textContent = note;
   }
 
@@ -243,12 +245,14 @@ export function mountAlphaCustomizer(containerEl, { handSpec = null, onChange = 
     if (btn && btn.dataset.alphaShape !== config.shape) update({ shape: btn.dataset.alphaShape });
   }
 
-  function handleInput() {
+  function handleInput(e) {
     const caret = inputEl.selectionStart ?? inputEl.value.length;
     const before = cleanLabel(inputEl.value.slice(0, caret)).text.length;
-    const { text, dropped } = cleanLabel(inputEl.value);
+    const { text, dropped, truncated } = cleanLabel(inputEl.value);
     droppedCharacter = dropped;
-    if (inputEl.value !== text) {
+    tooLong = truncated;
+    // Phone keyboards compose words as you type: rewriting the field mid-word can drop letters
+    if (!e?.isComposing && inputEl.value !== text) {
       inputEl.value = text;
       inputEl.setSelectionRange?.(before, before);
     }
@@ -257,6 +261,7 @@ export function mountAlphaCustomizer(containerEl, { handSpec = null, onChange = 
 
   containerEl.addEventListener('click', handleClick);
   inputEl.addEventListener('input', handleInput);
+  inputEl.addEventListener('compositionend', handleInput);
   render();
 
   return {
@@ -264,13 +269,15 @@ export function mountAlphaCustomizer(containerEl, { handSpec = null, onChange = 
     /** Why this block can't be ordered yet, or null */
     getIssue: issue,
     focusLabel: () => inputEl.focus(),
-    setHandSpec: (next) => {
+    setHandSpec: (next, { isExample: nextExample = false } = {}) => {
       currentSpec = next;
+      example = nextExample;
       render();
     },
     destroy: () => {
       containerEl.removeEventListener('click', handleClick);
       inputEl.removeEventListener('input', handleInput);
+      inputEl.removeEventListener('compositionend', handleInput);
       containerEl.innerHTML = '';
     },
   };

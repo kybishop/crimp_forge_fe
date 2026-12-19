@@ -11,8 +11,9 @@ import { renderSampleDemoCanvas } from './cv/sampleGenerator.js';
 import { CanvasEditor } from './ui/canvasEditor.js';
 import { CameraModal } from './ui/cameraModal.js';
 import { renderEdgePreviewSvg } from './ui/edgePreview.js';
-import { formatBlockSummary, mountAlphaCustomizer, shapePriceUsd } from './ui/alphaCustomizer.js';
+import { mountAlphaCustomizer, shapePriceUsd } from './ui/alphaCustomizer.js';
 import { formatAtlasSummary, mountAtlasCustomizer } from './ui/atlasCustomizer.js';
+import { formatBlockSummary } from './ui/blockConfig.js';
 import { downloadSpecCardPng, formatSpecJson, formatVal } from './ui/exporter.js';
 import { formatBatchCountdown } from './ui/batchCountdown.js';
 import { renderQrCodeSvg } from './ui/qrCode.js';
@@ -243,6 +244,7 @@ function formatCheckoutBtnText() {
 }
 
 function setActiveProduct(nextProduct) {
+  if (checkoutInFlight) invalidatePendingCheckout();
   activeProduct = nextProduct === 'atlas' ? 'atlas' : 'alpha';
   const isAtlas = activeProduct === 'atlas';
 
@@ -284,12 +286,17 @@ function setActiveProduct(nextProduct) {
   if (!isAtlas && !alphaController && dom.scanAlphaCustomizer) {
     alphaController = mountAlphaCustomizer(dom.scanAlphaCustomizer, {
       handSpec: currentHandSpec(),
+      isExample: isDemoOnlySession(),
       onChange: () => {
+        // A checkout already on its way carries the old shape and label
+        if (checkoutInFlight) invalidatePendingCheckout();
         setOrderCardNote('');
         syncAlphaShape();
       },
     });
     syncAlphaShape();
+  } else if (!isAtlas) {
+    alphaController?.setHandSpec(currentHandSpec(), { isExample: isDemoOnlySession() });
   }
 
   setOrderCardNote('');
@@ -2881,7 +2888,7 @@ function renderResults() {
   }
   dom.resultsSubtitle.textContent = subtitleMsg;
   dom.resultsSubtitle.hidden = !subtitleMsg;
-  alphaController?.setHandSpec(currentHandSpec());
+  if (activeProduct === 'alpha') alphaController?.setHandSpec(currentHandSpec(), { isExample: isDemoOnlySession() });
   syncOrderCardSubtitle();
   if (!checkoutInFlight) {
     resetCheckoutButton();

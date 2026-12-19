@@ -4,20 +4,12 @@
  * Art outlines and glyphs come from the generated blockShapeArt.js. Coordinates are +Y up, centered on the cord line.
  */
 
+import { finalLabel, normalizeBlockConfig } from './blockConfig.js';
 import { LABEL_FONT } from './blockShapeArt.js';
 
-export const BLOCK_SHAPES = [
-  { id: 'classic', label: 'Classic' },
-  { id: 'cassette', label: 'Cassette' },
-  { id: 'yeti', label: 'Yeti' },
-];
-
-export const LABEL_MAX_CHARS = 12;
-export const DEFAULT_LABEL = 'SIDE A';
 /** Below this capital height the letter strokes get thinner than one printed line */
 export const LABEL_MIN_CAP_MM = 4.5;
 
-const LABEL_UNSUPPORTED = /[^A-Z0-9 &!?.'+#/-]/g;
 const LABEL_SPACING = 1.05;
 const LABEL_MAX_CAP_MM = 7;
 const LABEL_PAD_X = 2.5;
@@ -34,28 +26,6 @@ const DEFAULT_SIDE = {
 
 const sum = (list) => list.reduce((a, b) => a + b, 0);
 const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
-
-/** Uppercases and drops what we can't print. `dropped` is true when a character was removed. */
-export function cleanLabel(raw) {
-  const upper = String(raw ?? '')
-    .replace(/[\u2018\u2019]/g, "'")
-    .replace(/[\u2013\u2014]/g, '-')
-    .replace(/\s/g, ' ')
-    .replace(/[a-z]/g, (c) => c.toUpperCase());
-  const text = upper.replace(LABEL_UNSUPPORTED, '');
-  return { text: text.slice(0, LABEL_MAX_CHARS), dropped: text !== upper };
-}
-
-/** The label as it prints: single spaces, none at the ends. */
-export function finalLabel(text) {
-  return cleanLabel(text).text.replace(/ +/g, ' ').trim();
-}
-
-export function normalizeBlockConfig(raw) {
-  const shape = BLOCK_SHAPES.some((s) => s.id === raw?.shape) ? raw.shape : 'classic';
-  const labelText = typeof raw?.labelText === 'string' ? cleanLabel(raw.labelText).text : DEFAULT_LABEL;
-  return { shape, labelText };
-}
 
 function readSide(side) {
   const ok =
