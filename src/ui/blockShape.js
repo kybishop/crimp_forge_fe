@@ -105,7 +105,7 @@ export function blockGeometry(handSpec, rawConfig) {
     geo.faceDx = Math.min(0, Math.max(-8, 34 - (pocketW / 2 + SIDE_WALL), edges[3] - 17.9));
     halfNeeded = Math.max(
       ledgeY(geo.faceDx - 17.8, geo.faceDx + 17.8) + RIB + 18.3,
-      ledgeY(geo.faceDx - 30, geo.faceDx - 17.8) + RIB + 17,
+      ledgeY(geo.faceDx - 33, geo.faceDx - 17.8) + RIB + 17,
     );
   }
   geo.blockW = pocketW + 2 * (SIDE_WALL + (shape === 'cassette' ? 7 : 0));
